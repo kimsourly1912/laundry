@@ -181,6 +181,7 @@ export async function orderSlip(db: Db, order: { shopId: string, orderId: string
   return {
     number: row.number,
     status: row.status,
+    receiptSnapshotAt: row.receiptSnapshotAt,
     design: version.design,
     data: {
       values: row.values,

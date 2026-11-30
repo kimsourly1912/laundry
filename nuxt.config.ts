@@ -84,8 +84,8 @@ export default defineNuxtConfig({
             workers_dev: false,
             preview_urls: false,
             observability: { enabled: true },
-            // Public, not secret: Better Auth's base URL and the only trusted origin.
-            vars: { NUXT_PUBLIC_SITE_URL: STAGING.siteUrl },
+            // Public deploy settings: Better Auth's trusted origin and the staging receipt backfill.
+            vars: { NUXT_PUBLIC_SITE_URL: STAGING.siteUrl, NUXT_RECEIPT_SNAPSHOT_BACKFILL: 'true' },
             // Cloudflare calls the Worker on these; Nitro runs the matching tasks.
             triggers: { crons: Object.keys(SCHEDULED_TASKS) },
             // Nitro's Wrangler type predates rate-limit bindings; Wrangler 4 reads them.
@@ -122,6 +122,7 @@ export default defineNuxtConfig({
   router: { options: { sensitive: true } },
   colorMode: { preference: 'light', fallback: 'light' },
   runtimeConfig: {
+    receiptSnapshotBackfill: false,
     // Each value is read from its NUXT_* variable (.env.example); secrets are Worker secrets.
     telegram: { botToken: '', botUsername: '', webhookSecret: '' },
     public: {

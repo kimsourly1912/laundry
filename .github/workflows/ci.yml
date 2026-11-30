@@ -150,3 +150,35 @@ jobs:
           # The app shell loads with the security headers.
           curl --fail --silent --show-error --head "$STAGING_URL/" | grep -qi '^content-security-policy:'
           echo "Staging is up: $STAGING_URL"
+
+      - name: Report staging receipt cutover
+        run: |
+          set -euo pipefail
+          config=.output/server/wrangler.json
+          query="SELECT count(*) AS receipts,
+            count(*) FILTER (WHERE receipt_snapshot_at IS NULL) AS images_pending,
+            count(*) FILTER (WHERE receipt_snapshot_retry_at IS NOT NULL) AS images_deferred,
+            (SELECT count(DISTINCT ts.shop_id) FROM template_shops ts
+              JOIN templates t ON t.id = ts.template_id AND t.status = 'published'
+              LEFT JOIN slip_template_activations a ON a.shop_id = ts.shop_id
+              WHERE a.shop_id IS NULL) AS shops_on_legacy,
+            (SELECT count(*) FROM slip_template_activations) AS shops_on_svg
+            FROM orders"
+          for attempt in {1..9}; do
+            counts=$(pnpm exec wrangler d1 execute DB --remote --config "$config" --json --command "$query" | jq -ec '.[0].results[0]')
+            printf '%s\n' "$counts"
+            pending=$(jq -er '.images_pending' <<< "$counts")
+            if [ "$pending" -eq 0 ] || [ "$attempt" -eq 9 ]; then break; fi
+            sleep 30
+          done
+          printf 'Staging receipt cutover totals\n\n```json\n%s\n```\n' "$counts" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$pending" -gt 0 ]; then
+            echo '::notice::Receipt image backfill is still running in staging.'
+          fi
+
+          secrets=$(pnpm exec wrangler secret list --config "$config" --format json)
+          if jq -e '[.[].name] | contains(["NUXT_TELEGRAM_BOT_TOKEN", "NUXT_TELEGRAM_BOT_USERNAME", "NUXT_TELEGRAM_WEBHOOK_SECRET"])' <<< "$secrets" > /dev/null; then
+            echo 'Telegram secret names are present. Delivery is verified with a real Telegram scan.'
+          else
+            echo '::notice::One or more staging Telegram secrets are missing.'
+          fi

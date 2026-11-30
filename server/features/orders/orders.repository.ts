@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ne, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, isNull, lte, ne, or, sql } from 'drizzle-orm'
 import type { OrderListQuery, OrderStage, OrderStatus, TodaySlips } from '#shared/contracts/orders'
 import type { SlipValues } from '#shared/contracts/slip-design'
 import type { Db, Statement } from '#server/utils/batch'
@@ -33,6 +33,7 @@ const orderColumns = {
   readyAt: orders.readyAt,
   pickedUpAt: orders.pickedUpAt,
   cancelledAt: orders.cancelledAt,
+  receiptSnapshotAt: orders.receiptSnapshotAt,
   version: orders.version,
   createdAt: orders.createdAt,
 }
@@ -56,6 +57,7 @@ export interface OrderRow {
   readyAt: Date | null
   pickedUpAt: Date | null
   cancelledAt: Date | null
+  receiptSnapshotAt: Date | null
   version: number
   createdAt: Date
 }
@@ -96,6 +98,24 @@ export function todaysSlipCharges(db: Db, options: { shopId: string, date: strin
   }).from(orders)
     .where(and(eq(orders.shopId, shopId), eq(orders.date, date), ne(orders.status, 'cancelled')))
     .groupBy(currency)
+}
+
+/** Across shops: receipt keys due for the bounded snapshot backfill. */
+export function dueReceiptSnapshots(db: Db, options: { now: Date, limit: number }) {
+  const { now, limit } = options
+  return db.select({ shopId: orders.shopId, orderId: orders.id })
+    .from(orders)
+    .where(and(isNull(orders.receiptSnapshotAt), or(isNull(orders.receiptSnapshotRetryAt), lte(orders.receiptSnapshotRetryAt, now))))
+    .orderBy(asc(orders.receiptSnapshotRetryAt), asc(orders.id))
+    .limit(limit)
+}
+
+/** Updates internal snapshot progress without editing the receipt or its business version. */
+export function updateReceiptSnapshotStatement(db: Db, options: { shopId: string, orderId: string, snapshotAt: Date | null, retryAt: Date | null }): Statement {
+  const { shopId, orderId, snapshotAt, retryAt } = options
+  return db.update(orders)
+    .set({ receiptSnapshotAt: snapshotAt, receiptSnapshotRetryAt: retryAt })
+    .where(and(eq(orders.shopId, shopId), eq(orders.id, orderId), isNull(orders.receiptSnapshotAt)))
 }
 
 // --- Write statements ---

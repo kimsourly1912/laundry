@@ -118,11 +118,14 @@ These tables store saved slips. The owner creates, reads and shares them. Retire
 | `stage` | text | `received` \| `in_progress` \| `ready` (D39): legacy work stage, retained for historical rows. Default `received` |
 | `ready_at` | timestamp null | Legacy timestamp |
 | `paid_at`, `picked_up_at`, `cancelled_at` | timestamp null | CHECKs: each is set exactly when its state is (`paid`, `picked_up`, `cancelled`) |
+| `receipt_snapshot_at` | timestamp null | Set after the receipt PNG is available under its private shop and receipt key |
+| `receipt_snapshot_retry_at` | timestamp null | Earliest scheduled retry after an image write or render fails |
 | `version`, `created_by`, `created_at`, `updated_at` | | `created_by` → `user.id` |
 
 - A correction updates the original to `cancelled` and inserts its numbered replacement in one batch. The audit records both IDs. Today totals count non-void slips and their recorded charges.
 - Indexes: `(shop_id, status, stage)` legacy workflow index (migration `0003`); `(shop_id, date, created_at)` Today totals; `(shop_id, created_at)` the list; `(shop_id, phone)` saved-slip lookup by phone (migration `0002`). The search by number uses UNIQUE `(shop_id, number)`. UNIQUE `(shop_id, id)`: the target of the Telegram tables' composite FKs.
 - CHECKs on `status`, `number >= 1`, `amount >= 0`, the date's format, `json_valid` of `values` and `shop`.
+- The receipt backfill uses an index on `(receipt_snapshot_retry_at, id)` for slips with no snapshot timestamp. Updating snapshot progress does not change the slip's business version.
 - **Saved slips are retained.**
 
 ## `customers` (owner: `customers`)

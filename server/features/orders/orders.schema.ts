@@ -58,6 +58,8 @@ export const orders = sqliteTable('orders', {
   readyAt: timestamp(),
   pickedUpAt: timestamp(),
   cancelledAt: timestamp(),
+  receiptSnapshotAt: timestamp(),
+  receiptSnapshotRetryAt: timestamp(),
   version: integer().notNull().default(1),
   createdBy: createdBy(),
   createdAt: timestamp().notNull().default(nowMs),
@@ -75,6 +77,7 @@ export const orders = sqliteTable('orders', {
   index('orders_shop_customer_idx').on(table.shopId, table.customerId, table.createdAt),
   // Overview's counts and the Orders tabs: open orders by stage.
   index('orders_shop_status_stage_idx').on(table.shopId, table.status, table.stage),
+  index('orders_receipt_snapshot_pending_idx').on(table.receiptSnapshotRetryAt, table.id).where(sql`${table.receiptSnapshotAt} is null`),
   check('orders_status_check', sql`${table.status} in (${inList(ORDER_STATUSES)})`),
   check('orders_stage_check', sql`${table.stage} in (${inList(ORDER_STAGES)})`),
   check('orders_number_check', sql`${table.number} >= 1`),

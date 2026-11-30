@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { CreateOrderInput } from '#shared/contracts/orders'
-import { createOrder, getOrder, listOrders, orderImage, savedReceiptPng, todaySlips } from '#server/features/orders'
+import { backfillReceiptSnapshots, createOrder, getOrder, listOrders, orderImage, orderSlip, savedReceiptPng, todaySlips } from '#server/features/orders'
 import { activateSvgTemplate, createSvgTemplate, getShopActiveSvg, orderTemplateImage, orderTemplates, publishSvgTemplate, updateSvgTemplate } from '#server/features/templates'
 import type { PlatformActor, ShopActor } from '#server/features/identity'
 import type { Db } from '#server/utils/batch'
@@ -8,6 +8,7 @@ import { newId } from '#server/utils/ids'
 import { createTestDb } from '#server/tests/support/db'
 import { createOwner } from '#server/tests/support/auth'
 import { attachTestTemplate, counterDesign, createTestTemplate } from '#server/tests/support/slips'
+import { updateReceiptSnapshotStatement } from '#server/features/orders/orders.repository'
 
 // Two shops (security.md → Tenant isolation): one shop never reads, uses or numbers into another's
 // orders or templates; another shop's record answers the same 404 as a missing one.
@@ -89,6 +90,47 @@ describe('orders across two shops', () => {
     expect([one.replayed, two.replayed]).toEqual([false, false])
     expect(one.order.id).not.toBe(two.order.id)
   })
+})
+
+it('backfills legacy receipt images across shops and retries a failed write without changing the slips', async () => {
+  const { order: alpha } = await createOrder(db, a, { input: input(templateA.versionId), key: newId() })
+  const { order: beta } = await createOrder(db, b, { input: input(templateB.versionId), key: newId() })
+  const alphaKey = `receipts/${a.shopId}/${alpha.id}.png`
+  const betaKey = `receipts/${b.shopId}/${beta.id}.png`
+  const images = new Map<string, Uint8Array<ArrayBuffer>>()
+  let failAlphaWrite = true
+  const store = {
+    read: async (key: string) => images.get(key) ?? null,
+    write: async (key: string, png: Uint8Array<ArrayBuffer>) => {
+      if (key === alphaKey && failAlphaWrite) throw new Error('Receipt storage temporarily unavailable')
+      images.set(key, png)
+    },
+  }
+  const now = new Date('2026-11-30T17:00:00.000Z')
+  const alphaReceipt = { shopId: a.shopId, orderId: alpha.id }
+
+  await db.batch([updateReceiptSnapshotStatement(db, { ...alphaReceipt, shopId: b.shopId, snapshotAt: now, retryAt: null })])
+  expect((await orderSlip(db, alphaReceipt))?.receiptSnapshotAt).toBeNull()
+
+  expect(await backfillReceiptSnapshots(db, { store, now })).toEqual({ saved: 1, deferred: 1 })
+  expect([...images.keys()]).toEqual([betaKey])
+  const savedBeta = images.get(betaKey)!
+  expect([...savedBeta.slice(0, 4)]).toEqual([137, 80, 78, 71])
+  expect(await backfillReceiptSnapshots(db, { store, now })).toEqual({ saved: 0, deferred: 0 })
+
+  failAlphaWrite = false
+  const afterRetry = new Date('2026-11-30T18:00:00.000Z')
+  expect(await backfillReceiptSnapshots(db, { store, now: afterRetry })).toEqual({ saved: 1, deferred: 0 })
+  const savedAt = (await orderSlip(db, alphaReceipt))?.receiptSnapshotAt
+  expect(savedAt).toBeInstanceOf(Date)
+  await db.batch([updateReceiptSnapshotStatement(db, { ...alphaReceipt, snapshotAt: null, retryAt: afterRetry })])
+  expect((await orderSlip(db, alphaReceipt))?.receiptSnapshotAt).toEqual(savedAt)
+  expect(await backfillReceiptSnapshots(db, { store, now: afterRetry })).toEqual({ saved: 0, deferred: 0 })
+  expect([...images.get(alphaKey)!.slice(0, 4)]).toEqual([137, 80, 78, 71])
+  expect(images.get(betaKey)).toBe(savedBeta)
+  expect(await getOrder(db, a, alpha.id)).toEqual(alpha)
+  expect(await getOrder(db, b, beta.id)).toEqual(beta)
+  expect(await refusal(savedReceiptPng(db, { store, shopId: b.shopId, orderId: alpha.id }))).toBe('404 NOT_FOUND')
 })
 
 it('pins a published SVG per shop and keeps receipt snapshots scoped to their shop', async () => {
