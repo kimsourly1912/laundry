@@ -6,7 +6,7 @@ import { drawNativeSvg, inspectNativeSvg } from '#shared/slip/native-svg'
 import { svgTemplateDesign } from '#shared/slip/svg-template-design'
 import { emptyFill, fillData, fillSteps, useSlipText } from '~/features/slip-fill'
 import { SlipFieldEditor } from '~/features/orders'
-import { SVG_PROMPT_RULES } from '../svg-prompt'
+import { SVG_GENERATION_LAYOUT, SVG_PROMPT_RULES } from '../svg-prompt'
 import SvgTemplateFields from './SvgTemplateFields.vue'
 
 const props = defineProps<{ id?: string }>()
@@ -104,10 +104,11 @@ async function copyPrompt(revise: boolean) {
   failure.value = ''
   message.value = ''
   const prompt = [
-    t('svgTemplates.prompt'),
+    revise ? t('svgTemplates.revisionPrompt') : t('svgTemplates.prompt'),
     SVG_PROMPT_RULES,
+    ...(!revise ? [SVG_GENERATION_LAYOUT] : []),
     JSON.stringify({ name: draft.value.name, fields: draft.value.fields }, null, 2),
-    ...(revise ? [t('svgTemplates.revisionPrompt'), instructions.value.trim(), ...inspection.value.issues.map(issueText), draft.value.svg] : []),
+    ...(revise ? [instructions.value.trim(), ...inspection.value.issues.map(issueText), draft.value.svg] : []),
   ].join('\n\n')
   try {
     await navigator.clipboard.writeText(prompt)
