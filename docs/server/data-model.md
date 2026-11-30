@@ -15,7 +15,7 @@ Every table, its owner, its constraints and its lifecycle. When a migration chan
 - **Every shop-owned table has `shop_id`** (FK → `organization.id`, **restrict**), and every query filters by it. **Platform tables** (`templates`, `template_versions`, `images`) have none: only the platform reads them, and a shop reaches a template only through `template_shops` or its own order.
 - Shared column builders (`shopId`, `createdBy`, `timestamp`, `nowMs`, `inList`) are in `server/db/columns.ts`, so two schemas can reference each other's tables without a circular import.
 - Money: integer minor units, with the currency beside it. Times: UTC (`integer` timestamp_ms). A shop's day: `YYYY-MM-DD` text in the shop's time zone.
-- Enum columns: lower `snake_case` text with a `CHECK`. JSON columns: a `CHECK (json_valid(…))`; their shape is checked by a Valibot schema on every write and they're read whole, never queried inside.
+- Enum columns: lower `snake_case` text with a `CHECK`. JSON columns: a `CHECK (json_valid(…))`; their shape is checked by a Valibot schema on every write. Today totals group charges by the currency in the saved slip's shop snapshot.
 - Editable records have `version` (integer, starts at 1).
 - **FK on-delete:** as listed per table; otherwise **restrict**. Parents (shops, templates, versions, orders) are never deleted, so restrict only turns a bug into an error.
 
@@ -120,7 +120,8 @@ These tables store saved slips. The owner creates, reads and shares them. Retire
 | `paid_at`, `picked_up_at`, `cancelled_at` | timestamp null | CHECKs: each is set exactly when its state is (`paid`, `picked_up`, `cancelled`) |
 | `version`, `created_by`, `created_at`, `updated_at` | | `created_by` → `user.id` |
 
-- Indexes: `(shop_id, status, stage)` legacy workflow index (migration `0003`); `(shop_id, date, created_at)` legacy date index; `(shop_id, created_at)` the list; `(shop_id, phone)` saved-slip lookup by phone (migration `0002`). The search by number uses UNIQUE `(shop_id, number)`. UNIQUE `(shop_id, id)`: the target of the Telegram tables' composite FKs.
+- A correction updates the original to `cancelled` and inserts its numbered replacement in one batch. The audit records both IDs. Today totals count non-void slips and their recorded charges.
+- Indexes: `(shop_id, status, stage)` legacy workflow index (migration `0003`); `(shop_id, date, created_at)` Today totals; `(shop_id, created_at)` the list; `(shop_id, phone)` saved-slip lookup by phone (migration `0002`). The search by number uses UNIQUE `(shop_id, number)`. UNIQUE `(shop_id, id)`: the target of the Telegram tables' composite FKs.
 - CHECKs on `status`, `number >= 1`, `amount >= 0`, the date's format, `json_valid` of `values` and `shop`.
 - **Saved slips are retained.**
 

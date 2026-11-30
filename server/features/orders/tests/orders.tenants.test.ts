@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { CreateOrderInput } from '#shared/contracts/orders'
-import { createOrder, getOrder, listOrders, orderImage } from '#server/features/orders'
+import { createOrder, getOrder, listOrders, orderImage, todaySlips } from '#server/features/orders'
 import { orderTemplateImage, orderTemplates } from '#server/features/templates'
 import type { ShopActor } from '#server/features/identity'
 import type { Db } from '#server/utils/batch'
@@ -39,6 +39,26 @@ function refusal(promise: Promise<unknown>) {
 }
 
 describe('orders across two shops', () => {
+  it('counts only the shop’s current non-void slip charges after an idempotent correction', async () => {
+    const now = new Date('2026-11-30T17:00:00.000Z')
+    const { order: original } = await createOrder(db, a, { input: input(templateA.versionId), key: newId(), now })
+    const replaces = { id: original.id, version: original.version }
+    expect(await refusal(createOrder(db, b, { input: { ...input(templateB.versionId), replaces }, key: newId(), now }))).toBe('404 NOT_FOUND')
+    expect(await refusal(createOrder(db, a, { input: { ...input(templateA.versionId), replaces: { ...replaces, version: 2 } }, key: newId(), now }))).toBe('409 VERSION_CONFLICT')
+    expect((await getOrder(db, a, original.id)).status).toBe('open')
+    await createOrder(db, b, { input: input(templateB.versionId), key: newId(), now })
+    await createOrder(db, a, { input: input(templateA.versionId), key: newId(), now: new Date(now.getTime() - 1) })
+
+    const correction = { input: { ...input(templateA.versionId), replaces, amount: 5000 }, key: newId(), now }
+    const { order: replacement } = await createOrder(db, a, correction)
+    expect(replacement.number).toBe(3)
+    expect((await getOrder(db, a, original.id))).toMatchObject({ amount: 7000, status: 'cancelled', version: 2 })
+    expect(await createOrder(db, a, correction)).toMatchObject({ order: { id: replacement.id }, replayed: true })
+    expect(await refusal(createOrder(db, a, { ...correction, key: newId() }))).toBe('409 SLIP_ALREADY_VOID')
+    expect(await todaySlips(db, a, now)).toEqual({ date: '2026-12-01', count: 1, charges: [{ currency: 'KHR', amount: 5000 }] })
+    expect(await todaySlips(db, b, now)).toEqual({ date: '2026-12-01', count: 1, charges: [{ currency: 'KHR', amount: 7000 }] })
+  })
+
   it('each shop numbers from 1; the same pickup number in two shops is two orders', async () => {
     const one = await createOrder(db, a, { input: input(templateA.versionId), key: newId() })
     const two = await createOrder(db, b, { input: input(templateB.versionId), key: newId() })

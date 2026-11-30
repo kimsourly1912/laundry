@@ -789,3 +789,9 @@ Create template opens a new split editor with an unsaved, empty design; a preset
 The owner opens the familiar fillable slip, saves it, and shows its QR. The customer scans it and gets the saved slip image in Telegram for later reference. Saved slips remain searchable for the shop. The platform designs, publishes and assigns templates.
 
 This replaces the active counter and order-flow portions of D37–D39 and D44. Order tracking, payments, pickup, ready notifications and print workflows are outside this flow. Historical records and template versions remain readable. The [current plan](plan.md) is the implementation reference. Older decisions document the context in which they were made.
+
+## D48. Review the paper slip before saving
+
+The owner completes the published template's fields in a mobile form and reviews the paper design before saving. HTML slip previews run Satori and the existing template bindings in the browser. Artwork previews use the same SVG builder as the server. The saved slip number and Telegram QR are issued after Save. The platform has separate destinations for assigning a shop's slip and looking up catalog fields.
+
+Today totals group stored charges by currency and use the shop's local day. Corrections void and replace the saved slip atomically, with both IDs recorded in audit events. The original keeps its paper design and entered values.

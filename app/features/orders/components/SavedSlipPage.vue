@@ -64,9 +64,23 @@ const order = useApiQuery(() => `orders:order:${props.orderId}`, () => apiFetch<
               :height="order.data.value.design.height"
             />
           </div>
+          <UAlert
+            v-if="order.data.value.status === 'cancelled'"
+            color="warning"
+            variant="subtle"
+            :title="t('orders.correction.voided')"
+          />
           <TelegramCard
             v-if="can('order:share') && order.data.value.status !== 'cancelled'"
             :order-id="orderId"
+          />
+          <UButton
+            v-if="can('order:create') && order.data.value.status !== 'cancelled'"
+            :label="t('orders.correction.action')"
+            icon="i-lucide-pencil"
+            :to="{ path: '/', query: { replace: orderId, template: order.data.value.templateId } }"
+            color="neutral"
+            variant="outline"
           />
           <BottomBarSpacer v-if="can('order:create')" />
           <BottomBar v-if="can('order:create')">

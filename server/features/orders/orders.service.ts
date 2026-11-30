@@ -1,9 +1,10 @@
 import type { Page } from '#shared/contracts/common'
 import { toPage } from '#shared/contracts/common'
-import type { CreateOrderInput, OrderPreviewInput, OrderDetail, OrderListItem, OrderListQuery, PaperDraft } from '#shared/contracts/orders'
+import type { CreateOrderInput, OrderPreviewInput, OrderDetail, OrderListItem, OrderListQuery, PaperDraft, TodaySlips } from '#shared/contracts/orders'
 import { checkFill, cleanValues } from '#shared/slip/values'
 import type { Db } from '#server/utils/batch'
-import { runBatch } from '#server/utils/batch'
+import { requireOneChange, runBatch } from '#server/utils/batch'
+import { versionConflict } from '#server/utils/errors'
 import { newId } from '#server/utils/ids'
 import { shopDate } from '#server/utils/time'
 import { auditStatement, runIdempotent } from '#server/features/platform'
@@ -12,7 +13,7 @@ import { shopCopy } from '#server/features/shops'
 import { orderCustomer } from '#server/features/customers'
 import type { SlipData } from '#shared/contracts/slip-design'
 import { orderableVersion, orderableVersionGuards, renderFilledPaperDraft, renderFilledSlipSvg, templateChangedForOrder, versionImage, versionsById } from '#server/features/templates'
-import { dueDateInPast, orderNotFound, slipValuesInvalid } from './orders.errors'
+import { dueDateInPast, orderNotFound, slipAlreadyVoid, slipValuesInvalid } from './orders.errors'
 import * as repo from './orders.repository'
 import { parseOrderSearch } from './orders.rules'
 import type { OrderRow } from './orders.repository'
@@ -67,6 +68,16 @@ export async function listOrders(db: Db, actor: ShopActor, query: OrderListQuery
   return toPage(rows.map(toListItem), query, total)
 }
 
+export async function todaySlips(db: Db, actor: ShopActor, now = new Date()): Promise<TodaySlips> {
+  const date = shopDate(now)
+  const rows = await repo.todaysSlipCharges(db, { shopId: actor.shopId, date })
+  return {
+    date,
+    count: rows.reduce((total, row) => total + row.count, 0),
+    charges: rows.flatMap(row => row.amount === null ? [] : [{ currency: row.currency, amount: row.amount }]),
+  }
+}
+
 interface CreateOrderOptions {
   /** The validated request; `customerId` and `dueDate` may be left out (a walk-in, no promised day). */
   input: Omit<CreateOrderInput, 'customerId' | 'dueDate'> & { customerId?: string | null, dueDate?: string | null }
@@ -94,7 +105,7 @@ export async function createOrder(db: Db, actor: ShopActor, options: CreateOrder
     now,
     perform: async (keyStatement) => {
       const version = await orderableVersion(db, shopId, input.templateVersionId)
-      const { values, phone, amount, paid } = input
+      const { values, phone, amount, paid, replaces } = input
       const problems = checkFill(version.design, { values, phone, amount, paid })
       if (Object.keys(problems).length) throw slipValuesInvalid(problems)
       if (input.dueDate && input.dueDate < shopDate(now)) throw dueDateInPast()
@@ -103,8 +114,22 @@ export async function createOrder(db: Db, actor: ShopActor, options: CreateOrder
       // The shop's own customer only (404 otherwise); customers are never deleted, so no guard is needed in the batch.
       const customer = input.customerId ? await orderCustomer(db, shopId, input.customerId) : null
       const orderId = newId()
+      const actorContext = { userId, shopId, requestId: actor.requestId }
+      if (replaces) {
+        const original = await repo.findOrder(db, shopId, replaces.id)
+        if (!original) throw orderNotFound()
+        if (original.status === 'cancelled') throw slipAlreadyVoid()
+        if (original.version !== replaces.version) throw versionConflict('This slip')
+      }
       await runBatch(db, [
         ...orderableVersionGuards(db, shopId, version),
+        ...(replaces
+          ? [
+              repo.voidSlipStatement(db, { shopId, ...replaces, now }),
+              requireOneChange(db),
+              auditStatement(db, actorContext, { action: 'order.void', targetType: 'order', targetId: replaces.id, data: { replacementId: orderId } }, now),
+            ]
+          : []),
         repo.raiseCounterStatement(db, shopId),
         repo.insertOrderStatement(db, {
           id: orderId,
@@ -121,9 +146,9 @@ export async function createOrder(db: Db, actor: ShopActor, options: CreateOrder
           userId,
           now,
         }),
-        auditStatement(db, { userId, shopId, requestId: actor.requestId }, { action: 'order.create', targetType: 'order', targetId: orderId, data: { templateVersionId: version.versionId, paid } }, now),
+        auditStatement(db, actorContext, { action: 'order.create', targetType: 'order', targetId: orderId, data: { templateVersionId: version.versionId, paid, ...(replaces && { replacesId: replaces.id }) } }, now),
         keyStatement(orderId),
-      ], templateChangedForOrder)
+      ], () => replaces ? versionConflict('This slip or its template') : templateChangedForOrder())
       return orderId
     },
   })

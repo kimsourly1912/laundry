@@ -44,7 +44,7 @@ describe('the app shell', () => {
     // Onward to the page asked for, then the shop's home.
     await page.waitForURL(`${host}/account`)
     await page.goto(`${host}/`)
-    await expect.poll(() => page.getByRole('heading', { level: 1 }).textContent()).toBe('Fill slip')
+    await expect.poll(() => page.getByRole('heading', { level: 1 }).textContent()).toBe('New slip')
     // An owner never reaches the platform's pages.
     await page.goto(`${host}/platform/shops`)
     await page.waitForURL(`${host}/`)
@@ -60,6 +60,12 @@ describe('the app shell', () => {
     await page.waitForURL(`${host}/platform/shops`)
     await expect.poll(() => page.getByRole('link', { name: new RegExp(accounts.owner.shop) }).count()).toBe(1)
     await expect.poll(() => page.getByRole('link', { name: new RegExp(accounts.newOwner.shop) }).count()).toBe(1)
+    await page.getByRole('link', { name: 'Clothing Catalog' }).click()
+    await page.getByRole('searchbox', { name: 'Search clothes or field keys' }).fill('shirt_count')
+    await page.getByText('{{fields.shirt_count}}', { exact: true }).waitFor()
+    await page.getByRole('link', { name: 'Slip Template' }).click()
+    await page.getByRole('button', { name: accounts.owner.shop, exact: true }).click()
+    await page.getByTestId('set-up-slip').waitFor()
 
     // A shop's home sends the admin back to the platform.
     await page.goto(`${host}/`)
@@ -72,7 +78,7 @@ describe('the app shell', () => {
     await phone.goto(`${host}/sign-in`)
     await signIn(phone, username, password)
     await phone.waitForURL(`${host}/`)
-    await expect.poll(() => phone.getByRole('heading', { level: 1 }).textContent()).toBe('Fill slip')
+    await expect.poll(() => phone.getByRole('heading', { level: 1 }).textContent()).toBe('New slip')
 
     // The platform admin signs the owner out everywhere (the owner lost this phone).
     const admin = await newDevice(browser, { width: 1280, height: 800 })

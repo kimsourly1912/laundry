@@ -51,8 +51,9 @@
       "PASSWORD_CHANGE_REQUIRED": "Change your temporary password to continue.",
       "FORBIDDEN": "You don't have permission to do this.",
       "INVALID_STATE": "This was already changed. Reload to see it.",
-      "IDEMPOTENCY_MISMATCH": "This order was already sent with different details. Check the orders list, then start again.",
-      "TEMPLATE_CHANGED": "This paper slip was just updated. Check the order, then preview it again.",
+      "IDEMPOTENCY_MISMATCH": "This slip was already sent with different details. Check Saved slips, then start again.",
+      "TEMPLATE_CHANGED": "This paper slip was just updated. Check the details, then preview it again.",
+      "SLIP_ALREADY_VOID": "This slip was already voided. Open Saved slips to find its replacement.",
       "SLIP_VALUES_INVALID": "Some boxes of the slip need a look.",
       "TELEGRAM_NOT_SET_UP": "Telegram is not set up yet."
     }
@@ -108,7 +109,9 @@
   "platform": {
     "nav": {
       "shops": "Shops",
-      "templates": "Templates"
+      "templates": "Templates",
+      "slipTemplate": "Slip Template",
+      "clothingCatalog": "Clothing Catalog"
     },
     "shops": {
       "title": "Shops",
@@ -196,6 +199,24 @@
           "KHR": "Riel (៛)",
           "USD": "US dollar ($)"
         }
+      }
+    },
+    "slipTemplate": {
+      "chooseShop": "Choose a shop",
+      "noShops": "No active shops match",
+      "emptyTitle": "Select a shop",
+      "emptyDescription": "Open a shop to design or assign its paper slip."
+    },
+    "clothingCatalog": {
+      "allGroups": "All categories",
+      "category": "Category",
+      "search": "Search clothes or field keys",
+      "noMatch": "No catalog items match",
+      "kinds": {
+        "count": "Count",
+        "weight": "Weight",
+        "checkbox": "Checkbox",
+        "text": "Text"
       }
     }
   },
@@ -659,7 +680,7 @@
   },
   "orders": {
     "new": {
-      "title": "Fill slip",
+      "title": "New slip",
       "slip": "Paper slip",
       "chooseSlip": "Choose a paper slip",
       "slipUpdated": "The template changed. Review the slip and save again.",
@@ -711,6 +732,27 @@
       "hint": "Scan this QR with your phone and tap Start in Telegram to get a copy of this slip.",
       "qrLabel": "QR code for the customer's Telegram",
       "refresh": "New QR code"
+    },
+    "preview": {
+      "title": "Preview slip",
+      "description": "Check the paper slip before saving. The slip number and Telegram QR appear after Save.",
+      "edit": "Edit details",
+      "failed": "The slip preview could not load.",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fit": "Fit"
+    },
+    "today": {
+      "title": "Today",
+      "slips": "Slips saved",
+      "charged": "Total charged",
+      "noCharges": "No amounts entered"
+    },
+    "correction": {
+      "action": "Correct slip",
+      "hint": "Saving the replacement will void slip No. {number}.",
+      "voided": "Voided",
+      "alreadyVoided": "This slip has already been voided"
     }
   },
   "customers": {

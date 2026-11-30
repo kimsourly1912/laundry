@@ -1,6 +1,6 @@
 # Current state
 
-The current product direction is documented in the [paper slip plan](plan.md) and [D47](decisions.md#d47-the-saved-paper-slip-is-the-product). The platform publishes and assigns a shop's template. The owner fills and saves a slip and the customer receives its image in Telegram.
+The [paper slip plan](plan.md) and [D48](decisions.md#d48-review-the-paper-slip-before-saving) describe the rebuilt counter. The platform publishes and assigns the shop's template. The owner fills the form, previews the design locally, and saves for the Telegram QR. Saved slips can be corrected through a replacement, and Today totals the charges recorded on current slips.
 
 ## Open questions
 

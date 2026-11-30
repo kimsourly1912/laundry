@@ -6,7 +6,7 @@ Laundry is a platform for small laundry shops in Cambodia: the shop's own paper 
 
 ## Authority
 
-[`docs/plan.md`](docs/plan.md) defines the current product flow (D47). [`docs/decisions.md`](docs/decisions.md) records decisions, followed by the standards in `docs/`. Record conflicts in `docs/current-state.md` → Open questions.
+[`docs/plan.md`](docs/plan.md) defines the current product flow (D48). [`docs/decisions.md`](docs/decisions.md) records decisions, followed by the standards in `docs/`. Record conflicts in `docs/current-state.md` → Open questions.
 
 ## Core rules
 

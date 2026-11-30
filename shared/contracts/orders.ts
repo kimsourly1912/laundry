@@ -1,5 +1,5 @@
 import * as v from 'valibot'
-import { idSchema, optionalParam, pageQuerySchema } from './common'
+import { idSchema, optionalParam, pageQuerySchema, versionSchema } from './common'
 import { keySchema, MAX_ELEMENTS, MAX_GROUPS, TEXT_FIELD_MAX } from './slip-design'
 import type { SlipDesign, SlipShop } from './slip-design'
 import { AMOUNT_MAX } from '#shared/slip/values'
@@ -36,6 +36,7 @@ const slipValueSchema = v.union([
  */
 export const createOrderSchema = v.strictObject({
   templateVersionId: idSchema,
+  replaces: v.optional(v.strictObject({ id: idSchema, version: versionSchema })),
   /** The shop's customer (D39), or `null` for a walk-in. 404 for another shop's. */
   customerId: v.optional(v.nullable(idSchema), null),
   /** The promised pickup day (D39), `YYYY-MM-DD` in the shop's time; not before the order's day. */
@@ -83,6 +84,13 @@ export const orderListQuerySchema = v.object({
   search: optionalParam(v.pipe(v.string(), v.trim(), v.maxLength(30))),
 })
 export type OrderListQuery = v.InferOutput<typeof orderListQuerySchema>
+
+export interface TodaySlips {
+  date: string
+  count: number
+  /** Charged amounts in minor units, grouped by the currency saved on the slip. */
+  charges: { currency: SlipShop['currency'], amount: number }[]
+}
 
 /** An order in a list (Overview's latest orders). */
 export interface OrderListItem {

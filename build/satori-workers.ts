@@ -31,20 +31,34 @@ const REPLACEMENTS: ReadonlyArray<readonly [string, string]> = [
 
 const STANDALONE = /[\\/]satori[\\/]dist[\\/]standalone\.js$/
 
-/** Satori's standalone build, patched for Workers as described above. */
-export function satoriOnWorkers(): Plugin {
+/** Satori's standalone build, using a bundled module on Workers and an app asset in the browser. */
+export function satoriOnWorkers(target: 'worker' | 'browser' = 'worker'): Plugin {
   return {
-    name: 'laundry:satori-on-workers',
+    name: `laundry:satori-${target}`,
     enforce: 'pre',
     transform(code, id) {
       if (!STANDALONE.test(id.split('?')[0]!)) return
       let out = code
-      for (const [from, to] of REPLACEMENTS) {
+      for (const [from, replacement] of REPLACEMENTS) {
         const count = out.split(from).length - 1
         if (count !== 1) throw new Error(`satori-workers: expected one "${from.slice(0, 60)}…" in ${id}, found ${count}. Satori changed: check build/satori-workers.ts.`)
+        const to = target === 'browser' && replacement.includes('__laundryHbWasm')
+          ? 'Kg=await __laundryHbWasm().then(e=>Ba.default({instantiateWasm(i,d){WebAssembly.instantiate(e,i).then(n=>d(n,e))}})),'
+          : replacement
         out = out.replace(from, to)
       }
-      return { code: `import __laundryHbWasm from 'harfbuzzjs/hb.wasm?module';\n${out}`, map: null }
+      const wasm = target === 'browser'
+        ? `import hbUrl from 'harfbuzzjs/hb.wasm?url';
+let hbModule;
+const __laundryHbWasm = () => {
+  hbModule ??= fetch(hbUrl).then(response => response.arrayBuffer()).then(bytes => WebAssembly.compile(bytes)).catch(error => {
+    hbModule = undefined;
+    throw error;
+  });
+  return hbModule;
+};`
+        : 'import __laundryHbWasm from \'harfbuzzjs/hb.wasm?module\';'
+      return { code: `${wasm}\n${out}`, map: null }
     },
   }
 }

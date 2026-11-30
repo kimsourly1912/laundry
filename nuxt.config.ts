@@ -13,7 +13,7 @@ import { satoriOnWorkers } from './build/satori-workers'
 function securityHeaders(): Record<string, string> {
   const csp = [
     `default-src 'self'`,
-    `script-src 'self' 'unsafe-inline'`,
+    `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'`,
     `style-src 'self' 'unsafe-inline'`,
     `img-src 'self' data: blob:`,
     `font-src 'self' data:`,
@@ -161,8 +161,9 @@ export default defineNuxtConfig({
     ...(process.env.E2E_HUB_DIR ? { dir: process.env.E2E_HUB_DIR } : {}),
   },
   vite: {
+    plugins: [satoriOnWorkers('browser')],
     // Shared contracts reach the app through auto-imports, which Vite's start-up scan can't see.
-    optimizeDeps: { include: ['valibot'] },
+    optimizeDeps: { include: ['valibot'], exclude: ['satori/standalone'] },
   },
   hooks: {
     // Through nitro:init, not `nitro.hooks`: a `compiled` key there would replace the Cloudflare
