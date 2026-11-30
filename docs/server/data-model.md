@@ -200,3 +200,9 @@ Indexes: `(shop_id, created_at)` a shop's or the platform's history; `(target_ty
 | Notifications | Sent, skipped and failed rows purged after 90 days |
 | Telegram invites | Purged once expired |
 | Idempotency keys | Purged after 24 h |
+
+## SVG templates and receipt snapshots
+
+An SVG template's draft and published versions store the field schema and SVG source in the existing design JSON. Published versions remain immutable. The shop-owned slip_template_activations table stores one row per shop, with its active published version ID. Activation compares the version previously read before it writes. A new slip checks the active version again inside its write batch.
+
+Private receipt PNGs are addressed by shop ID and saved slip ID. An authenticated shop route checks ownership from D1 before it reads the image. Telegram reads through its saved outbox record. During cutover, earlier designs remain readable and can be rendered into historical snapshots.

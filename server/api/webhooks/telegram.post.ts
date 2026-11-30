@@ -1,3 +1,4 @@
+import { receiptSnapshots } from '#server/utils/receipt-snapshots'
 import { createTelegramBot, deliverSlips, handleUpdate, telegramUpdateSchema, webhookSecretMatches } from '#server/features/telegram'
 
 /**
@@ -17,7 +18,7 @@ export default defineEventHandler(async (event) => {
   const bot = createTelegramBot(botToken)
   const queued = await handleUpdate(db, update, { bot })
   if (queued) {
-    event.waitUntil(deliverSlips(db, { bot, orderId: queued.orderId }).catch((error: unknown) => log('warn', 'Delivering a slip failed', { error: String((error as Error)?.message ?? error) }, event)))
+    event.waitUntil(deliverSlips(db, { bot, orderId: queued.orderId, snapshots: receiptSnapshots }).catch((error: unknown) => log('warn', 'Delivering a slip failed', { error: String((error as Error)?.message ?? error) }, event)))
   }
   return { ok: true }
 })

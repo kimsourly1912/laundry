@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { OrderDetail } from '#shared/contracts/orders'
+import { drawNativeSvg, inspectNativeSvg } from '#shared/slip/native-svg'
+import { svgTemplateFields } from '#shared/slip/svg-template-design'
 import { imagesOf } from '#shared/slip/svg'
 import type { SlipFill } from '#shared/slip/values'
 import { checkFill } from '#shared/slip/values'
@@ -29,7 +31,14 @@ watch([() => templates.data.value, () => route.query.template], ([list, requeste
 }, { immediate: true })
 const template = computed(() => templates.data.value?.find(item => item.templateId === selectedId.value))
 const artwork = computed(() => !!template.value && template.value.design.html === undefined)
-const slipText = useSlipText(() => artwork.value)
+const native = computed(() => {
+  const design = template.value?.design
+  if (design?.svgSource === undefined) return undefined
+  const fields = svgTemplateFields(design)
+  const result = inspectNativeSvg(design.svgSource, fields)
+  return { ...result, fields }
+})
+const slipText = useSlipText(() => artwork.value || Boolean(native.value))
 const templateItems = computed(() => (templates.data.value ?? []).map(item => ({ label: item.name, value: item.templateId })))
 const steps = computed(() => template.value ? fillSteps(template.value.design) : [])
 
@@ -75,7 +84,7 @@ watch([template, retryAssets], ([current], previous, onCleanup) => {
     serverErrors.value = {}
     if (current) fill.value = carryFill(fill.value, current.design)
   }
-  if (!current || !import.meta.client) return
+  if (!current || current.design.svgSource !== undefined || !import.meta.client) return
   let stale = false
   const urls = new Map<string, string>()
   const controller = new AbortController()
@@ -134,14 +143,17 @@ async function focusProblem() {
   field?.scrollIntoView({ block: 'nearest' })
 }
 
-const assetsReady = computed(() => artwork.value ? Boolean(slipText.text.value && artworkUrls.value) : Boolean(renderer.value))
-const assetError = computed(() => previewFailed.value || (artwork.value && slipText.failed.value))
+const assetsReady = computed(() => {
+  if (native.value) return Boolean(slipText.text.value && native.value.drawing && !native.value.issues.length)
+  return artwork.value ? Boolean(slipText.text.value && artworkUrls.value) : Boolean(renderer.value)
+})
+const assetError = computed(() => previewFailed.value || (artwork.value && slipText.failed.value) || Boolean(native.value?.issues.length))
 
 function retryPreview() {
   previewFailed.value = false
   if (artwork.value) {
     if (slipText.failed.value) void slipText.reload()
-    if (!artworkUrls.value) retryAssets.value++
+    if (!native.value && !artworkUrls.value) retryAssets.value++
   }
   else if (!renderer.value) retryAssets.value++
   else void openPreview()
@@ -156,8 +168,14 @@ async function openPreview() {
   }
   previewFailed.value = false
   const request = ++renderRequest
+  const vector = native.value
+  const text = slipText.text.value
   const render = renderer.value
-  if (render) {
+  if (vector?.drawing && text) {
+    const svg = drawNativeSvg({ drawing: vector.drawing, fields: vector.fields, data: draft.value, text })
+    previewUrl.value = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
+  }
+  else if (render) {
     rendering.value = true
     try {
       const svg = await render(draft.value)

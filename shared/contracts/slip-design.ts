@@ -175,6 +175,7 @@ export const designSchema = v.pipe(
      * form and are placed in the markup as `{{fields.<id>}}`. Absent: an artwork slip (D35).
      */
     html: v.optional(v.pipe(v.string(), v.maxLength(64 * 1024, 'At most 64 KB of markup'))),
+    svgSource: v.optional(v.pipe(v.string(), v.maxLength(64 * 1024))),
     htmlPreset: v.optional(v.picklist(HTML_INTAKE_PRESETS)),
     /** The artwork (plan §5.2, D35) over a colour; `null` only before one is uploaded (tests). */
     background: v.strictObject({ color: colorSchema, imageId: v.nullable(idSchema) }),

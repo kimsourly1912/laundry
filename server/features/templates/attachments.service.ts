@@ -19,7 +19,7 @@ function audit(db: Db, actor: PlatformActor, templateId: string, action: string,
 
 async function requireTemplate(db: Db, templateId: string) {
   const template = await findTemplate(db, templateId)
-  if (!template) throw templateNotFound()
+  if (!template || template.design.svgSource !== undefined) throw templateNotFound()
   return template
 }
 

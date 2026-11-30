@@ -3,7 +3,8 @@ import { formatMoney } from '#shared/format'
 import type { Db } from '#server/utils/batch'
 import { log } from '#server/utils/log'
 import type { ShopActor } from '#server/features/identity'
-import { getOrder, orderSlip } from '#server/features/orders'
+import type { ReceiptSnapshots } from '#server/features/orders'
+import { getOrder, orderSlip, savedReceiptPng } from '#server/features/orders'
 import { shopStatus } from '#server/features/shops'
 import { renderFilledSlip } from '#server/features/templates'
 import { deliverDue, linkStatement, orderMessages, queueChatMessageStatement } from '#server/features/notifications'
@@ -105,13 +106,15 @@ export async function handleUpdate(db: Db, update: TelegramUpdate, options: { bo
 }
 
 /** Sends the saved slip as a PNG. Entries from the retired workflow are skipped. */
-export async function sendSlipMessage(db: Db, bot: TelegramBot, message: OutboxMessage): Promise<SendOutcome> {
+export async function sendSlipMessage(db: Db, bot: TelegramBot, message: OutboxMessage, snapshots?: ReceiptSnapshots): Promise<SendOutcome> {
   if (message.kind !== 'slip') return { status: 'skipped', error: 'Retired notification' }
   if (await shopStatus(db, message.shopId) !== 'active') return { status: 'skipped', error: 'The shop is not active' }
   const slip = await orderSlip(db, { shopId: message.shopId, orderId: message.orderId })
   if (!slip || slip.status === 'cancelled') return { status: 'skipped', error: 'The slip is unavailable' }
   try {
-    const png = await renderFilledSlip(db, slip)
+    const png = snapshots
+      ? await savedReceiptPng(db, { shopId: message.shopId, orderId: message.orderId, slip, store: snapshots })
+      : await renderFilledSlip(db, slip)
     const amount = slip.data.order.amount === null ? '' : ` · ${formatMoney(slip.data.order.amount, slip.data.shop.currency)}`
     const caption = `${slip.data.shop.name} · Slip No. ${slip.number}${amount}`
     await bot.sendPhoto(message.chatId, png, caption)
@@ -126,7 +129,7 @@ export async function sendSlipMessage(db: Db, bot: TelegramBot, message: OutboxM
 }
 
 /** Sends what's due (one order's, right after a scan; or everything, the every-minute job). */
-export function deliverSlips(db: Db, options: { bot: TelegramBot, orderId?: string, now?: Date }): Promise<DeliveryReport> {
+export function deliverSlips(db: Db, options: { bot: TelegramBot, orderId?: string, now?: Date, snapshots?: ReceiptSnapshots }): Promise<DeliveryReport> {
   const { bot, orderId, now } = options
-  return deliverDue(db, { send: message => sendSlipMessage(db, bot, message), orderId, now })
+  return deliverDue(db, { send: message => sendSlipMessage(db, bot, message, options.snapshots), orderId, now })
 }

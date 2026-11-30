@@ -1,7 +1,7 @@
 import type { CreateOrderInput, OrderTemplate } from '#shared/contracts/orders'
 import type { SlipDesign } from '#shared/contracts/slip-design'
 import type { SlipFill } from '#shared/slip/values'
-import { cleanValues } from '#shared/slip/values'
+import { checkFill, cleanValues } from '#shared/slip/values'
 
 /**
  * The New order form's pure rules (plan §3 step 4, §4): which paper slip it starts on, what the
@@ -22,12 +22,16 @@ export function startingTemplate(templates: readonly OrderTemplate[], wanted?: s
 /** What the owner filled, carried onto another design: only the values it has fields for (plan §4). */
 export function carryFill(fill: SlipFill, design: SlipDesign): SlipFill {
   const has = (type: string) => design.elements.some(element => element.type === type)
-  return {
+  const carried = {
     values: cleanValues(design, fill.values),
     phone: has('phone') ? fill.phone : '',
     amount: has('amount') ? fill.amount : null,
-    paid: fill.paid,
+    paid: design.svgSource === undefined && fill.paid,
   }
+  if (design.svgSource === undefined) return carried
+  const problems = checkFill(design, carried)
+  carried.values = Object.fromEntries(Object.entries(carried.values).filter(([key]) => problems[key]?.code !== 'invalid'))
+  return carried
 }
 
 /** The body of `POST /api/shop/orders`: the version filled, never a number, date or shop. */

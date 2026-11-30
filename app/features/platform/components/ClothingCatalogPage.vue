@@ -4,7 +4,7 @@ import { intakeFieldId, INTAKE_GROUPS, INTAKE_ITEMS } from '#shared/html-slip/it
 const { t } = useI18n()
 const search = ref('')
 const group = ref('all')
-const binding = (id: string) => '{{fields.' + id + '}}'
+const binding = (id: string) => 'data-field="' + id + '"'
 const groups = computed(() => [
   { value: 'all', label: t('platform.clothingCatalog.allGroups') },
   ...INTAKE_GROUPS.map(value => ({ value, label: t(`studio.html.itemList.groups.${value}`) })),

@@ -70,6 +70,12 @@ export const templateShops = sqliteTable('template_shops', {
   index('template_shops_template_idx').on(table.templateId),
 ])
 
+/** One published SVG version serves the shop until the platform activates another. */
+export const slipTemplateActivations = sqliteTable('slip_template_activations', {
+  shopId: shopId().primaryKey(),
+  versionId: text().notNull().references(() => templateVersions.id, { onDelete: 'restrict' }),
+})
+
 /**
  * The platform's uploaded images (plan §5.9): slip backgrounds, pictures on a slip, shop logos.
  * Shared by every template; base64 in the row, as D28 did: an image is read whole, on every render.

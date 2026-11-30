@@ -3,7 +3,7 @@
  * One shop, as the platform sees it (spec §4 → settings pattern): its details (D44: name, phone,
  * address and currency, what its slips print; the owner can't change them), the owner
  * (reset password, sign out everywhere), suspend or resume. Each change sends the version shown.
- * Its templates: attach and detach them (plan step 2).
+ * Activate the published SVG that builds this shop's counter form.
  */
 import type { FormSubmitEvent } from '@nuxt/ui'
 import type { PlatformShopDetail } from '#shared/contracts/platform-shops'
@@ -12,7 +12,7 @@ import * as v from 'valibot'
 import { CURRENCIES } from '#shared/contracts/shop-settings'
 import type { ShopDetailsForm } from '../schemas/shop-form'
 import { shopDetailsFormSchema, temporaryPasswordFormSchema, toShopDetailsForm, toShopDetailsRequest } from '../schemas/shop-form'
-import ShopTemplatesCard from './ShopTemplatesCard.vue'
+import ActiveSlipTemplateCard from './ActiveSlipTemplateCard.vue'
 
 const props = defineProps<{ id: string }>()
 const { t } = useI18n()
@@ -319,7 +319,7 @@ const conflict = computed(() => [saveDetails.error.value, setStatus.error.value]
             </template>
           </UPageCard>
 
-          <ShopTemplatesCard
+          <ActiveSlipTemplateCard
             v-if="can('template:read')"
             :shop-id="current.id"
           />

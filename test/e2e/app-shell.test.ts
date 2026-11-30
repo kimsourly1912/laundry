@@ -62,10 +62,10 @@ describe('the app shell', () => {
     await expect.poll(() => page.getByRole('link', { name: new RegExp(accounts.newOwner.shop) }).count()).toBe(1)
     await page.getByRole('link', { name: 'Clothing Catalog' }).click()
     await page.getByRole('searchbox', { name: 'Search clothes or field keys' }).fill('shirt_count')
-    await page.getByText('{{fields.shirt_count}}', { exact: true }).waitFor()
+    await page.getByText('data-field="shirt_count"', { exact: true }).waitFor()
     await page.getByRole('link', { name: 'Slip Template' }).click()
-    await page.getByRole('button', { name: accounts.owner.shop, exact: true }).click()
-    await page.getByTestId('set-up-slip').waitFor()
+    await page.getByRole('link', { name: 'Create slip template' }).first().waitFor()
+    expect(await page.getByRole('link', { name: 'Templates', exact: true }).count()).toBe(0)
 
     // A shop's home sends the admin back to the platform.
     await page.goto(`${host}/`)

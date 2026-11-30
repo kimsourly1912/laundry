@@ -6,6 +6,8 @@ import { checkHtml } from '#shared/html-slip/catalog'
 import { slipTree } from '#shared/html-slip/build'
 import type { SlipData, SlipDesign } from '#shared/contracts/slip-design'
 import type { ImageType } from '#shared/contracts/templates'
+import { drawNativeSvg, inspectNativeSvg } from '#shared/slip/native-svg'
+import { svgTemplateFields } from '#shared/slip/svg-template-design'
 import { slipSvg } from '#shared/slip/svg'
 import { createSlipText } from '#shared/slip/text'
 import type { SlipText } from '#shared/slip/text'
@@ -115,7 +117,14 @@ export async function renderPaperDraft(input: RenderInput): Promise<PaperDraft> 
 
 /** The slip's SVG, whichever kind it is: the artwork with its fields (D35), or HTML (D39). */
 export async function renderSlipSvg(input: RenderInput): Promise<string> {
-  return input.design.html === undefined ? serverSlipSvg(input) : htmlSlipSvg(input)
+  const { design, data } = input
+  if (design.svgSource !== undefined) {
+    const fields = svgTemplateFields(design)
+    const { drawing, issues } = inspectNativeSvg(design.svgSource, fields)
+    if (!drawing || issues.length) throw new Error('Published SVG is invalid')
+    return drawNativeSvg({ drawing, fields, data, text: serverSlipText() })
+  }
+  return design.html === undefined ? serverSlipSvg(input) : htmlSlipSvg(input)
 }
 
 /** The slip as a PNG at the canvas's size. */

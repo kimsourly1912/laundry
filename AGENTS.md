@@ -2,11 +2,11 @@
 
 Shared rules for Claude Code, Codex and other coding agents.
 
-Laundry is a platform for small laundry shops in Cambodia: the shop's own paper slip on a phone, filled at the counter and sent to the customer as an image on Telegram. The platform designs slip templates in a Canva-like studio, creates each shop and its owner, and attaches templates to the shop; one user belongs to exactly one shop. One Nuxt 4 + Nitro app deployed as one Cloudflare Worker: NuxtHub (D1 in deployed environments, SQLite locally), Drizzle, Better Auth, Valibot, Nuxt UI 4 + Tailwind 4, `@nuxtjs/i18n`, resvg, pnpm, Vitest.
+Laundry is a platform for small laundry shops in Cambodia: the shop's own paper slip on a phone, filled at the counter and sent to the customer as an image on Telegram. The platform defines a slip's fields, pairs them with an SVG design, and activates a published version for each shop; one user belongs to exactly one shop. One Nuxt 4 + Nitro app deployed as one Cloudflare Worker: NuxtHub (D1 in deployed environments, SQLite locally), Drizzle, Better Auth, Valibot, Nuxt UI 4 + Tailwind 4, `@nuxtjs/i18n`, resvg, pnpm, Vitest.
 
 ## Authority
 
-[`docs/plan.md`](docs/plan.md) defines the current product flow (D48). [`docs/decisions.md`](docs/decisions.md) records decisions, followed by the standards in `docs/`. Record conflicts in `docs/current-state.md` → Open questions.
+[`docs/plan.md`](docs/plan.md) defines the current product flow (D49). [`docs/decisions.md`](docs/decisions.md) records decisions, followed by the standards in `docs/`. Record conflicts in `docs/current-state.md` → Open questions.
 
 ## Core rules
 

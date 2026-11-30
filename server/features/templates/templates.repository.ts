@@ -1,4 +1,5 @@
 import { and, count, desc, eq, gt, inArray, max, ne, sql } from 'drizzle-orm'
+import type { PageQuery } from '#shared/contracts/common'
 import type { TemplateListQuery, TemplateStatus } from '#shared/contracts/templates'
 import type { SlipDesign } from '#shared/contracts/slip-design'
 import type { Db, Statement } from '#server/utils/batch'
@@ -46,10 +47,24 @@ export async function listTemplates(db: Db, query: TemplateListQuery): Promise<{
   const { status, search, page, pageSize } = query
   const where = and(
     status ? eq(templates.status, status) : ne(templates.status, 'archived'),
+    sql`json_type(${templates.design}, '$.svgSource') is null`,
     search ? containsText(templates.name, search) : undefined,
   )
   const [rows, [counted]] = await db.batch([
     db.select(templateColumns).from(templates).where(where).orderBy(desc(templates.updatedAt), desc(templates.id)).limit(pageSize).offset((page - 1) * pageSize),
+    db.select({ total: count() }).from(templates).where(where),
+  ])
+  return { rows, total: counted?.total ?? 0 }
+}
+
+export async function listSvgTemplateRows(db: Db, query: PageQuery & { publishedOnly?: boolean }): Promise<{ rows: { id: string, name: string }[], total: number }> {
+  const where = and(
+    sql`json_type(${templates.design}, '$.svgSource') = 'text'`,
+    query.publishedOnly ? eq(templates.status, 'published') : ne(templates.status, 'archived'),
+  )
+  const [rows, [counted]] = await db.batch([
+    db.select({ id: templates.id, name: templates.name }).from(templates).where(where)
+      .orderBy(desc(templates.updatedAt), desc(templates.id)).limit(query.pageSize).offset((query.page - 1) * query.pageSize),
     db.select({ total: count() }).from(templates).where(where),
   ])
   return { rows, total: counted?.total ?? 0 }

@@ -7,6 +7,7 @@ import type { FillStep } from '~/features/slip-fill'
 const props = defineProps<{
   design: SlipDesign
   selectedKey: string
+  plain?: boolean
   currency: SlipShop['currency']
   /** Problems to show (empty until the owner tries to save). */
   problems: FillProblems
@@ -87,7 +88,7 @@ defineExpose({ focusField })
 <template>
   <div
     ref="fields"
-    class="scroll-mb-16 rounded-lg border border-default bg-default p-4"
+    :class="plain ? undefined : 'scroll-mb-16 rounded-lg border border-default bg-default p-4'"
   >
     <div
       v-for="step in steps.filter(item => item.key === selectedKey)"

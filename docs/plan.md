@@ -2,34 +2,32 @@
 
 ## 1. Purpose
 
-Laundry gives a small laundry shop a digital copy of its own paper slip. The owner fills the slip at the counter and the customer keeps the saved copy in Telegram for later reference.
+Laundry gives a shop a digital copy of its paper slip. The owner fills it at the counter. The customer scans a QR and receives the saved image in Telegram.
 
 ## 2. Platform setup
 
-Create the shop and its owner account. Use **Slip Template** to select a shop, design or assign its paper slip, and see which templates are attached. **Templates** remains the Studio and template library. **Clothing Catalog** shows the reusable fields available in Studio, including each field's binding, category and input type. The platform chooses the fields and may set the shop's wording in the template. Check a blank example and a filled example before publishing. New slips use the latest published version of their template. Earlier slips keep their original template version and shop details.
+In **Slip Template → Create slip template**, name the template and define the ordered owner fields. Pick clothing from **Clothing Catalog** or add shop-specific fields. Fields have stable keys, labels, input types and a required flag. Custom field keys are suggested from their labels. The input types are whole count, kilograms, text, checkbox, phone and total amount.
+
+**Copy AI prompt** includes the field definitions and allowed SVG. The admin can supply a blank reference slip to their AI tool, then paste the generated SVG. Laundry takes the paper's proportions from the SVG's viewBox. The sample form and paper preview use the same field bindings. **Copy revision prompt** includes the schema, current SVG, validation feedback and requested revision.
+
+Save drafts and publish from the standalone editor. A published version freezes the field schema and SVG together. From a shop's admin page, activate a published version. Each shop uses one activated version. Publishing a revision leaves existing activations in place until a platform admin changes them.
 
 ## 3. Counter and customer flow
 
-1. The owner signs in and lands on **New slip**. A sole assigned template opens automatically. With several templates the shop's default opens, and the owner can choose another.
-2. The owner enters quantities and other details in a phone-sized form based on the published template. The owner enters the total when the template calls for it.
-3. **Preview slip** shows the filled paper design as an SVG in the browser. It fits the phone and supports zoom. **Edit details** returns to the filled form. Opening this preview creates no record and sends no entered values to the server.
-4. **Save slip** validates the submitted template version and values against the shop, assigns the slip number, and opens the read-only saved slip and Telegram QR. An unsuccessful response leaves the preview and inputs available. Retrying the same submission creates at most one copy.
-5. The customer scans the QR and taps **Start** in the bot. The bot sends the PNG of the saved slip to the customer's private Telegram chat.
-6. **New slip** opens a blank form. **Saved slips** provides shop-scoped lookup. **Correct slip** opens a prefilled form. Saving the replacement gives it a new number and voids the original in the same database write. The original stays visible in history.
-7. **Today** shows the shop's slip count and total amounts charged by currency for the Phnom Penh calendar day. Voided slips are excluded.
+1. **New slip** opens the shop's activated form. For a shop without setup, a message explains who can set it up. During cutover, existing assignments continue for shops awaiting an SVG version.
+2. **Preview slip** validates and fills the SVG on the phone. A return to the form keeps the values. Optional blank counts stay blank and zero is recorded as a value.
+3. **Save slip** revalidates the selected version against the shop and assigns the number and date in the database. A changed template opens its updated form with compatible values. Retrying a submission uses the same idempotency key.
+4. **Saved slip** shows the customer QR beside the saved image. New SVG receipts create a private PNG from the immutable version and values. Telegram uses that stored image. An image that was interrupted can be generated again from the saved record when viewed or sent.
+5. **Saved slips** provides shop-scoped lookup. **Correct slip** issues a numbered replacement and voids the original in one write. **Today** totals saved charges by currency and excludes voided slips.
 
-A shop waiting for a template sees the setup message and support link. If Telegram is unavailable, the saved slip remains visible and the QR can be retried. The counter flow ends at sharing the saved slip.
+## 4. Cutover
 
-## 4. Scope and compatibility
+The previous Templates editor is retired as an admin entry point. Its historical renderer and compatible storage still read earlier receipts, and shops with an existing assignment can continue to operate during cutover. Before removing the legacy APIs and renderer, activate a verified SVG for each affected shop and backfill private PNG copies for old receipts. Confirm each receipt can be opened and shared from its stored image before deleting the old code.
 
-The owner pages are Today, New slip, Saved slips, Saved slip, and existing account and template settings. Scope covers the receipt and its recorded charges. The existing shop-scoped storage and API URLs keep older slips accessible. A historical amount or payment mark is part of the rendered slip.
-
-Keep Telegram invites scoped to a single saved slip, with the existing expiration and delivery queue. Display the QR separately so it works with any template. Telegram sends the saved design and values without the temporary scan QR.
+Provision the private staging receipt bucket before deployment. See the [SVG template contract](reference/svg-slip-template.md) for the exact input and rendering rules.
 
 ## 5. Implementation and verification
 
-- Verify platform navigation and the shop template assignment flow. Check that catalog bindings match the fields in Studio.
-- Verify that artwork and HTML templates preview on a narrow phone, with the same paper dimensions and bindings used in the saved image. Check that the preview never sends entered data to the server.
-- Verify validation, editing from preview, save retries, the QR, reopening the saved receipt, starting a blank slip, and correcting a saved slip. Keep QR loading and failures independent of the saved picture.
-- Verify the Telegram webhook queues the correct image, ignores voided slips, and that shop isolation holds for saved slips and daily totals.
-- Confirm the end-to-end experience on a real shop phone with a real Telegram bot before rolling it out.
+- Create a template from the Slip Template list, paste and correct an invalid SVG, preview sample values, publish, and activate it.
+- Verify on a real City Laundry shop phone that a filled Khmer slip previews clearly, saves once, and arrives in Telegram as the same saved PNG. Browser fixtures cover the flow through the generated QR using test data.
+- Verify two-shop isolation, changed activations, idempotent save retries, and preservation of legacy receipts.

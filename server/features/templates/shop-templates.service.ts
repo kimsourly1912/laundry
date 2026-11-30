@@ -9,13 +9,14 @@ import { shopDate } from '#server/utils/time'
 import { auditStatement } from '#server/features/platform'
 import type { ShopActor } from '#server/features/identity'
 import { shopCopy } from '#server/features/shops'
+import { findActiveSvg, requireActiveSvg } from './svg-activations.repository'
 import * as attachments from './attachments.repository'
 import { fromBase64 } from './images.bytes'
 import { renderFilledSlipSvg } from './images.service'
 import { imagesData } from './images.repository'
 import * as repo from './templates.repository'
 import type { VersionWithTemplateRow } from './templates.repository'
-import { imageNotFound, paperSlipNotFound } from './templates.errors'
+import { imageNotFound, paperSlipNotFound, templateChangedForOrder } from './templates.errors'
 
 /**
  * Templates as a shop sees them (plan §4, step 3): only the published templates attached to it, at
@@ -25,6 +26,8 @@ import { imageNotFound, paperSlipNotFound } from './templates.errors'
 
 /** The templates the shop's owner can fill a new order on, by name, each at its latest version. */
 export async function orderTemplates(db: Db, actor: ShopActor): Promise<OrderTemplate[]> {
+  const pinned = await findActiveSvg(db, actor.shopId)
+  if (pinned) return [{ templateId: pinned.templateId, name: pinned.name, isDefault: true, versionId: pinned.id, versionNumber: pinned.number, design: pinned.design }]
   const rows = await attachments.orderableTemplatesOfShop(db, actor.shopId)
   const latest = await Promise.all(rows.map(row => repo.findLatestVersion(db, row.templateId)))
   return rows.flatMap((row, i) => {
@@ -50,8 +53,13 @@ export interface OrderableVersion {
  * can't race with a Publish.
  */
 export async function orderableVersion(db: Db, shopId: string, versionId: string): Promise<OrderableVersion> {
+  const pinned = await findActiveSvg(db, shopId)
+  if (pinned) {
+    if (pinned.id !== versionId) throw templateChangedForOrder()
+    return { versionId: pinned.id, templateId: pinned.templateId, number: pinned.number, templateName: pinned.name, design: pinned.design }
+  }
   const [version] = await repo.findVersions(db, [versionId])
-  if (!version) throw paperSlipNotFound()
+  if (!version || version.design.svgSource !== undefined) throw paperSlipNotFound()
   const usable = await attachments.orderableTemplatesOfShop(db, shopId)
   if (!usable.some(row => row.templateId === version.templateId)) throw paperSlipNotFound()
   return { versionId: version.id, templateId: version.templateId, number: version.number, templateName: version.templateName, design: version.design }
@@ -62,8 +70,10 @@ export async function orderableVersion(db: Db, shopId: string, versionId: string
  * published after the one the order uses. Either changing between the check and the write stops
  * the batch (the caller turns it into `templateChangedForOrder`).
  */
-export function orderableVersionGuards(db: Db, shopId: string, version: Pick<OrderableVersion, 'templateId' | 'number'>): Statement[] {
+export function orderableVersionGuards(db: Db, shopId: string, version: OrderableVersion): Statement[] {
+  if (version.design.svgSource !== undefined) return [requireActiveSvg(db, { shopId, versionId: version.versionId })]
   return [
+    requireActiveSvg(db, { shopId, versionId: null }),
     attachments.requireAttached(db, shopId, version.templateId),
     repo.requireNoVersionAfter(db, version.templateId, version.number),
   ]

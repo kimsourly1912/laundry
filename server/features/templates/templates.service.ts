@@ -47,7 +47,7 @@ function sameDesign(a: SlipDesign, b: SlipDesign): boolean {
 
 async function loadTemplate(db: Db, templateId: string): Promise<TemplateRow> {
   const row = await repo.findTemplate(db, templateId)
-  if (!row) throw templateNotFound()
+  if (!row || row.design.svgSource !== undefined) throw templateNotFound()
   return row
 }
 
@@ -112,7 +112,8 @@ async function startingDesign(db: Db, start: CreateTemplateInput['start']): Prom
     return { ...blankDesign(image.width, image.height), background: { color: '#ffffff', imageId: image.id } }
   }
   if (start.kind === 'html') return htmlStartDesign(start)
-  if (start.kind === 'htmlDraft') return start.design
+  if (start.kind === 'htmlDraft' && start.design.svgSource === undefined) return start.design
+  if (start.kind === 'htmlDraft') throw templateNotFound()
   return (await loadTemplate(db, start.templateId)).design
 }
 
@@ -158,6 +159,7 @@ export async function updateTemplate(db: Db, actor: PlatformActor, templateId: s
   const { version, name, design } = input
   const before = await loadTemplate(db, templateId)
   if (before.status === 'archived') throw templateArchived()
+  if (design?.svgSource !== undefined) throw templateNotFound()
   if (design) await requireImages(db, imageReferences(design, 'design'))
   const renamed = name !== undefined && name !== before.name
   try {
