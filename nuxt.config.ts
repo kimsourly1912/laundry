@@ -96,6 +96,7 @@ export default defineNuxtConfig({
       hub: {
         // NuxtHub binds the database as `DB` and points D1 at our migrations.
         db: { dialect: 'sqlite', casing: 'snake_case', connection: { databaseId: STAGING.d1DatabaseId } },
+        blob: { driver: 'cloudflare-r2', bucketName: 'laundry-staging-receipts' },
       },
     },
   },
@@ -150,6 +151,7 @@ export default defineNuxtConfig({
     scheduledTasks: SCHEDULED_TASKS,
   },
   hub: {
+    blob: { driver: 'fs' },
     db: {
       dialect: 'sqlite',
       casing: 'snake_case',

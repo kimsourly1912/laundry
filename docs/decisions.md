@@ -795,3 +795,7 @@ This replaces the active counter and order-flow portions of D37–D39 and D44. O
 The owner completes the published template's fields in a mobile form and reviews the paper design before saving. HTML slip previews run Satori and the existing template bindings in the browser. Artwork previews use the same SVG builder as the server. The saved slip number and Telegram QR are issued after Save. The platform has separate destinations for assigning a shop's slip and looking up catalog fields.
 
 Today totals group stored charges by currency and use the shop's local day. Corrections void and replace the saved slip atomically, with both IDs recorded in audit events. The original keeps its paper design and entered values.
+
+## D49. A standalone SVG slip template
+
+The platform defines the owner fields, asks AI to draw SVG with those field keys, and pastes it into Slip Template for review. Draft setup is independent of a shop. A published version freezes the field schema and SVG, and a separate shop activation pins that version. The same SVG renderer produces the paper preview and the saved artwork using bundled Khmer fonts. Private PNG snapshots are reused for saved history and Telegram.

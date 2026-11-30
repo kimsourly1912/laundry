@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { CreateOrderInput } from '#shared/contracts/orders'
-import { createOrder, getOrder, listOrders, orderImage, todaySlips } from '#server/features/orders'
-import { orderTemplateImage, orderTemplates } from '#server/features/templates'
-import type { ShopActor } from '#server/features/identity'
+import { createOrder, getOrder, listOrders, orderImage, savedReceiptPng, todaySlips } from '#server/features/orders'
+import { activateSvgTemplate, createSvgTemplate, getShopActiveSvg, orderTemplateImage, orderTemplates, publishSvgTemplate, updateSvgTemplate } from '#server/features/templates'
+import type { PlatformActor, ShopActor } from '#server/features/identity'
 import type { Db } from '#server/utils/batch'
 import { newId } from '#server/utils/ids'
 import { createTestDb } from '#server/tests/support/db'
@@ -89,4 +89,47 @@ describe('orders across two shops', () => {
     expect([one.replayed, two.replayed]).toEqual([false, false])
     expect(one.order.id).not.toBe(two.order.id)
   })
+})
+
+it('pins a published SVG per shop and keeps receipt snapshots scoped to their shop', async () => {
+  const admin: PlatformActor = { userId: a.userId, platformRole: 'superadmin' }
+  const draft = await createSvgTemplate(db, admin, {
+    name: 'City Wash',
+    svg: '<svg viewBox="0 0 800 560"><text x="40" y="80" data-field="shirt"></text></svg>',
+    fields: [{ key: 'shirt', label: 'Shirt', required: true, type: 'whole_number' }],
+  })
+  const first = await publishSvgTemplate(db, admin, { id: draft.id, version: draft.version })
+  const firstId = first.published!.id
+  await activateSvgTemplate(db, admin, { shopId: a.shopId, input: { versionId: firstId, activeVersionId: null } })
+  expect((await orderTemplates(db, a)).map(template => template.versionId)).toEqual([firstId])
+  expect((await orderTemplates(db, b)).map(template => template.versionId)).toEqual([templateB.versionId])
+  expect(await getShopActiveSvg(db, b.shopId)).toBeNull()
+
+  const body = { ...input(firstId), amount: null }
+  expect(await refusal(createOrder(db, b, { input: body, key: newId() }))).toBe('404 NOT_FOUND')
+  const { order } = await createOrder(db, a, { input: body, key: newId() })
+  const bytes = new Map<string, Uint8Array<ArrayBuffer>>()
+  const store = {
+    read: async (key: string) => bytes.get(key) ?? null,
+    write: async (key: string, value: Uint8Array<ArrayBuffer>) => {
+      bytes.set(key, value)
+    },
+  }
+  const png = await savedReceiptPng(db, { store, shopId: a.shopId, orderId: order.id })
+  expect([...png.slice(0, 4)]).toEqual([137, 80, 78, 71])
+  expect(await savedReceiptPng(db, { store, shopId: a.shopId, orderId: order.id })).toBe(png)
+  expect(await refusal(savedReceiptPng(db, { store, shopId: b.shopId, orderId: order.id }))).toBe('404 NOT_FOUND')
+
+  const updated = await updateSvgTemplate(db, admin, {
+    id: first.id,
+    input: { name: first.name, version: first.version, fields: first.fields, svg: first.svg.replace('x="40"', 'x="45"') },
+  })
+  const second = await publishSvgTemplate(db, admin, { id: updated.id, version: updated.version })
+  const secondId = second.published!.id
+  expect((await orderTemplates(db, a))[0]?.versionId).toBe(firstId)
+  expect(await refusal(activateSvgTemplate(db, admin, { shopId: a.shopId, input: { versionId: secondId, activeVersionId: null } }))).toBe('409 VERSION_CONFLICT')
+  await activateSvgTemplate(db, admin, { shopId: a.shopId, input: { versionId: secondId, activeVersionId: firstId } })
+  expect(await refusal(createOrder(db, a, { input: body, key: newId() }))).toBe('409 TEMPLATE_CHANGED')
+  expect((await orderTemplates(db, a))[0]?.versionId).toBe(secondId)
+  expect((await getOrder(db, a, order.id)).templateVersionId).toBe(firstId)
 })

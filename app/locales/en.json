@@ -55,7 +55,8 @@
       "TEMPLATE_CHANGED": "This paper slip was just updated. Check the details, then preview it again.",
       "SLIP_ALREADY_VOID": "This slip was already voided. Open Saved slips to find its replacement.",
       "SLIP_VALUES_INVALID": "Some boxes of the slip need a look.",
-      "TELEGRAM_NOT_SET_UP": "Telegram is not set up yet."
+      "TELEGRAM_NOT_SET_UP": "Telegram is not set up yet.",
+      "SLIP_SVG_INVALID": "Check the SVG and field bindings before publishing."
     }
   },
   "account": {
@@ -200,12 +201,6 @@
           "USD": "US dollar ($)"
         }
       }
-    },
-    "slipTemplate": {
-      "chooseShop": "Choose a shop",
-      "noShops": "No active shops match",
-      "emptyTitle": "Select a shop",
-      "emptyDescription": "Open a shop to design or assign its paper slip."
     },
     "clothingCatalog": {
       "allGroups": "All categories",
@@ -770,5 +765,75 @@
       "none": "No customer found",
       "clear": "No customer"
     }
+  },
+  "svgTemplates": {
+    "create": "Create slip template",
+    "edit": "Edit slip template",
+    "empty": "No slip templates yet",
+    "emptyHint": "Create a template to define what the owner enters and how it appears on paper.",
+    "draft": "Draft",
+    "publishedVersion": "Published v{version}",
+    "published": "Slip template published.",
+    "saved": "Draft saved.",
+    "fields": "Fields",
+    "design": "Design and preview",
+    "name": "Template name",
+    "catalog": "Clothing Catalog",
+    "chooseCatalog": "Choose a catalog item",
+    "addCatalog": "Add item",
+    "addCustom": "Add custom field",
+    "fieldsHint": "Add the fields the owner fills out at the counter, in the order they should appear.",
+    "label": "Label",
+    "key": "Field key",
+    "type": "Input type",
+    "required": "Required",
+    "moveUp": "Move field up",
+    "moveDown": "Move field down",
+    "remove": "Remove field",
+    "invalidFields": "Check the template name and fields.",
+    "needField": "Add at least one field to continue.",
+    "copyPrompt": "Copy AI prompt",
+    "copyRevision": "Copy revision prompt",
+    "copied": "Prompt copied.",
+    "manualCopy": "Copy this prompt",
+    "svgCode": "Paste SVG code",
+    "instructions": "What should AI change?",
+    "paperPreview": "Paper preview",
+    "ownerForm": "Try the owner form",
+    "sampleCurrency": "Sample currency",
+    "previewEmpty": "Paste SVG to see the paper design.",
+    "saveDraft": "Save draft",
+    "publish": "Publish template",
+    "activeTitle": "Active slip template",
+    "activeHint": "This version builds the form on the owner's phone. Publishing a revision creates a version you can activate here.",
+    "notActive": "No SVG template is active for this shop.",
+    "publishedTemplate": "Published template",
+    "openLibrary": "Open Slip Template",
+    "activate": "Activate template",
+    "activated": "Slip template activated.",
+    "option": "{name} · v{version}",
+    "types": {
+      "whole_number": "Whole number",
+      "weight": "Weight in kilograms",
+      "text": "Text",
+      "checkbox": "Checkbox",
+      "phone": "Phone",
+      "money": "Total amount"
+    },
+    "issues": {
+      "format": "Paste a complete SVG with correctly nested tags and quoted attributes.",
+      "size": "The SVG is too large or has too many elements.",
+      "empty": "Paste the SVG design.",
+      "schema": "Correct the field keys before previewing.",
+      "canvas": "Use a viewBox starting at 0 0, with each side between 200 and 2000.",
+      "tag": "Element {key} is unsupported.",
+      "attribute": "Attribute {key} is unsupported.",
+      "value": "Attribute {key} has an unsupported value.",
+      "missing": "Add a text element with data-field=\"{key}\".",
+      "duplicate": "Use data-field=\"{key}\" exactly once.",
+      "unknown": "Remove or correct the unknown field key {key}."
+    },
+    "prompt": "Return the complete SVG only. Use <svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 WIDTH HEIGHT\"> with whole-number sides of 200–2000. Match the blank reference slip if provided. Place every owner field exactly once in a <text x=\"…\" y=\"…\" data-field=\"field_key\"></text>. Optional app fields are shop_name, slip_number and slip_date. Use flat text and rect, line, circle, ellipse, path, polygon or polyline with numeric attributes and hex colors. Use font-size, font-weight (400 or 700) and text-anchor (start, middle or end) for text. Use plain text for labels and self-closing shape tags. Exclude styles, transforms, links, images, scripts, and external resources.",
+    "revisionPrompt": "Revise the current SVG according to the instructions and validation messages below. Keep every field key and return the entire corrected SVG."
   }
 }
