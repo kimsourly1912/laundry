@@ -11,7 +11,7 @@ Environments, configuration and secrets, migrations, deploys, scheduled jobs and
 | Env | Database | Telegram bot | Deploy | Status |
 |---|---|---|---|---|
 | local | SQLite file in `.data/` (NuxtHub) | optional dev bot + tunnel | `pnpm dev` | Exists |
-| staging | D1 `laundry-staging` (APAC) | staging bot | `laundry-staging.angder.app`; automatic on merge to `main` | D1 created; Worker not deployed yet |
+| staging | D1 `laundry-staging` (APAC) | staging bot | `laundry-staging.angder.app`; automatic on merge to `main` | Deployed with private R2 receipt storage |
 | production | D1 `laundry-production` | production bot | `laundry.angder.app`; manual | Not created |
 
 - Staging and production share nothing: their own D1 database, secrets and bot.
@@ -26,6 +26,7 @@ Environments, configuration and secrets, migrations, deploys, scheduled jobs and
 | Worker | `laundry-staging` |
 | Domain | `https://laundry-staging.angder.app` |
 | D1 | `laundry-staging`, id `8e47c3e9-12e5-42ff-aee3-cfd41edc6439`, primary location APAC |
+| R2 | Private `laundry-staging-receipts` bucket, bound as `BLOB` |
 | Build | `pnpm build:staging` (writes `.output/server/wrangler.json`) |
 | Migrations | `pnpm db:migrate:staging` (after a staging build) |
 | Deploy | CI job `deploy-staging` on every push to `main` (a merged pull request; the checks ran on the pull request, not again here): build, migrations (when any exist), `wrangler deploy`, smoke check (`/api/health`, the JSON 404, the CSP header). `pnpm deploy:staging` does the same from a laptop: never use it for a build-only check |
@@ -46,6 +47,7 @@ Runtime values come from `NUXT_*` variables (`runtimeConfig` in `nuxt.config.ts`
 | `NUXT_TELEGRAM_BOT_TOKEN` | yes | D28 ([Telegram](#telegram)) |
 | `NUXT_TELEGRAM_BOT_USERNAME` | no (set as a Secret) | D28: the QR's `t.me/<bot>?start=<token>` link; no QR while empty |
 | `NUXT_TELEGRAM_WEBHOOK_SECRET` | yes | D28: checked on every webhook call |
+| `NUXT_RECEIPT_SNAPSHOT_BACKFILL` | no | Enables the scheduled private receipt image backfill. Set in the staging config |
 | `NUXT_PLATFORM_ADMIN_USERNAME`, `NUXT_PLATFORM_ADMIN_PASSWORD` | no (local `.env` only) | `pnpm seed:admin`; default `admin` / `admin123` |
 
 A new variable is added to `.env.example` (name only), `nuxt.config.ts` (`runtimeConfig`, empty default) and this table in the same PR.
@@ -102,9 +104,16 @@ Defined in `shared/scheduled-tasks.ts` (cron in **UTC**), given to Nitro by `nux
 | `15 20 * * *` | `platform:expire-idempotency-keys` | Delete keys older than 24 h | Built (M2.3) |
 | `30 20 * * *` | `notifications:purge` | Delete sent, skipped and failed messages older than 90 days, and expired QR tokens | Built (D28) |
 | `* * * * *` | `notifications:deliver` | Send due Telegram messages, backoff 1 / 5 / 15 / 60 min, max 5 attempts. Does nothing without a bot token | Built (D38) |
+| `*/2 * * * *` | `receipts:backfill` | Store up to three pending receipt images per run. A failed image can retry after an hour | SVG cutover |
 
 - A job must be safe to run twice and safe to overlap with itself (claims and dedupe keys, never "read then write").
 - In local dev Nitro runs the jobs itself.
+
+### Receipt cutover
+
+The backfill renders each receipt with its original published template and writes a PNG to its private shop and receipt key. It records completion in D1 after the PNG is available. Repeated runs reuse existing objects. The original receipts, totals and version history stay intact.
+
+The staging deployment reports aggregate counts for receipts pending or deferred and shops still using legacy templates. Before removing the legacy renderer, confirm pending images and legacy shops are both at zero. Open an older receipt from Saved slips, then scan its QR into a test Telegram chat to confirm the stored image can be shared. The City Laundry pilot also covers a new SVG slip and its QR.
 
 ## Telegram
 
