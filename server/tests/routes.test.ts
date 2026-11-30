@@ -95,6 +95,7 @@ const SHOP_STATEMENTS: Record<string, string> = {
   'shop/orders/[id]/images/[imageId].get.ts': `{ order: ['read'] }`,
   'shop/orders/[id]/telegram.post.ts': `{ order: ['share'] }`,
   'shop/orders/preview.post.ts': `{ order: ['create'] }`,
+  'shop/orders/today.get.ts': `{ order: ['read'] }`,
   'shop/orders/[id]/slip.get.ts': `{ order: ['read'] }`,
 }
 

@@ -64,6 +64,7 @@ export async function createOrderInvite(db: Db, actor: ShopActor, options: Invit
 export const BOT_TEXT = {
   scanAtShop: 'Scan the QR code at the laundry to get your slip here.',
   expired: 'This QR code has expired. Ask the laundry to show it again.',
+  voided: 'This slip was replaced. Ask the laundry to show the new QR code.',
   sending: 'Thank you. Your slip is on its way.',
 } as const
 
@@ -90,6 +91,11 @@ export async function handleUpdate(db: Db, update: TelegramUpdate, options: { bo
     return undefined
   }
   const { shopId, orderId } = invite
+  const slip = await orderSlip(db, { shopId, orderId })
+  if (!slip || slip.status === 'cancelled') {
+    await reply(BOT_TEXT.voided)
+    return undefined
+  }
   await db.batch([
     linkStatement(db, { shopId, orderId, telegramUserId: String(message.from.id), chatId }, now),
     queueChatMessageStatement(db, { shopId, orderId, chatId, kind: 'slip' }, now),

@@ -1,5 +1,6 @@
 export { default as FillSlipPage } from './components/FillSlipPage.vue'
 export { default as SavedSlipPage } from './components/SavedSlipPage.vue'
 export { default as SavedSlipsPage } from './components/SavedSlipsPage.vue'
+export { default as TodaySlipsPage } from './components/TodaySlipsPage.vue'
 export { default as PaperSlipsPage } from './components/PaperSlipsPage.vue'
 export { paperSlipsNavigation } from './navigation'

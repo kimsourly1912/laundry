@@ -23,6 +23,13 @@ const { t } = useI18n()
             {{ t('orders.latest.number', { number: order.number }) }}
           </ULink>
           <span class="text-sm text-muted">{{ formatDate(order.date) }}</span>
+          <UBadge
+            v-if="order.status === 'cancelled'"
+            :label="t('orders.correction.voided')"
+            class="w-fit"
+            color="warning"
+            variant="subtle"
+          />
         </div>
         <div class="flex min-w-0 flex-col gap-0.5">
           <span

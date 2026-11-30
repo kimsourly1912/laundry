@@ -2,8 +2,9 @@
 import { FillSlipPage } from '~/features/orders'
 
 definePageMeta({ layout: 'shop', area: 'shop', permission: 'order:create', title: 'orders.new.title' })
+const route = useRoute()
 </script>
 
 <template>
-  <FillSlipPage />
+  <FillSlipPage :key="String(route.query.replace ?? '')" />
 </template>

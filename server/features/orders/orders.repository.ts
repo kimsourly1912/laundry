@@ -1,7 +1,8 @@
-import { and, count, desc, eq, sql } from 'drizzle-orm'
-import type { OrderListQuery, OrderStage, OrderStatus } from '#shared/contracts/orders'
+import { and, count, desc, eq, ne, sql } from 'drizzle-orm'
+import type { OrderListQuery, OrderStage, OrderStatus, TodaySlips } from '#shared/contracts/orders'
 import type { SlipValues } from '#shared/contracts/slip-design'
 import type { Db, Statement } from '#server/utils/batch'
+import { updateAtVersion } from '#server/utils/batch'
 import { firstRow } from '#server/utils/query'
 import { orderCounters, orders } from './orders.schema'
 import type { OrderShopCopy } from './orders.schema'
@@ -85,7 +86,29 @@ export async function listOrders(db: Db, shopId: string, query: OrderFilter & Pi
   return { rows, total: counted?.total ?? 0 }
 }
 
+export function todaysSlipCharges(db: Db, options: { shopId: string, date: string }) {
+  const { shopId, date } = options
+  const currency = sql<TodaySlips['charges'][number]['currency']>`json_extract(${orders.shop}, '$.currency')`
+  return db.select({
+    currency,
+    count: count(),
+    amount: sql<number | null>`sum(${orders.amount})`,
+  }).from(orders)
+    .where(and(eq(orders.shopId, shopId), eq(orders.date, date), ne(orders.status, 'cancelled')))
+    .groupBy(currency)
+}
+
 // --- Write statements ---
+
+export function voidSlipStatement(db: Db, options: { shopId: string, id: string, version: number, now: Date }): Statement {
+  const { shopId, id, version, now } = options
+  return updateAtVersion(db, orders, { shopId, id, version }, {
+    status: 'cancelled',
+    pickedUpAt: null,
+    cancelledAt: now,
+    updatedAt: now,
+  }, ne(orders.status, 'cancelled'))
+}
 
 /** Raises the shop's counter by one (the first order makes its row): the next statement reads it. */
 export function raiseCounterStatement(db: Db, shopId: string): Statement {

@@ -27,7 +27,7 @@ function loadSlipText(): Promise<SlipText> {
 }
 
 /** The shaper once its fonts are in (`undefined` until then), and whether loading failed. */
-export function useSlipText() {
+export function useSlipText(enabled: () => boolean = () => true) {
   const text = shallowRef<SlipText>()
   const failed = ref(false)
   async function load() {
@@ -39,6 +39,8 @@ export function useSlipText() {
       failed.value = true
     }
   }
-  onMounted(load)
+  onMounted(() => watch(enabled, (needed) => {
+    if (needed && !text.value) void load()
+  }, { immediate: true }))
   return { text, failed, reload: load }
 }

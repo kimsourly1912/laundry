@@ -102,29 +102,36 @@ it('sets up a paper slip from the shop, publishes and assigns it, and retries a 
   await owner.goto(`${host}/sign-in`)
   await signIn(owner, accounts.pilotOwner.username, accounts.pilotOwner.password)
   await owner.waitForURL(`${host}/`)
-  await expect.poll(() => owner.getByTestId('fill-box-weight_kg').count()).toBe(1)
+  await expect.poll(() => owner.getByTestId('field-weight_kg').count()).toBe(1)
   expect(await owner.getByTestId('no-slip').count()).toBe(0)
   expect(await owner.getByTestId('slip-select').count()).toBe(0)
 })
 
-it('fills the assigned HTML slip with boxes and shows its saved image and Telegram QR', async () => {
+it('previews the assigned HTML slip locally and shows its saved image and Telegram QR', async () => {
   const owner = await newDevice(browser)
   onTestFailed(screenshotOnFailure('html-slip-counter', [owner]))
   await owner.goto(`${host}/sign-in`)
   await signIn(owner, accounts.pilotOwner.username, accounts.pilotOwner.password)
   await owner.waitForURL(`${host}/`)
-  await owner.getByTestId('draft-artwork').waitFor()
+  const preview = owner.getByTestId('preview-slip')
   const save = owner.getByTestId('save-slip')
-  await save.click()
+  let previewRequests = 0
+  await owner.route('**/api/shop/orders/preview', (route) => {
+    previewRequests++
+    return route.abort()
+  })
+  await preview.click()
   await expect.poll(() => owner.locator('[data-field="weight_kg"]').textContent()).toContain('Fill this in')
 
-  const before = await owner.getByTestId('draft-artwork').getAttribute('src')
   await owner.getByTestId('field-weight_kg').fill('3.5')
-  await owner.getByTestId('fill-box-wash_iron').click()
-  await expect.poll(() => owner.getByTestId('fill-box-wash_iron').getAttribute('aria-pressed')).toBe('true')
-  await owner.getByTestId('fill-box-total').click()
+  await owner.getByTestId('field-wash_iron').check()
   await owner.getByTestId('field-amount').fill('7,000')
-  await expect.poll(() => owner.getByTestId('draft-artwork').getAttribute('src')).not.toBe(before)
+  await preview.click()
+  const image = owner.getByTestId('draft-artwork').getByRole('img')
+  await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0)
+  expect(await image.getAttribute('src')).toMatch(/^blob:/)
+  expect(previewRequests).toBe(0)
+  expect(await owner.getByTestId('telegram-qr').count()).toBe(0)
   await save.click()
 
   await owner.waitForURL(/\/orders\/[\da-f-]{36}$/)
