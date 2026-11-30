@@ -58,6 +58,9 @@ jobs:
       - name: Unit and server tests
         run: pnpm test:unit
 
+      - name: Build staging Worker
+        run: pnpm build:staging
+
   e2e:
     if: github.event_name != 'push'
     runs-on: ubuntu-24.04

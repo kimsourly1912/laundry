@@ -38,7 +38,6 @@ const templates = useApiQuery('svg-templates:list', () => apiFetch<Page<SvgTempl
           icon="i-lucide-receipt-text"
           :title="t('svgTemplates.empty')"
           :description="t('svgTemplates.emptyHint')"
-          :actions="can('template:write') ? [{ label: t('svgTemplates.create'), to: '/platform/slip-template/new' }] : []"
         />
         <template v-else>
           <ul class="divide-y divide-default rounded-lg border border-default">

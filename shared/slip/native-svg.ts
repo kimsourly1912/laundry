@@ -23,7 +23,7 @@ const DRAWING: Record<string, string[]> = {
 const TEXT_ATTRS = ['x', 'y', 'fill', 'font-size', 'font-weight', 'text-anchor', 'data-field']
 const TAG = /^<(\/?)([a-z][a-zA-Z]*)([^<>]*)>/
 const ATTRIBUTE = /^\s+([a-zA-Z][a-zA-Z\d-]*)\s*=\s*(?:"([^"<]*)"|'([^'<]*)')/
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'' }
 
 interface Label {
   x: number
@@ -36,8 +36,8 @@ interface Label {
   field?: string
 }
 
-export type SvgIssue =
-  | { kind: 'format' | 'size' | 'empty' | 'schema' | 'canvas' }
+export type SvgIssue
+  = | { kind: 'format' | 'size' | 'empty' | 'schema' | 'canvas' }
   | { kind: 'tag' | 'attribute' | 'value' | 'missing' | 'duplicate' | 'unknown', key: string }
 
 interface ParsedSvg {
@@ -73,7 +73,11 @@ function validAttribute(key: string, value: string): boolean {
   if (key === 'data-field') return /^[a-z][a-z\d_]{0,39}$/.test(value)
   if (key === 'font-weight') return ['normal', 'bold', '400', '700'].includes(value)
   if (key === 'text-anchor') return ['start', 'middle', 'end'].includes(value)
-  return NUMERIC.test(value) && (key !== 'font-size' || (Number(value) >= 6 && Number(value) <= 200))
+  if (!NUMERIC.test(value)) return false
+  const number = Number(value)
+  if (key === 'font-size') return number >= 6 && number <= 200
+  if (['width', 'height', 'rx', 'ry', 'r', 'stroke-width'].includes(key)) return number >= 0
+  return true
 }
 
 /** Parse the accepted subset and rebuild shapes from allowed attributes. Pasted markup is never emitted. */

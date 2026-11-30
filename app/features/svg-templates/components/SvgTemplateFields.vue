@@ -45,7 +45,10 @@ function move(index: number, by: -1 | 1) {
 </script>
 
 <template>
-  <section class="space-y-4" :aria-label="t('svgTemplates.fields')">
+  <section
+    class="space-y-4"
+    :aria-label="t('svgTemplates.fields')"
+  >
     <div class="flex flex-wrap items-end gap-2">
       <UFormField
         :label="t('svgTemplates.catalog')"

@@ -67,7 +67,7 @@ it('creates a standalone template, corrects the SVG, activates it, and saves a p
   await signIn(owner, accounts.pilotOwner.username, accounts.pilotOwner.password)
   await owner.waitForURL(host + '/')
   const calls: string[] = []
-  owner.on('request', request => {
+  owner.on('request', (request) => {
     if (request.url().includes('/api/shop/') && request.method() === 'POST') calls.push(request.url())
   })
   await owner.getByTestId('field-customer_name').fill('សុភា')

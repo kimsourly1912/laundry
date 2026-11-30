@@ -105,7 +105,8 @@ export async function createOrder(db: Db, actor: ShopActor, options: CreateOrder
     now,
     perform: async (keyStatement) => {
       const version = await orderableVersion(db, shopId, input.templateVersionId)
-      const { values, phone, amount, paid, replaces } = input
+      const { values, phone, amount, replaces } = input
+      const paid = version.design.svgSource === undefined && input.paid
       const problems = checkFill(version.design, { values, phone, amount, paid })
       if (Object.keys(problems).length) throw slipValuesInvalid(problems)
       if (input.dueDate && input.dueDate < shopDate(now)) throw dueDateInPast()
