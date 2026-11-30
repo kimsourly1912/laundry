@@ -43,7 +43,6 @@ it('creates a standalone template, corrects the SVG, activates it, and saves a p
   await admin.getByLabel('Template name', { exact: true }).fill('City Laundry SVG fixture')
   await admin.getByRole('button', { name: 'Add custom field' }).click()
   await admin.getByTestId('svg-field-label-0').fill('Customer name')
-  await admin.getByTestId('svg-field-key-0').fill('customer_name')
   await admin.getByRole('button', { name: 'Design and preview' }).last().click()
   const paste = admin.getByLabel('Paste SVG code')
   await paste.fill(source.replace('data-field="customer_name"', 'data-field="unknown"'))

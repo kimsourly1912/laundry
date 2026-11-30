@@ -96,7 +96,7 @@ export default defineNuxtConfig({
       hub: {
         // NuxtHub binds the database as `DB` and points D1 at our migrations.
         db: { dialect: 'sqlite', casing: 'snake_case', connection: { databaseId: STAGING.d1DatabaseId } },
-        blob: { driver: 'cloudflare-r2', bucketName: 'laundry-staging-receipts' },
+        blob: { driver: 'cloudflare-r2', binding: 'BLOB', bucketName: 'laundry-staging-receipts' },
       },
     },
   },
@@ -151,7 +151,7 @@ export default defineNuxtConfig({
     scheduledTasks: SCHEDULED_TASKS,
   },
   hub: {
-    blob: { driver: 'fs' },
+    blob: { driver: 'fs', dir: join(process.env.E2E_HUB_DIR ?? '.data', 'blob') },
     db: {
       dialect: 'sqlite',
       casing: 'snake_case',

@@ -1,6 +1,7 @@
 import type { Page } from '#shared/contracts/common'
 import { toPage } from '#shared/contracts/common'
 import type { CreateOrderInput, OrderPreviewInput, OrderDetail, OrderListItem, OrderListQuery, PaperDraft, TodaySlips } from '#shared/contracts/orders'
+import { toE164 } from '#shared/contracts/phone'
 import { checkFill, cleanValues } from '#shared/slip/values'
 import type { Db } from '#server/utils/batch'
 import { requireOneChange, runBatch } from '#server/utils/batch'
@@ -141,7 +142,7 @@ export async function createOrder(db: Db, actor: ShopActor, options: CreateOrder
           shop,
           customer,
           dueDate: input.dueDate,
-          phone: phone || null,
+          phone: version.design.svgSource === undefined ? phone || null : toE164(phone),
           amount,
           paid,
           userId,

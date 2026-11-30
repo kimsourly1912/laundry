@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { safeParse } from 'valibot'
-import { createSvgTemplateSchema, SVG_SOURCE_MAX } from '#shared/contracts/svg-slip-template'
+import { createSvgTemplateSchema, SVG_SOURCE_MAX, SVG_SYSTEM_FIELDS } from '#shared/contracts/svg-slip-template'
 import type { SvgTemplateDetail, SvgTemplateDraft } from '#shared/contracts/svg-slip-template'
 import { drawNativeSvg, inspectNativeSvg } from '#shared/slip/native-svg'
 import { svgTemplateDesign } from '#shared/slip/svg-template-design'
@@ -68,7 +68,23 @@ watch(stage, () => {
   message.value = ''
 })
 
+function setKey(field: SvgTemplateDraft['fields'][number]) {
+  if (field.key || !field.label.trim()) return
+  const label = field.label.normalize('NFKD').toLowerCase()
+  const base = label.replace(/^[^a-z]+/, '').replace(/[^a-z0-9]+/g, '_').replace(/_+$/, '').slice(0, 32) || 'field'
+  const reserved = new Set([...SVG_SYSTEM_FIELDS, 'paid', 'constructor', 'prototype', ...draft.value.fields.map(item => item.key)])
+  let key = base
+  let suffix = 2
+  while (reserved.has(key)) key = base + '_' + suffix++
+  field.key = key
+}
+
+function fillMissingKeys() {
+  for (const field of draft.value.fields) setKey(field)
+}
+
 function openDesign() {
+  fillMissingKeys()
   if (!checked.value.success) {
     failure.value = checked.value.issues[0]?.message ?? t('svgTemplates.invalidFields')
     return
@@ -105,6 +121,7 @@ const fallbackPrompt = ref('')
 
 async function persist(publish: boolean) {
   if (!editable.value || pending.value || (publish && !canPublish.value)) return
+  fillMissingKeys()
   const current = checked.value
   failure.value = ''
   message.value = ''

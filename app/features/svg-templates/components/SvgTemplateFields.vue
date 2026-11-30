@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { intakeFieldId, INTAKE_ITEMS } from '#shared/html-slip/items'
 import type { IntakeKind } from '#shared/html-slip/items'
-import { SVG_FIELD_TYPES, SVG_SYSTEM_FIELDS } from '#shared/contracts/svg-slip-template'
+import { SVG_FIELD_TYPES } from '#shared/contracts/svg-slip-template'
 import type { SvgSlipField } from '#shared/contracts/svg-slip-template'
 
 const fields = defineModel<SvgSlipField[]>({ required: true })
@@ -19,17 +19,6 @@ function addCatalog() {
   if (!item || fields.value.length >= 60) return
   fields.value.push({ key: intakeFieldId(item), label: item.label, type: typeByIntake[item.kind], required: false, catalogKey: item.key })
   selected.value = undefined
-}
-
-function setKey(field: SvgSlipField) {
-  if (field.key || !field.label.trim()) return
-  const label = field.label.normalize('NFKD').toLowerCase()
-  const base = label.replace(/^[^a-z]+/, '').replace(/[^a-z0-9]+/g, '_').replace(/_+$/, '').slice(0, 32) || 'field'
-  const reserved = new Set([...SVG_SYSTEM_FIELDS, 'paid', 'constructor', 'prototype', ...fields.value.map(item => item.key)])
-  let key = base
-  let suffix = 2
-  while (reserved.has(key)) key = base + '_' + suffix++
-  field.key = key
 }
 
 function addField() {
@@ -99,10 +88,12 @@ function move(index: number, by: -1 | 1) {
               :maxlength="60"
               class="w-full"
               :data-testid="'svg-field-label-' + index"
-              @blur="setKey(field)"
             />
           </UFormField>
-          <UFormField :label="t('svgTemplates.key')">
+          <UFormField
+            :label="t('svgTemplates.key')"
+            :hint="field.key ? undefined : t('svgTemplates.keyAuto')"
+          >
             <UInput
               v-model="field.key"
               :disabled="!!field.catalogKey"

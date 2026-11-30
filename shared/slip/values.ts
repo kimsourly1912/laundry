@@ -1,5 +1,6 @@
 import type { SlipDesign, SlipValues } from '#shared/contracts/slip-design'
 import { PAID_KEY } from '#shared/contracts/slip-design'
+import { toE164 } from '#shared/contracts/phone'
 
 /**
  * The owner's values on a slip (plan §5.4, §6.8): what Try it, the owner's order form (step 3) and
@@ -75,6 +76,7 @@ export function checkFill(design: SlipDesign, fill: SlipFill): FillProblems {
       case 'phone': {
         const phone = fill.phone.trim()
         if (!phone && element.required) problems.phone = { code: 'required' }
+        else if (phone && design.svgSource !== undefined && !toE164(phone)) problems.phone = { code: 'invalidPhone' }
         break
       }
       case 'amount': {
