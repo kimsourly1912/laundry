@@ -8,7 +8,7 @@ Laundry gives a shop a digital copy of its paper slip. The owner fills it at the
 
 In **Slip Template → Create slip template**, name the template and define the ordered owner fields. Pick clothing from **Clothing Catalog** or add shop-specific fields. Fields have stable keys, labels, input types and a required flag. Custom field keys are suggested from their labels. The input types are whole count, kilograms, text, checkbox, phone and total amount.
 
-**Copy AI prompt** includes the field definitions and allowed SVG. The admin can supply a blank reference slip to their AI tool, then paste the generated SVG. Laundry takes the paper's proportions from the SVG's viewBox. The sample form and paper preview use the same field bindings. **Copy revision prompt** includes the schema, current SVG, validation feedback and requested revision.
+**Copy AI prompt** includes the field definitions, SVG rules, and a default layout. Without a reference, the AI places the shop and slip details at the top, groups customer and laundry fields by purpose, and gives the total a row at the bottom. The admin can also provide a blank reference to their AI tool. Paste the generated SVG and check sample values in the paper preview. Laundry takes the paper's proportions from the SVG's viewBox. **Copy revision prompt** includes the schema, current SVG, validation feedback, and the requested change so the AI can preserve the parts that already work.
 
 Save drafts and publish from the standalone editor. A published version freezes the field schema and SVG together. From a shop's admin page, activate a published version. Each shop uses one activated version. Publishing a revision leaves existing activations in place until a platform admin changes them.
 

@@ -833,8 +833,8 @@
       "duplicate": "Use data-field=\"{key}\" exactly once.",
       "unknown": "Remove or correct the unknown field key {key}."
     },
-    "prompt": "Return complete SVG code. Use the SVG contract below and match the blank reference slip if provided. Keep all field keys exactly as supplied.",
-    "revisionPrompt": "Revise the current SVG according to the instructions and validation messages below. Keep every field key and return the entire corrected SVG.",
+    "prompt": "Design a laundry receipt using the layout instructions and field schema below.",
+    "revisionPrompt": "Revise the current SVG using the requested changes and any validation messages below. Preserve the parts of the layout that already work. Use the exact field keys from the schema. Return the entire corrected SVG.",
     "keyAuto": "Generated if blank"
   }
 }
