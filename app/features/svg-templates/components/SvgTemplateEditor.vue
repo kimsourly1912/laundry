@@ -97,7 +97,7 @@ function openDesign() {
 }
 
 function issueText(issue: (typeof inspection.value.issues)[number]) {
-  return t('svgTemplates.issues.' + issue.kind, { key: issue.key ?? '' })
+  return t(`svgTemplates.issues.${issue.kind}`, { key: issue.key ?? '' })
 }
 
 async function copyPrompt(revise: boolean) {

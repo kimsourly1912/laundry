@@ -7,7 +7,7 @@ import type { SvgSlipField } from '#shared/contracts/svg-slip-template'
 const fields = defineModel<SvgSlipField[]>({ required: true })
 const { t } = useI18n()
 const selected = ref<string>()
-const types = computed(() => SVG_FIELD_TYPES.map(value => ({ value, label: t('svgTemplates.types.' + value) })))
+const types = computed(() => SVG_FIELD_TYPES.map(value => ({ value, label: t(`svgTemplates.types.${value}`) })))
 const typeByIntake: Record<IntakeKind, SvgSlipField['type']> = {
   count: 'whole_number', weight: 'weight', checkbox: 'checkbox', text: 'text',
 }
