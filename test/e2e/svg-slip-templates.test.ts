@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, inject, it } from 'vitest'
+import { afterAll, beforeAll, expect, inject, it, onTestFailed } from 'vitest'
 import type { Browser } from 'playwright-core'
 import type { OrderDetail } from '#shared/contracts/orders'
 import type { PlatformShop } from '#shared/contracts/platform-shops'
@@ -29,6 +29,12 @@ const source = [
 
 it('creates a standalone template, corrects the SVG, activates it, and saves a phone preview as a private PNG', async () => {
   const admin = await newDevice(browser, { width: 1440, height: 900 })
+  const errors: string[] = []
+  admin.on('pageerror', error => errors.push(error.message))
+  onTestFailed(async () => {
+    console.log('Admin template editor errors', errors)
+    console.log('Admin template editor display', await admin.locator('body').innerText())
+  })
   await admin.goto(host + '/sign-in')
   await signIn(admin, accounts.admin.username, accounts.admin.password)
   await admin.waitForURL(host + '/platform/shops')
@@ -45,6 +51,7 @@ it('creates a standalone template, corrects the SVG, activates it, and saves a p
   const publish = admin.getByRole('button', { name: 'Publish template', exact: true })
   expect(await publish.isDisabled()).toBe(true)
   await paste.fill(source)
+  await expect.poll(() => admin.locator('[data-field]').evaluateAll(elements => elements.map(element => element.getAttribute('data-field')))).toEqual(['customer_name'])
   await admin.getByTestId('field-customer_name').fill('សុភា')
   const preview = admin.getByTestId('svg-paper-preview')
   await expect.poll(() => preview.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(800)

@@ -6,6 +6,7 @@ import { drawNativeSvg, inspectNativeSvg } from '#shared/slip/native-svg'
 import { svgTemplateDesign } from '#shared/slip/svg-template-design'
 import { emptyFill, fillData, fillSteps, useSlipText } from '~/features/slip-fill'
 import { SlipFieldEditor } from '~/features/orders'
+import { SVG_PROMPT_RULES } from '../svg-prompt'
 import SvgTemplateFields from './SvgTemplateFields.vue'
 
 const props = defineProps<{ id?: string }>()
@@ -80,7 +81,7 @@ function openDesign() {
 }
 
 function issueText(issue: (typeof inspection.value.issues)[number]) {
-  return t('svgTemplates.issues.' + issue.kind, { key: 'key' in issue ? issue.key : '' })
+  return t('svgTemplates.issues.' + issue.kind, { key: issue.key ?? '' })
 }
 
 async function copyPrompt(revise: boolean) {
@@ -88,6 +89,7 @@ async function copyPrompt(revise: boolean) {
   message.value = ''
   const prompt = [
     t('svgTemplates.prompt'),
+    SVG_PROMPT_RULES,
     JSON.stringify({ name: draft.value.name, fields: draft.value.fields }, null, 2),
     ...(revise ? [t('svgTemplates.revisionPrompt'), instructions.value.trim(), ...inspection.value.issues.map(issueText), draft.value.svg] : []),
   ].join('\n\n')

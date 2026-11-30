@@ -36,9 +36,10 @@ interface Label {
   field?: string
 }
 
-export type SvgIssue
-  = | { kind: 'format' | 'size' | 'empty' | 'schema' | 'canvas' }
-  | { kind: 'tag' | 'attribute' | 'value' | 'missing' | 'duplicate' | 'unknown', key: string }
+export interface SvgIssue {
+  kind: 'format' | 'size' | 'empty' | 'schema' | 'canvas' | 'tag' | 'attribute' | 'value' | 'missing' | 'duplicate' | 'unknown'
+  key?: string
+}
 
 interface ParsedSvg {
   width: number

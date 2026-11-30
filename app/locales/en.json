@@ -833,7 +833,7 @@
       "duplicate": "Use data-field=\"{key}\" exactly once.",
       "unknown": "Remove or correct the unknown field key {key}."
     },
-    "prompt": "Return the complete SVG only. Use <svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 WIDTH HEIGHT\"> with whole-number sides of 200–2000. Match the blank reference slip if provided. Place every owner field exactly once in a <text x=\"…\" y=\"…\" data-field=\"field_key\"></text>. Optional app fields are shop_name, slip_number and slip_date. Use flat text and rect, line, circle, ellipse, path, polygon or polyline with numeric attributes and hex colors. Use font-size, font-weight (400 or 700) and text-anchor (start, middle or end) for text. Use plain text for labels and self-closing shape tags. Exclude styles, transforms, links, images, scripts, and external resources.",
+    "prompt": "Return complete SVG code. Use the SVG contract below and match the blank reference slip if provided. Keep all field keys exactly as supplied.",
     "revisionPrompt": "Revise the current SVG according to the instructions and validation messages below. Keep every field key and return the entire corrected SVG."
   }
 }
