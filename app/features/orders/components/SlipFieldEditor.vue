@@ -88,7 +88,7 @@ defineExpose({ focusField })
 <template>
   <div
     ref="fields"
-    :class="plain ? undefined : 'scroll-mb-16 rounded-lg border border-default bg-default p-4'"
+    :class="plain ? undefined : 'scroll-mb-20 px-4 py-3'"
   >
     <div
       v-for="step in steps.filter(item => item.key === selectedKey)"
@@ -101,7 +101,7 @@ defineExpose({ focusField })
         :required="isRequired(step)"
         :error="errorOf(step)"
         orientation="horizontal"
-        class="flex-wrap items-center justify-between gap-3 rounded-lg bg-elevated/50 p-3 wrap-anywhere"
+        class="flex-wrap items-center justify-between gap-3 wrap-anywhere"
       >
         <SlipCountInput
           :model-value="countOf(step.key)"

@@ -330,7 +330,7 @@ function retryLoad() {
               ref="form"
               :key="template.versionId"
               :inert="rendering"
-              class="space-y-3"
+              class="divide-y divide-default rounded-lg border border-default"
               data-testid="slip-form"
             >
               <SlipFieldEditor
@@ -372,10 +372,7 @@ function retryLoad() {
               :url="previewUrl"
             />
           </section>
-          <div
-            v-if="template"
-            class="sticky -bottom-4 z-10 flex gap-2 bg-default py-2"
-          >
+          <BottomBar v-if="template">
             <template v-if="previewing">
               <UButton
                 :label="t('orders.preview.edit')"
@@ -405,7 +402,8 @@ function retryLoad() {
               data-testid="preview-slip"
               @click="openPreview"
             />
-          </div>
+          </BottomBar>
+          <BottomBarSpacer v-if="template" />
         </template>
       </div>
     </template>
