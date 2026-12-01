@@ -25,13 +25,11 @@ export const TEXT_PLACEHOLDERS = {
   'order.phone': 'The customer\'s phone, or empty',
   'customer.name': 'The customer\'s name, or empty',
 } as const
-export type TextPlaceholder = keyof typeof TEXT_PLACEHOLDERS
 
 /** Blocks the app draws in place of the placeholder. */
 export const BLOCK_PLACEHOLDERS = {
   'order.qrCode': 'The QR code for the order on Telegram (a sample one before saving)',
 } as const
-export type BlockPlaceholder = keyof typeof BLOCK_PLACEHOLDERS
 
 /** `{{fields.<id>}}`: an owner field's value (the slip's fields, from the Studio's Fields list). */
 export const FIELD_PREFIX = 'fields.'

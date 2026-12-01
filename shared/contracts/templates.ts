@@ -33,7 +33,6 @@ export const templateStartSchema = v.variant('kind', [
   v.strictObject({ kind: v.literal('htmlDraft'), design: htmlDraftDesignSchema }),
   v.strictObject({ kind: v.literal('html'), html: v.pipe(v.string(), v.maxLength(64 * 1024)), width: canvasSideSchema, height: canvasSideSchema }),
 ])
-export type TemplateStart = v.InferOutput<typeof templateStartSchema>
 
 /** `POST /api/platform/templates`. */
 export const createTemplateSchema = v.strictObject({
@@ -158,8 +157,6 @@ export type ImageType = typeof IMAGE_TYPES[number]
 export const IMAGE_MAX_BYTES = 1024 * 1024
 export const IMAGE_MIN_SIDE = 200
 export const IMAGE_MAX_SIDE = 2000
-/** Under this on its long side, the customer's image looks soft (plan §5.2): the studio warns. */
-export const IMAGE_SOFT_SIDE = 1000
 export const IMAGE_NAME_MAX = 100
 
 /**

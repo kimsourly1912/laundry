@@ -67,9 +67,3 @@ export function optionalTextSchema(max: number) {
 }
 
 export const idSchema = v.pipe(v.string(), v.uuid('Must be a valid id'))
-
-/**
- * A delete's version, as `?version=`: Nitro on Cloudflare Workers forwards a body only for POST,
- * PUT and PATCH, so a DELETE's body never reaches the route there (from NUK).
- */
-export const deleteVersionQuerySchema = v.object({ version: intParam(1, Number.MAX_SAFE_INTEGER) })
