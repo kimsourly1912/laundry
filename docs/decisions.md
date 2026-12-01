@@ -476,7 +476,7 @@ The owner pointed to [opentempl](https://github.com/noah-thing/opentempl) (MIT) 
 **Decision.**
 - **Each element is its own memoised SVG component**, built from the same per-element output as the server's `slipSvg`, so a move redraws only what moved. Shaped text is cached.
 - **The slip is drawn at the zoomed size** (no CSS scale). An **HTML overlay in screen pixels** holds the hover outline, the selection box and handles, the box select, the snap guides and the text editor. It is our own code, modelled on opentempl's `SelectionOverlay`, `transform.ts` and `snap.ts` (MIT notice kept on anything copied).
-- **Behaviour is specified first:** [`studio-behaviour.md`](studio-behaviour.md), with a source and a test for every rule (Phase 0). The owner accepted its recommendations (Q-S1–Q-S5).
+- **Behaviour is specified first:** `studio-behaviour.md` (removed 2026-12-01 with the canvas Studio's retirement), with a source and a test for every rule (Phase 0). The owner accepted its recommendations (Q-S1–Q-S5).
 - **A performance budget is tested:** the spec's P4.
 - **The server is unchanged:** the design JSON, saving, publishing, and `slipSvg` → resvg.
 
@@ -553,7 +553,7 @@ The owner pointed to [opentempl](https://github.com/noah-thing/opentempl) (MIT) 
 - Step 3 builds Cancel and copy instead of an edit.
 
 ## D37. The owner's counter: New order, Preview, save once, reprint
-**2026-11-18.** The first owner milestone of plan step 3, built to the product design notes (`docs/product-design/implementation-guide.md`, sheets 01, 02, 10, 11). Keeps D31–D36; the Studio and AI import are untouched.
+**2026-11-18.** The first owner milestone of plan step 3, built to the product design notes (`docs/product-design/`, removed 2026-12-01; sheets 01, 02, 10, 11). Keeps D31–D36; the Studio and AI import are untouched.
 
 **Context.** The guide asks for the shortest complete counter loop first: an attached template → fill → preview → save → a number for the bag → print → reopen. A double tap, a retry and a reprint must never make a second order or change the slip. The existing pieces (the design's fields, `checkFill`, the `orders` table, the shared SVG builder) are reused; nothing in the schema changes.
 
@@ -653,7 +653,7 @@ The owner pointed to [opentempl](https://github.com/noah-thing/opentempl) (MIT) 
 
 ## D40. HTML-first Template Studio
 
-Create template opens a new split editor with an unsaved, empty design; a preset picker fills the starter HTML and intake fields. Existing orders retain their issued versions. Templates created from artwork stay available through their saved routes. The implementation reuses version checks and the Satori renderer. The selected intake preset and stable field bindings are part of the design JSON fixed at publish. See the [implementation plan and AI binding contract](html-template-studio-plan.md).
+Create template opens a new split editor with an unsaved, empty design; a preset picker fills the starter HTML and intake fields. Existing orders retain their issued versions. Templates created from artwork stay available through their saved routes. The implementation reuses version checks and the Satori renderer. The selected intake preset and stable field bindings are part of the design JSON fixed at publish. Its implementation plan and AI binding contract (`html-template-studio-plan.md`) were removed on 2026-12-01, after D49 retired the HTML editor.
 
 ## D41. Images and inline SVG in HTML slips
 

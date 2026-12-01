@@ -18,16 +18,14 @@ The [paper slip plan](plan.md) defines the current product flow. [Decisions](dec
 |---|---|
 | [`current-state.md`](current-state.md) | Where the project is, the next step, open questions, blockers. Short |
 | [`plan.md`](plan.md) | The current slip and Telegram flow, platform setup, scope and verification |
-| [`city-laundry-pilot-plan.md`](city-laundry-pilot-plan.md) | Paper-slip pilot handoff covering Studio field placement, shop assignment, and counter intake |
-| [`studio-behaviour.md`](studio-behaviour.md) | **Studio behaviour spec (draft):** every canvas tool's rules and edge cases, with sources, for the studio rebuild |
+| [`city-laundry-pilot-plan.md`](city-laundry-pilot-plan.md) | The real-shop pilot walkthrough: SVG template, activation, counter save, Telegram |
 | [`decisions.md`](decisions.md) | Decisions: context, decision, alternatives, consequences |
 | [`standards/ui.md`](standards/ui.md) | Visual rules: Nuxt UI first, tokens, type, touch, actions, status, accessibility, expected behavior |
-| [`standards/page-patterns.md`](standards/page-patterns.md) | Resource index, settings, detail/editor, task flow, dashboard, page states |
-| [`standards/responsive-layout.md`](standards/responsive-layout.md) | Compact-first layout for a phone at the counter, width classes, sticky bars |
+| [`standards/page-patterns.md`](standards/page-patterns.md) | Task flow, resource index, detail/editor, settings, dashboard, More, page states |
+| [`standards/responsive-layout.md`](standards/responsive-layout.md) | The one mobile shell (D50): 640px column, bottom tabs, page levels, action bar |
 | [`standards/ui-review-checklist.md`](standards/ui-review-checklist.md) | The checklist run before merging a UI change |
 | [`standards/forms.md`](standards/forms.md) | Validation timing, the submit button, errors, unsaved changes, versions |
 | [`standards/i18n.md`](standards/i18n.md) | English UI, Khmer slip labels, money and date display |
-| [`html-template-studio-plan.md`](html-template-studio-plan.md) | HTML editor, slip bindings and AI import contract |
 | [`standards/feature-standard.md`](standards/feature-standard.md) | Feature plan template and definition of done |
 | [`server/architecture.md`](server/architecture.md) | Layers, routes, conventions, batch writes, versions, idempotency, errors, side effects, tests |
 | [`server/repositories.md`](server/repositories.md) | Query rules, the tenant rule, guards, writes, D1 limits |

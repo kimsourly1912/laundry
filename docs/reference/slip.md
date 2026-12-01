@@ -2,6 +2,8 @@
 
 ← [Reference](./README.md) · Plan: [paper slip plan](../plan.md) · Decisions: [D32](../decisions.md#d32-studio-canvas-and-slip-text), [D35](../decisions.md#d35-ai-made-artwork-and-fields-only)
 
+> **Legacy (before [D49](../decisions.md#d49-a-standalone-svg-slip-template)).** These helpers draw artwork and HTML templates so old receipts still open during cutover ([plan §4](../plan.md#4-cutover)). New templates are SVG: [svg-slip-template](./svg-slip-template.md). The canvas Studio that authored these designs is no longer routed.
+
 A template is one JSON **design**: an uploaded artwork and the form fields on it (D35). One shared function draws it as SVG with an order's values. The studio shows that SVG; the server turns the same SVG into the customer's PNG with resvg. What the platform designs is what the customer gets.
 
 ```text
