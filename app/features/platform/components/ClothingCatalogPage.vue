@@ -19,7 +19,10 @@ const entries = computed(() => {
 <template>
   <UDashboardPanel id="platform-clothing-catalog">
     <template #header>
-      <UDashboardNavbar :title="t('platform.nav.clothingCatalog')" />
+      <UDashboardNavbar
+        :toggle="false"
+        :title="t('platform.nav.clothingCatalog')"
+      />
     </template>
     <template #body>
       <div class="space-y-4">

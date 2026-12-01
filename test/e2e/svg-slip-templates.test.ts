@@ -38,7 +38,7 @@ it('creates a standalone template, corrects the SVG, activates it, and saves a p
   await admin.goto(host + '/sign-in')
   await signIn(admin, accounts.admin.username, accounts.admin.password)
   await admin.waitForURL(host + '/platform/shops')
-  await admin.getByRole('link', { name: 'Slip Template', exact: true }).click()
+  await admin.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Templates' }).click()
   await admin.getByRole('link', { name: 'Create slip template' }).first().click()
   await admin.getByLabel('Template name', { exact: true }).fill('City Laundry SVG fixture')
   await admin.getByRole('button', { name: 'Add custom field' }).click()

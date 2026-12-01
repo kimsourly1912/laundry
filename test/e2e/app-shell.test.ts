@@ -50,8 +50,9 @@ describe('the app shell', () => {
     await page.waitForURL(`${host}/`)
   })
 
-  it('the platform admin lands on the shops list, sees every shop, and never a shop\'s pages', async () => {
-    const page = await newDevice(browser, { width: 1280, height: 800 })
+  it('the platform admin lands on the shops list, moves by the bottom tabs, and never sees a shop\'s pages', async () => {
+    // The same phone-sized shell as the owner's (D50).
+    const page = await newDevice(browser)
     await page.goto(`${host}/platform/shops`)
     await page.waitForURL(/\/sign-in\?redirect=/)
     await signIn(page, accounts.admin.username, accounts.admin.password)
@@ -60,12 +61,22 @@ describe('the app shell', () => {
     await page.waitForURL(`${host}/platform/shops`)
     await expect.poll(() => page.getByRole('link', { name: new RegExp(accounts.owner.shop) }).count()).toBe(1)
     await expect.poll(() => page.getByRole('link', { name: new RegExp(accounts.newOwner.shop) }).count()).toBe(1)
-    await page.getByRole('link', { name: 'Clothing Catalog' }).click()
+    const tabs = page.getByRole('navigation', { name: 'Main navigation' })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await tabs.getByRole('link', { name: 'Catalog' }).click()
     await page.getByRole('searchbox', { name: 'Search clothes or field keys' }).fill('shirt_count')
     await page.getByText('data-field="shirt_count"', { exact: true }).waitFor()
-    await page.getByRole('link', { name: 'Slip Template' }).click()
+    await tabs.getByRole('link', { name: 'Templates' }).click()
     await page.getByRole('link', { name: 'Create slip template' }).first().waitFor()
-    expect(await page.getByRole('link', { name: 'Templates', exact: true }).count()).toBe(0)
+
+    // More holds the account; a level-2 page has Back and no tabs.
+    await tabs.getByRole('link', { name: 'More' }).click()
+    await page.getByTestId('sign-out').waitFor()
+    await page.getByRole('link', { name: 'Account' }).click()
+    await page.waitForURL(`${host}/account`)
+    expect(await tabs.count()).toBe(0)
+    await page.getByRole('link', { name: 'Back' }).click()
+    await page.waitForURL(`${host}/platform/more`)
 
     // A shop's home sends the admin back to the platform.
     await page.goto(`${host}/`)

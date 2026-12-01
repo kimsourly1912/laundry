@@ -7,8 +7,8 @@
    * → Khmer type). Both self-hosted by @nuxt/fonts (CSP font-src 'self').
    */
   --font-sans: 'Inter', 'Noto Sans Khmer', ui-sans-serif, system-ui, sans-serif;
-  /* The shop app's content column (mobile first, 768px at most): `max-w-page`. */
-  --container-page: 48rem;
+  /* The app's one column (D50: mobile first, 640px at most): `max-w-page`. */
+  --container-page: 40rem;
 }
 
 /*
@@ -97,27 +97,37 @@
 }
 
 /*
- * The owner's shell scrolls at the window's edge and centres its content in the `max-w-page`
- * column: the app bar lines up with the body by taking this horizontal padding (set by ShopShell;
- * the platform's navbar keeps its own).
+ * The one shell (AppShell, D50) scrolls at the window's edge and centres everything in the
+ * `max-w-page` column: the app bar, the toolbar and the body take this horizontal padding.
  */
-[data-shell-gutter] [data-slot='root'].border-b.border-default {
+[data-shell] [data-slot='root'].border-b.border-default,
+[data-shell] [data-slot='body'] {
   padding-inline: max(var(--shell-pad), calc((100% - var(--container-page)) / 2));
 }
 
-/* With the tab bar showing, the scrolling body ends above it, so the last row can be reached. */
-[data-shell-gutter][data-tabs] [data-slot='body'] {
-  padding-bottom: calc(3.75rem + 1rem + env(safe-area-inset-bottom));
-  scroll-padding-bottom: calc(3.75rem + env(safe-area-inset-bottom));
-}
-
-/* The body's own side padding (Nuxt UI: p-4, sm:p-6), the least the app bar keeps from the edge. */
-[data-shell-gutter] {
+/*
+ * --shell-pad: the body's own side padding (Nuxt UI: p-4, sm:p-6), the least anything keeps from
+ * the edge. --tab-bar: the tab bar's height (min-h-15) with the safe area.
+ */
+[data-shell] {
   --shell-pad: 1rem;
+  --tab-bar: calc(3.75rem + env(safe-area-inset-bottom));
 }
 
 @media (min-width: 40rem) {
-  [data-shell-gutter] {
+  [data-shell] {
     --shell-pad: 1.5rem;
   }
+}
+
+/* With the tab bar showing, the scrolling body ends above it, so the last row can be reached. */
+[data-shell][data-tabs] [data-slot='body'] {
+  padding-bottom: calc(var(--tab-bar) + 1rem);
+  scroll-padding-bottom: var(--tab-bar);
+}
+
+/* A level-1 page's action bar docks directly above the tab bar. */
+[data-shell][data-tabs] [data-bottom-bar] {
+  bottom: var(--tab-bar);
+  padding-bottom: 0.75rem;
 }

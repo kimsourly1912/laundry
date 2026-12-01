@@ -29,7 +29,7 @@ const order = useApiQuery(() => `orders:order:${props.orderId}`, () => apiFetch<
     </template>
 
     <template #body>
-      <div class="mx-auto w-full max-w-page space-y-4">
+      <div class="space-y-4">
         <UEmpty
           v-if="order.error.value?.kind === 'not_found'"
           icon="i-lucide-search-x"

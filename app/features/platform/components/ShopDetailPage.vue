@@ -83,7 +83,10 @@ const conflict = computed(() => [saveDetails.error.value, setStatus.error.value]
 <template>
   <UDashboardPanel id="platform-shop">
     <template #header>
-      <UDashboardNavbar :title="current?.name ?? t('platform.shop.title')">
+      <UDashboardNavbar
+        :toggle="false"
+        :title="current?.name ?? t('platform.shop.title')"
+      >
         <template #leading>
           <UButton
             icon="i-lucide-arrow-left"
@@ -97,7 +100,7 @@ const conflict = computed(() => [saveDetails.error.value, setStatus.error.value]
     </template>
 
     <template #body>
-      <div class="mx-auto w-full max-w-2xl space-y-6">
+      <div class="space-y-6">
         <UEmpty
           v-if="missing"
           icon="i-lucide-store"

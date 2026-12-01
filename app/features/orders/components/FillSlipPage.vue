@@ -258,15 +258,11 @@ function retryLoad() {
       <UDashboardNavbar
         :toggle="false"
         :title="t(previewing ? 'orders.preview.title' : replacementId ? 'orders.correction.action' : 'orders.new.title')"
-      >
-        <template #right>
-          <UColorModeButton />
-        </template>
-      </UDashboardNavbar>
+      />
     </template>
 
     <template #body>
-      <div class="mx-auto w-full max-w-page space-y-4">
+      <div class="space-y-4">
         <PageLoadError
           v-if="loadError"
           :error="loadError"

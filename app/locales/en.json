@@ -111,6 +111,7 @@
     "nav": {
       "shops": "Shops",
       "templates": "Templates",
+      "catalog": "Catalog",
       "slipTemplate": "Slip Template",
       "clothingCatalog": "Clothing Catalog"
     },
@@ -234,6 +235,7 @@
   "more": {
     "nav": "More",
     "title": "More",
+    "appearance": "Appearance",
     "support": "Need a change or help?",
     "supportDescription": "A change to your slip, a problem: message us and we'll set it up for you.",
     "contactSupport": "Contact support"

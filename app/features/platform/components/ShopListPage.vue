@@ -38,10 +38,10 @@ function clearFilters() {
 <template>
   <UDashboardPanel id="platform-shops">
     <template #header>
-      <UDashboardNavbar :title="t('platform.shops.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
+      <UDashboardNavbar
+        :toggle="false"
+        :title="t('platform.shops.title')"
+      >
         <template #right>
           <UButton
             v-if="can('shop:create')"
@@ -58,7 +58,7 @@ function clearFilters() {
           :aria-label="t('platform.shops.search')"
           icon="i-lucide-search"
           type="search"
-          class="w-full sm:max-w-xs"
+          class="w-full"
         />
       </UDashboardToolbar>
     </template>

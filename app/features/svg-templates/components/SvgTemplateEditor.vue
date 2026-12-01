@@ -162,7 +162,10 @@ async function persist(publish: boolean) {
 <template>
   <UDashboardPanel id="svg-template-editor">
     <template #header>
-      <UDashboardNavbar :title="t(id ? 'svgTemplates.edit' : 'svgTemplates.create')">
+      <UDashboardNavbar
+        :toggle="false"
+        :title="t(id ? 'svgTemplates.edit' : 'svgTemplates.create')"
+      >
         <template #leading>
           <UButton
             icon="i-lucide-arrow-left"
@@ -183,7 +186,7 @@ async function persist(publish: boolean) {
       </UDashboardNavbar>
     </template>
     <template #body>
-      <div class="mx-auto w-full max-w-6xl space-y-5">
+      <div class="space-y-5">
         <PageLoadError
           v-if="request.error.value"
           :error="request.error.value"

@@ -11,7 +11,10 @@ const templates = useApiQuery('svg-templates:list', () => apiFetch<Page<SvgTempl
 <template>
   <UDashboardPanel id="svg-template-list">
     <template #header>
-      <UDashboardNavbar :title="t('platform.nav.slipTemplate')">
+      <UDashboardNavbar
+        :toggle="false"
+        :title="t('platform.nav.slipTemplate')"
+      >
         <template #right>
           <UButton
             v-if="can('template:write')"
@@ -23,7 +26,7 @@ const templates = useApiQuery('svg-templates:list', () => apiFetch<Page<SvgTempl
       </UDashboardNavbar>
     </template>
     <template #body>
-      <div class="mx-auto w-full max-w-4xl space-y-4">
+      <div class="space-y-4">
         <PageLoadError
           v-if="templates.error.value"
           :error="templates.error.value"

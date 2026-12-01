@@ -32,7 +32,6 @@ const orders = useApiQuery('orders:list', () => apiFetch<Page<OrderListItem>>('/
         icon="i-lucide-receipt-text"
       >
         <template #right>
-          <UColorModeButton />
           <UButton
             v-if="can('order:create')"
             icon="i-lucide-plus"
@@ -47,7 +46,7 @@ const orders = useApiQuery('orders:list', () => apiFetch<Page<OrderListItem>>('/
     </template>
 
     <template #body>
-      <div class="mx-auto w-full max-w-page space-y-4">
+      <div class="space-y-4">
         <div class="flex gap-2">
           <UInput
             v-model="search"

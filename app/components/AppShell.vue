@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /**
- * The signed-in shell (docs/standards/responsive-layout.md → Application shell): Nuxt UI's
- * dashboard with the layout's navigation, and the account menu. Below `lg` the sidebar is a drawer.
+ * The one signed-in shell for the shop and the platform (docs/standards/responsive-layout.md →
+ * Application shell, D50): a phone-sized app at every width. The app bar, toolbar and body are
+ * centred in the `max-w-page` column; the area's destinations are a bottom tab bar, shown only on
+ * the destinations themselves (level-1 pages). A level-2 page has Back and may bring its own
+ * `<BottomBar>`.
  */
-import type { DropdownMenuItem, NavigationMenuItem } from '@nuxt/ui'
-import { useSignOut } from '~/features/account'
-
 export interface ShellLink {
   /** i18n key. */
   label: string
@@ -13,83 +13,54 @@ export interface ShellLink {
   to: string
 }
 
-const props = defineProps<{ links: ShellLink[], home: string }>()
+const props = defineProps<{ links: ShellLink[] }>()
 
 const { t } = useI18n()
 const route = useRoute()
-const { me } = useSession()
-const { signOut } = useSignOut()
-const open = ref(false)
 
-const items = computed<NavigationMenuItem[]>(() => props.links.map(link => ({
+const tabs = computed(() => props.links.map(link => ({
+  ...link,
   label: t(link.label),
-  icon: link.icon,
-  to: link.to,
   active: link.to === '/' ? route.path === '/' : route.path === link.to || route.path.startsWith(`${link.to}/`),
-  onSelect: () => {
-    open.value = false
-  },
+  testId: `tab-${link.to === '/' ? 'fill-slip' : link.to.split('/').at(-1)}`,
 })))
-
-const menu = computed<DropdownMenuItem[][]>(() => [
-  [{ label: me.value?.user.username ?? '', type: 'label' }],
-  [{ label: t('account.page.title'), icon: 'i-lucide-circle-user', to: '/account' }],
-  [{ label: t('common.actions.signOut'), icon: 'i-lucide-log-out', onSelect: () => signOut() }],
-])
+const showTabs = computed(() => props.links.some(link => link.to === route.path))
 </script>
 
 <template>
-  <UDashboardGroup unit="rem">
-    <UDashboardSidebar
-      v-model:open="open"
-      collapsible
-      :ui="{ footer: 'lg:border-t lg:border-default' }"
-    >
-      <template #header="{ collapsed }">
-        <NuxtLink
-          :to="home"
-          class="flex items-center gap-2 font-semibold"
-        >
-          <UIcon
-            name="i-lucide-shirt"
-            class="size-5 shrink-0 text-primary"
-          />
-          <span
-            v-if="!collapsed"
-            class="min-w-0 break-words"
-          >{{ me?.shop?.name ?? t('app.name') }}</span>
-        </NuxtLink>
-      </template>
-
-      <template #default="{ collapsed }">
-        <UNavigationMenu
-          :collapsed="collapsed"
-          :items="items"
-          orientation="vertical"
-          tooltip
-        />
-      </template>
-
-      <template #footer="{ collapsed }">
-        <UDropdownMenu
-          :items="menu"
-          :content="{ align: 'start' }"
-          class="w-full"
-        >
-          <UButton
-            :label="collapsed ? undefined : (me?.user.name || me?.user.username || '')"
-            :aria-label="collapsed ? t('account.page.title') : undefined"
-            icon="i-lucide-circle-user"
-            color="neutral"
-            variant="ghost"
-            block
-            :square="collapsed"
-            class="justify-start"
-          />
-        </UDropdownMenu>
-      </template>
-    </UDashboardSidebar>
-
+  <UDashboardGroup
+    unit="rem"
+    data-shell
+    :data-tabs="showTabs || undefined"
+  >
     <slot />
   </UDashboardGroup>
+
+  <nav
+    v-if="showTabs"
+    :aria-label="t('app.navigation')"
+    class="fixed inset-x-0 bottom-0 z-20 border-t border-default bg-default pb-[env(safe-area-inset-bottom)]"
+  >
+    <ul class="mx-auto flex w-full max-w-page">
+      <li
+        v-for="tab in tabs"
+        :key="tab.to"
+        class="flex-1"
+      >
+        <NuxtLink
+          :to="tab.to"
+          :aria-current="tab.active ? 'page' : undefined"
+          class="flex min-h-15 flex-col items-center justify-center gap-1 px-2 text-xs font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+          :class="tab.active ? 'text-primary' : 'text-muted hover:text-highlighted'"
+          :data-testid="tab.testId"
+        >
+          <UIcon
+            :name="tab.icon"
+            class="size-6 shrink-0"
+          />
+          {{ tab.label }}
+        </NuxtLink>
+      </li>
+    </ul>
+  </nav>
 </template>
