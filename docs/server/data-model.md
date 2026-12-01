@@ -69,12 +69,13 @@ erDiagram
 
 ## `templates`, `template_versions`, `template_shops`, `images` (owner: `templates`)
 
-The platform stores drafts, immutable published versions, shop assignments, and images used in templates. See [the slip reference](../reference/slip.md) for the design.
+The platform stores drafts and immutable published versions; each shop's activated version is in `slip_template_activations` (below). See [the slip reference](../reference/slip.md) for the design.
 
-`templates` (platform): `id`, `name`, `status` (`draft` \| `published` \| `archived`), `design` (JSON: the draft being edited, checked by `designSchema` on every write, ≤ 256 KB), `version`, `created_by` (→ `user.id`), timestamps.
-- The design may carry `paper` (mm, D39) and `html` (an HTML slip's markup, ≤ 64 KB, D39); both are fixed in each published version with the rest. No column changes.
-- An intake field (count, weight, text, checkbox, phone, amount) may carry `portalOnly: true` (City Laundry pilot §1): staff enter it, the HTML slip doesn't print it on purpose, and the Studio stops reporting it as not placed. Optional, so saved designs still validate. No column changes. A required portal-only field is required for staff (`required`) but not on the printout (`printRequired` false); Publish still refuses a field with `printRequired` and no binding.
-- A count, weight, text or checkbox field added from the laundry item list carries `item` (the list's key, D42), kept when its id takes a suffix (`shirt_count_2`). Optional; fields made by hand and older fields have none.
+**Retired by cutover ([D54](../decisions.md#d54-cutover-the-legacy-template-system-is-removed)):** `template_shops` and `images`, and the artwork and HTML parts of a design, belong to the templates used before SVG templates. No code reads or writes them now; the tables and columns stay, because slips saved then point at those versions. Dropping them is a later migration with its own decision.
+
+`templates` (platform): `id`, `name`, `status` (`draft` \| `published` \| `archived`), `design` (JSON: the draft being edited; an SVG template keeps its source in `svgSource` and its fields as elements, D49), `version`, `created_by` (→ `user.id`), timestamps.
+- A pre-cutover design may carry `paper`, `html`, `background` and placed fields; they are kept as data only.
+- A field from the laundry item list carries `item` (the list's key, D42).
 - UNIQUE `lower(name)`: the platform finds a template by name. Index `(status, updated_at)`.
 - **Archived, never deleted.** Its versions and the orders made on them stay.
 
@@ -82,14 +83,10 @@ The platform stores drafts, immutable published versions, shop assignments, and 
 - Each Publish copies the draft into a new row (number + 1). UNIQUE `(template_id, number)`, which is also the "latest version" lookup: there's no "latest" column to fall out of step.
 - An order keeps the version it was made on (plan §4), so a version with orders can't be deleted (restrict).
 
-`template_shops` (shop-owned): `shop_id`, `template_id` (FK restrict), `is_default` (bool), `attached_at`. PK `(shop_id, template_id)`.
-- Which templates a shop may use. **The default is a flag here, not a column on `shop_settings`**: partial UNIQUE `(shop_id)` where `is_default`, so a shop has at most one default and it is always an attached template. Detaching it (deleting the row) leaves the shop with no default; the owner chooses again (plan §4).
-- Index `(template_id)`: the shops a template is attached to.
-- **The owner sets the default** (D38, `POST /api/shop/templates/:id/default`): one batch clears the old flag and sets the new one, so the partial unique index holds at every statement; a guard stops it if the template was detached meanwhile.
+`template_shops` (shop-owned, retired): `shop_id`, `template_id` (FK restrict), `is_default` (bool), `attached_at`. PK `(shop_id, template_id)`, partial UNIQUE `(shop_id)` where `is_default`. The staging deploy's cutover report still counts shops in it with no activation.
 
 `images` (platform): `id`, `name`, `type` (`image/png` \| `image/jpeg`), `width`, `height` (200–2000 each), `size` (bytes, 1 B–1 MB), `data` (**base64 text**), `created_by`, `created_at`. Index `(created_at)`.
-- Slip backgrounds, pictures on a slip, shop logos, shared by every template (plan §5.9). The type and size are read from the file's bytes, never from the request (D28).
-- Base64 text, not a BLOB: D1 returns a BLOB as an array of numbers, and the SVG wants base64 anyway. 1 MB of image is 1.34 MB of text, under D1's 2 MB row limit. **Every query leaves `data` out** but the ones that draw or serve the image.
+- Retired: the backgrounds and pictures of pre-cutover templates. `shop_settings.logo_image_id` still points here and is always `null` for new shops.
 
 ## Dropped by D44: `template_requests`, `price_items`, `order_items`
 
@@ -97,7 +94,7 @@ Migration `0007_drop_prices_requests` drops them (`order_items` first: it pointe
 
 ## `order_counters`, `orders` (owner: `orders`)
 
-These tables store saved slips. The owner creates, reads and shares them. Retired workflow fields remain in the database for historical records (D47).
+These tables store saved slips. The owner creates, reads and shares them. Retired workflow fields remain in the database for historical records (D47); a new slip stores no customer, due day or payment (`customer_id`, `customer_name`, `due_date` null, `paid` false, D54).
 
 `order_counters`: `shop_id` PK, `last_number` (≥ 0). Raised (an upsert: the first order makes the row) in the same batch as the order insert, which reads it back for `number`. Two shops count on their own: the same number in two shops is two orders.
 
@@ -208,4 +205,4 @@ Indexes: `(shop_id, created_at)` a shop's or the platform's history; `(target_ty
 
 An SVG template's draft and published versions store the field schema and SVG source in the existing design JSON. Published versions remain immutable. The shop-owned slip_template_activations table stores one row per shop, with its active published version ID. Activation compares the version previously read before it writes. A new slip checks the active version again inside its write batch. Any published version of a live template may be activated, an earlier one included (a rollback). Moving several shops to one version is one batch with each shop's read version as its guard, so a stale shop stops the whole move ([D52](../decisions.md#d52-versions-and-the-shops-on-them)). The platform reads these rows back (which shops are on which version, each listed shop's version); it never reads a shop's slips through them.
 
-Private receipt PNGs are addressed by shop ID and saved slip ID. An authenticated shop route checks ownership from D1 before it reads the image. Telegram reads through its saved outbox record. During cutover, earlier designs remain readable and can be rendered into historical snapshots.
+Private receipt PNGs are addressed by shop ID and saved slip ID. An authenticated shop route checks ownership from D1 before it reads the image. Telegram reads through its saved outbox record. A slip saved on a pre-cutover template is served from its stored image only: without one the route answers `410 SLIP_IMAGE_MISSING` ([D54](../decisions.md#d54-cutover-the-legacy-template-system-is-removed)).

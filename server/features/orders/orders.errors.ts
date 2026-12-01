@@ -1,4 +1,4 @@
-import { apiError, ErrorCodes, notFound } from '#server/utils/errors'
+import { apiError, notFound } from '#server/utils/errors'
 import type { FillProblems } from '#shared/slip/values'
 import { fillProblemText } from '#shared/slip/values'
 
@@ -26,9 +26,4 @@ export function slipValuesInvalid(problems: FillProblems) {
     fieldErrors[path] = [fillProblemText(problem)]
   }
   return apiError(422, OrderErrorCodes.SLIP_VALUES_INVALID, 'Some boxes of the slip need a look.', { fieldErrors })
-}
-
-/** 422: the promised day is before the order's day. */
-export function dueDateInPast() {
-  return apiError(422, ErrorCodes.VALIDATION_FAILED, 'The pickup day can\'t be before today.', { fieldErrors: { dueDate: ['Not before today'] } })
 }

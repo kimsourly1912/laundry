@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { blankDesign } from '#shared/contracts/slip-design'
 import { createElement, createGroup } from '#shared/slip/elements'
-import { SAMPLE_SHOP } from '#shared/slip/fields'
+import type { SlipShop } from '#shared/contracts/slip-design'
 import { emptyFill, fillData, fillSteps, problemKey, stepOf } from '../utils/fill'
+
+const SHOP: SlipShop = { name: 'Sample Laundry', phone: '012345678', address: null, logoImageId: null, currency: 'KHR' }
 
 describe('fillSteps', () => {
   const design = {
@@ -30,8 +32,8 @@ describe('fillSteps', () => {
   })
 
   it('draws the phone as typed', () => {
-    const data = fillData({ ...emptyFill(), phone: '012 345 678', amount: 500 }, { shop: SAMPLE_SHOP, date: '2026-11-17' })
+    const data = fillData({ ...emptyFill(), phone: '012 345 678', amount: 500 }, { shop: SHOP, date: '2026-11-17' })
     expect(data.order).toEqual({ number: null, date: '2026-11-17', phone: '012 345 678', amount: 500, paid: false })
-    expect(fillData({ ...emptyFill(), phone: '  ' }, { shop: SAMPLE_SHOP, date: null }).order.phone).toBeNull()
+    expect(fillData({ ...emptyFill(), phone: '  ' }, { shop: SHOP, date: null }).order.phone).toBeNull()
   })
 })

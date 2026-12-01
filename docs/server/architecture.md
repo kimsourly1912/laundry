@@ -54,7 +54,7 @@ Server code is organized by feature, one business area each:
 | `identity` | Better Auth config, permissions, access decisions, owner accounts, password rules, session lifetimes and revocation |
 | `platform` | audit events, idempotency keys, job runs |
 | `shops` | shop settings, suspend/resume |
-| `templates` | templates, versions, attachments to shops, images; the slip renderer and its fonts (D31, D32; code from S1) |
+| `templates` | SVG slip templates, their published versions and each shop's activation (D49, D52); the SVG renderer and its Khmer fonts |
 | `customers` | historical customer records linked from saved slips |
 | `orders` | saved slips and their counters, preview rendering, creation and lookup (D47) |
 | `notifications` | which chats get an order's slip (Telegram links), the outbox and its delivery rules (D28) |

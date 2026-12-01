@@ -43,7 +43,7 @@ All · Active · Suspended                  status tabs
  ▣ Shops   ▣ Templates   ▣ Catalog   ☰ More   tab bar
 ```
 
-- **Status tabs** for the main state (order status, shop active / suspended), kept in the URL.
+- **Status tabs** for the main state (shop active / suspended), kept in the URL.
 - **Search and filters are in the URL**, so a reload or Back keeps them.
 - **No tables.** Records are rows: each row keeps the values that identify and distinguish the record (number, name, status, total, one meta line). The rest is on the detail page.
 - **Lists are paginated** by the server (`{ items, page, pageSize, total }`).
@@ -53,24 +53,24 @@ All · Active · Suspended                  status tabs
 
 A record row has **two sibling targets**, never nested:
 
-1. **The record target:** the record's name or number as a `ULink` to its route, stretched over the block that holds the name, the status badge and the meta line (`relative` on the block, `after:absolute after:inset-0` on the link). The block is tall because of its content, so the whole block is the target. The link holds **only the name**, so its accessible name is short and true.
-2. **The actions trigger** (only when the row has actions): an icon-only `UButton` (`i-lucide-ellipsis-vertical`, `color="neutral" variant="ghost"`, `aria-label="Actions for order #61"`) opening a `UDropdownMenu` (or a bottom sheet on a phone).
+1. **The record target:** the record's name or number as a `ULink` to its route, stretched over the block that holds the name, a status badge and the meta line (`relative` on the block, `after:absolute after:inset-0` on the link). The block is tall because of its content, so the whole block is the target. The link holds **only the name**, so its accessible name is short and true.
+2. **The actions trigger** (only when the row has actions): an icon-only `UButton` (`i-lucide-ellipsis-vertical`, `color="neutral" variant="ghost"`, `aria-label="Actions for slip No. 61"`) opening a `UDropdownMenu` (or a bottom sheet on a phone).
 
 ```vue
 <li class="flex items-center gap-2">
   <div class="relative flex min-w-0 flex-1 flex-col gap-1 py-3">
     <span class="flex items-center gap-2">
       <ULink :to="`/orders/${order.id}`" class="font-medium text-highlighted after:absolute after:inset-0">
-        #{{ order.number }} {{ order.phone }}
+        {{ t('orders.latest.number', { number: order.number }) }}
       </ULink>
-      <OrderStatusBadge :status="order.status" />
+      <UBadge v-if="order.status === 'cancelled'" :label="t('orders.correction.voided')" color="warning" variant="subtle" />
     </span>
-    <span class="text-sm text-muted">{{ summary }}</span>
+    <span class="text-sm text-muted">{{ formatDate(order.date) }}</span>
   </div>
 </li>
 ```
 
-This is a composition of Nuxt UI components with Tailwind layout classes, **not a custom row component**. (`OrderStatusBadge` is the orders feature's status mapping from [ui §10](./ui.md#10-status-and-badges), built in M2.3.)
+This is a composition of Nuxt UI components with Tailwind layout classes, **not a custom row component** (the saved slips list, `OrderRows.vue`).
 
 ## 4. Detail / editor
 
@@ -101,8 +101,8 @@ Fix the SVG problems…   [Save] [Publish v2]   ← action bar: only what applie
 
 | Surface | Use when | Example |
 |---|---|---|
-| `UModal` (full screen below `sm`) | A short form (≤ ~6 fields), one topic | Reset an owner's password, cancel an order |
-| Route | A record with sections or sub-collections, a long form, a URL worth sharing | Order page, platform shop detail |
+| `UModal` (full screen below `sm`) | A short form (≤ ~6 fields), one topic | Reset an owner's password |
+| Route | A record with sections or sub-collections, a long form, a URL worth sharing | A saved slip, platform shop detail |
 
 - **Save models:** **Draft + Save** for fields that belong together (one request, `version` sent, unsaved-changes guard). **Action buttons** for state changes (one `POST` each, no draft). Don't mix the two on the same fields.
 - **A conflict (`409`)** shows inside the surface with **Reload**; input is kept where possible.
@@ -121,21 +121,18 @@ Fix the SVG problems…   [Save] [Publish v2]   ← action bar: only what applie
 
 ## 6. Dashboard
 
-**Purpose:** "what needs me now?" The owner opens the app and sees today.
+**Purpose:** "what needs me now?" The owner opens the app and sees today (`TodaySlipsPage.vue`).
 
 ```
-Today · Mon 16 Nov
-┌ Received 4 ┐ ┌ In progress 2 ┐
-┌ Ready 5    ┐ ┌ Unpaid 3      ┐
-Ready, not collected
-  #58 Dara · ready 3 days        →
-  #61 Sokha · ready 2 h          →
-Unpaid
-  #60 Vanna · 8,000 ៛            →
+Today
+[ + Create ]
+Mon 16 Nov
+┌ Slips saved 12 ┐ ┌ Total charged 96,000៛ ┐
+Saved slips →
 ```
 
-- **Counts first**, each a link to the matching filtered list.
-- **Lists of what needs action** (ready but not collected, unpaid), oldest first, each row opening the record.
+- **Counts first**, a few numbers the owner reads at a glance, then a link to the full list.
+- **The main action stays on top** (a new slip), so the dashboard never slows the counter down.
 - **"Today" is Phnom Penh's day**, not UTC (spec T14), computed by the server.
 - Each section loads in its own place with its own skeleton; a slow section never holds back the others.
 - No charts in Phase 1.
@@ -147,7 +144,7 @@ Unpaid
 ```
 More
 ┌──────────────────────────────┐
-│ ▣ Paper slips              › │   the area's other pages (shop)
+│ ▣ …                        › │   the area's other pages, if any
 │ ◯ Account                  › │
 └──────────────────────────────┘
 Appearance        [ Light | Dark ]
@@ -167,10 +164,10 @@ Every page and overlay handles the states that can occur for it.
 |---|---|
 | **Loading (first)** | A skeleton shaped like the content; never the empty state |
 | **Refreshing** | Existing content stays (a thin progress bar at most); no jump |
-| **Initial empty** | A title naming the resource ("No orders yet"), one sentence, the create action if allowed |
-| **Filtered empty** | "No orders match your search" + Clear filters |
+| **Initial empty** | A title naming the resource ("No saved slips yet"), one sentence, the create action if allowed |
+| **Filtered empty** | "No slips match your search" + Clear filters |
 | **Load error** | A safe message + Retry, in place of the content |
-| **Not found** | "This order doesn't exist" + a way back. Another shop's record looks exactly the same |
+| **Not found** | "This slip doesn't exist" + a way back. Another shop's record looks exactly the same |
 | **Signed out / session revoked** | The app clears its data and goes to sign-in (spec §10) |
 | **Forbidden** | The action is hidden or disabled with a reason; the server still refuses |
 | **Shop suspended** | A "shop suspended" page instead of the shop screens |

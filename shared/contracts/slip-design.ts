@@ -2,18 +2,16 @@ import * as v from 'valibot'
 import { idSchema } from './common'
 
 /**
- * A slip design (plan §5, §6.1, D35): one JSON document, the artwork and the form fields on it.
- * The studio edits it, the server stores it as a template's draft and fixes it in each published
- * version, and the shared SVG builder (`#shared/slip/svg`) draws it. This schema checks it in the
- * browser and on the server.
+ * A slip design: one JSON document, stored as a template's draft and fixed in each published
+ * version. An SVG template (D49) keeps its source in `svgSource` and its fields as elements
+ * (`#shared/slip/svg-template-design`). The artwork and HTML parts (`background`, `html`, positions)
+ * are kept for the versions slips were saved on before cutover (plan §4); nothing draws them now.
  *
- * The slip's look is the artwork, made outside the app (D35); the elements are the fields the
- * owner's values are drawn in. Every field is an upright box (x, y, w, h) in canvas pixels. Element
- * and group ids are short keys the studio makes, unique in the design; an order's values are
- * stored by them (`SlipValues`).
+ * Element ids are the fields' keys, unique in the design; a slip's values are stored by them
+ * (`SlipValues`).
  *
- * The schema checks shape and bounds only. What a template needs before it can be published (an
- * Order No., labels, …) is checked by `publishProblems` (`#shared/slip/checks`).
+ * The schema is the type of every stored version; what an SVG template needs before it can be
+ * published is checked by `inspectNativeSvg` (`#shared/slip/native-svg`).
  */
 
 export const CANVAS_MIN_SIDE = 200
@@ -21,8 +19,6 @@ export const CANVAS_MAX_SIDE = 2000
 /** Fields on one slip: a dense paper slip has about a hundred boxes. */
 export const MAX_ELEMENTS = 300
 export const MAX_GROUPS = 50
-/** The draft as JSON, at most: the template's save and preview requests carry it (plan §5.6). */
-export const MAX_DESIGN_BYTES = 256 * 1024
 
 export const ALIGNS = ['left', 'center', 'right'] as const
 export type Align = typeof ALIGNS[number]
@@ -175,7 +171,7 @@ export const designSchema = v.pipe(
      * form and are placed in the markup as `{{fields.<id>}}`. Absent: an artwork slip (D35).
      */
     html: v.optional(v.pipe(v.string(), v.maxLength(64 * 1024, 'At most 64 KB of markup'))),
-    svgSource: v.optional(v.pipe(v.string(), v.maxLength(64 * 1024))),
+    svgSource: v.optional(v.string()),
     htmlPreset: v.optional(v.picklist(HTML_INTAKE_PRESETS)),
     /** The artwork (plan §5.2, D35) over a colour; `null` only before one is uploaded (tests). */
     background: v.strictObject({ color: colorSchema, imageId: v.nullable(idSchema) }),

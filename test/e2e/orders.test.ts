@@ -3,10 +3,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, expect, inject, it, onTestFailed } from 'vitest'
 import type { Browser, Page } from 'playwright-core'
 import type { OrderDetail } from '#shared/contracts/orders'
-import { blankDesign } from '#shared/contracts/slip-design'
-import type { SlipDesign } from '#shared/contracts/slip-design'
-import type { TemplateDetail } from '#shared/contracts/templates'
-import { createElement, createGroup } from '#shared/slip/elements'
+import type { SvgSlipField, SvgTemplateDetail } from '#shared/contracts/svg-slip-template'
 import { createCounterTemplate, republishTemplate } from './support/templates'
 import { launchBrowser, newDevice, screenshotOnFailure, signIn } from './support/browser'
 
@@ -15,29 +12,37 @@ const accounts = inject('e2eAccounts')
 const screenshots = process.env.E2E_SCREENSHOTS
 let browser: Browser
 let admin: Page
-let template: TemplateDetail
+let template: SvgTemplateDetail
 
-/** A paper slip like Linda Laundry's: its boxes on the artwork, Khmer and English labels (D36). */
-function lindaDesign(): SlipDesign {
-  return {
-    ...blankDesign(900, 580),
-    elements: [
-      createElement('orderNo', { id: 'no', x: 760, y: 30, w: 110, h: 44 }),
-      createElement('date', { id: 'day', x: 690, y: 126, w: 180, h: 44 }, { size: 24 }),
-      createElement('textField', { id: 'name', x: 170, y: 126, w: 330, h: 44 }, { label: 'អតិថិជន / Customer', size: 26 }),
-      createElement('number', { id: 'shirt', x: 360, y: 255, w: 120, h: 44 }, { label: 'អាវ / Shirt', required: true }),
-      createElement('number', { id: 'pants', x: 360, y: 325, w: 120, h: 44 }, { label: 'ខោ / Pants' }),
-      createElement('number', { id: 'weight', x: 360, y: 380, w: 120, h: 44 }, { label: 'Weight', unit: 'kg', min: 0.01, max: 100, decimals: 2 }),
-      createElement('option', { id: 'wash', x: 550, y: 258, w: 36, h: 36 }, { group: 'svc', label: 'Wash + iron' }),
-      createElement('option', { id: 'iron', x: 550, y: 328, w: 36, h: 36 }, { group: 'svc', label: 'Iron only' }),
-      createElement('phone', { id: 'tel', x: 170, y: 415, w: 330, h: 44 }, { size: 26 }),
-      createElement('amount', { id: 'total', x: 170, y: 495, w: 330, h: 44 }, { label: 'សរុប / Total', bold: true }),
-      createElement('paid', { id: 'yes', x: 595, y: 500, w: 36, h: 36 }, { value: 'paid', label: 'Paid' }),
-      createElement('paid', { id: 'not', x: 715, y: 500, w: 36, h: 36 }, { value: 'unpaid', label: 'Not paid' }),
-    ],
-    groups: [createGroup('svc', { label: 'សេវា / Service', mark: 'dot' })],
-    fillOrder: ['name', 'shirt', 'pants', 'weight', 'svc', 'tel', 'total', 'paid'],
-  }
+/** A paper slip like Linda Laundry's: Khmer and English labels (D36), counts, a service, phone and total. */
+const fields: SvgSlipField[] = [
+  { key: 'name', label: 'អតិថិជន / Customer', type: 'text', required: false },
+  { key: 'shirt', label: 'អាវ / Shirt', type: 'whole_number', required: true },
+  { key: 'pants', label: 'ខោ / Pants', type: 'whole_number', required: false },
+  { key: 'weight', label: 'Weight', type: 'weight', required: false },
+  { key: 'wash', label: 'Wash + iron', type: 'checkbox', required: false },
+  { key: 'tel', label: 'Phone', type: 'phone', required: false },
+  { key: 'total', label: 'សរុប / Total', type: 'money', required: false },
+]
+
+/** The slip's SVG, its boxes `dx` to the right (a republished layout). */
+function lindaSvg(dx = 0): string {
+  const row = (y: number, label: string, key: string) => `<text x="40" y="${y}" font-size="24">${label}</text><text x="${360 + dx}" y="${y}" font-size="24" data-field="${key}"></text>`
+  return [
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 580">',
+    '<rect x="12" y="12" width="876" height="556" fill="white" stroke="#1f2937"/>',
+    '<text x="40" y="70" font-size="40" font-weight="700" data-field="shop_name"></text>',
+    '<text x="610" y="60" font-size="24">No.</text><text x="760" y="60" font-size="24" data-field="slip_number"></text>',
+    '<text x="610" y="110" font-size="24" data-field="slip_date"></text>',
+    row(160, 'Customer', 'name'),
+    row(230, 'Shirt', 'shirt'),
+    row(290, 'Pants', 'pants'),
+    row(350, 'Weight', 'weight'),
+    row(410, 'Wash + iron', 'wash'),
+    row(470, 'Phone', 'tel'),
+    row(530, 'Total', 'total'),
+    '</svg>',
+  ].join('')
 }
 
 async function shot(page: Page, name: string) {
@@ -52,14 +57,14 @@ beforeAll(async () => {
   await admin.goto(`${host}/sign-in`)
   await signIn(admin, accounts.admin.username, accounts.admin.password)
   await admin.waitForURL(`${host}/platform/shops`)
-  template = await createCounterTemplate(admin, { name: 'Linda Laundry', design: lindaDesign(), shopNames: [accounts.counterOwner.shop] })
+  template = await createCounterTemplate(admin, { name: 'Linda Laundry', fields, svg: lindaSvg(), shopNames: [accounts.counterOwner.shop] })
 })
 
 afterAll(async () => {
   await browser?.close()
 })
 
-it('fills the artwork from home, saves once through a lost response, and reopens the exact saved slip', async () => {
+it('fills the slip from home, saves once through a lost response, and reopens the exact saved slip', async () => {
   const page = await newDevice(browser)
   onTestFailed(screenshotOnFailure('saved-slip', [page]))
   await page.goto(`${host}/sign-in`)
@@ -114,10 +119,11 @@ it('fills the artwork from home, saves once through a lost response, and reopens
   expect(await page.getByRole('button', { name: /start work|mark ready|mark paid|picked up|print/i }).count()).toBe(0)
   const saved = await page.evaluate(async id => (await fetch(`/api/shop/orders/${id}`)).json() as Promise<OrderDetail>, id)
   expect(saved).toMatchObject({ number: 1, amount: 7000, values: { name: 'Dara', shirt: 3 }, templateVersionNumber: 1 })
-  const artwork = () => page.evaluate(async id => (await fetch(`/api/shop/orders/${id}/slip`)).text(), id)
+  // The saved PNG, as bytes: a later version of the template never changes it.
+  const artwork = () => page.evaluate(async id => Array.from(new Uint8Array(await (await fetch(`/api/shop/orders/${id}/slip`)).arrayBuffer())).join(','), id)
   const original = await artwork()
 
-  await republishTemplate(admin, { id: template.id, change: design => ({ ...design, elements: design.elements.map(item => item.type === 'number' ? { ...item, x: item.x + 40 } : item) }) })
+  await republishTemplate(admin, { id: template.id, svg: lindaSvg(40), shopName: accounts.counterOwner.shop })
   await page.getByTestId('next-slip').click()
   await page.waitForURL(`${host}/`)
   await shirt.waitFor()

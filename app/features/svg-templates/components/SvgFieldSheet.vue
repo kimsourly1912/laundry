@@ -5,8 +5,8 @@
  * order in the list's Reorder mode, so the sheet keeps to what the field is.
  */
 import type { FormError } from '@nuxt/ui'
-import { intakeFieldId, INTAKE_GROUPS, INTAKE_ITEMS } from '#shared/html-slip/items'
-import type { IntakeKind } from '#shared/html-slip/items'
+import { intakeFieldId, INTAKE_GROUPS, INTAKE_ITEMS } from '#shared/slip/items'
+import type { IntakeKind } from '#shared/slip/items'
 import { SVG_FIELD_TYPES } from '#shared/contracts/svg-slip-template'
 import type { SvgSlipField } from '#shared/contracts/svg-slip-template'
 import { fieldKeyFromLabel, isReservedKey, typeTaken } from '../template-fields'

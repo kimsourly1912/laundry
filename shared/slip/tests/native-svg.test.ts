@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { SlipData } from '#shared/contracts/slip-design'
+import * as v from 'valibot'
 import type { SvgSlipField } from '#shared/contracts/svg-slip-template'
+import { byteLength, createSvgTemplateSchema, SVG_SOURCE_MAX } from '#shared/contracts/svg-slip-template'
 import { drawNativeSvg, inspectNativeSvg } from '../native-svg'
 import type { SlipText } from '../text'
 
@@ -47,5 +49,27 @@ describe('the pasted SVG contract', () => {
     expect(calls).toEqual(['0'])
     expect(output).toContain('<path/>')
     expect(output).not.toContain('data-field')
+  })
+})
+
+describe('the SVG\'s size, in UTF-8 bytes', () => {
+  // A Khmer letter is 3 bytes: Khmer text fills the limit three times faster than Latin. Lines of
+  // 180 letters, as a slip's labels and notes are (a text holds at most 200).
+  const khmerLines = (count: number) => Array.from({ length: count }, (_, i) => `<text x="40" y="${90 + i}">${'ក'.repeat(180)}</text>`).join('')
+  const under = svg(binding + khmerLines(400)) // about 235 KB
+  const over = svg(binding + khmerLines(520)) // about 300 KB, but under 120 000 characters
+
+  it('accepts detailed artwork up to the limit, and refuses more bytes even with fewer characters', () => {
+    expect(byteLength(under)).toBeLessThanOrEqual(SVG_SOURCE_MAX)
+    expect(inspectNativeSvg(under, fields).issues).toEqual([])
+    expect(over.length).toBeLessThan(SVG_SOURCE_MAX)
+    expect(byteLength(over)).toBeGreaterThan(SVG_SOURCE_MAX)
+    expect(inspectNativeSvg(over, fields).issues).toEqual([{ kind: 'size' }])
+  })
+
+  it('the save contract counts the same bytes', () => {
+    const draft = (source: string) => ({ name: 'Big', fields, svg: source })
+    expect(v.safeParse(createSvgTemplateSchema, draft(under)).success).toBe(true)
+    expect(v.safeParse(createSvgTemplateSchema, draft(over)).issues?.[0]?.message).toBe('At most 256 KB of SVG')
   })
 })

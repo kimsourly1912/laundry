@@ -1,4 +1,4 @@
-import { renderFilledSlip } from '#server/features/templates'
+import { renderSlipPng } from '#server/features/templates'
 import type { Db } from '#server/utils/batch'
 import { orderNotFound } from './orders.errors'
 import { dueReceiptSnapshots, updateReceiptSnapshotStatement } from './orders.repository'
@@ -7,10 +7,6 @@ import { orderSlip } from './orders.service'
 export interface ReceiptSnapshots {
   read: (key: string) => Promise<Uint8Array<ArrayBuffer> | null>
   write: (key: string, bytes: Uint8Array<ArrayBuffer>) => Promise<void>
-}
-
-export function readReceiptSnapshot(store: ReceiptSnapshots, options: { shopId: string, orderId: string }) {
-  return store.read(receiptKey(options))
 }
 
 function receiptKey({ shopId, orderId }: { shopId: string, orderId: string }) {
@@ -38,7 +34,7 @@ export async function savedReceiptPng(db: Db, options: { store: ReceiptSnapshots
 
 async function writeSnapshot(db: Db, options: { store: ReceiptSnapshots, key: string, slip: NonNullable<Awaited<ReturnType<typeof orderSlip>>> }) {
   const { store, key, slip } = options
-  const png = await renderFilledSlip(db, slip)
+  const png = await renderSlipPng(slip)
   try {
     await store.write(key, png)
     return png

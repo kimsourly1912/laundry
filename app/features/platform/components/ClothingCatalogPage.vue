@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { intakeFieldId, INTAKE_GROUPS, INTAKE_ITEMS } from '#shared/html-slip/items'
+import { intakeFieldId, INTAKE_GROUPS, INTAKE_ITEMS } from '#shared/slip/items'
 
 const { t } = useI18n()
 const search = ref('')

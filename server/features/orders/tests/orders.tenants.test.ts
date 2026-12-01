@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { CreateOrderInput } from '#shared/contracts/orders'
-import { backfillReceiptSnapshots, createOrder, getOrder, listOrders, orderImage, orderSlip, savedReceiptPng, todaySlips } from '#server/features/orders'
-import { activateSvgTemplate, createSvgTemplate, getShopActiveSvg, orderTemplateImage, orderTemplates, publishSvgTemplate, updateSvgTemplate } from '#server/features/templates'
+import { backfillReceiptSnapshots, createOrder, getOrder, listOrders, orderSlip, savedReceiptPng, todaySlips } from '#server/features/orders'
+import { activateSvgTemplate, createSvgTemplate, getShopActiveSvg, publishSvgTemplate, shopSlipTemplate, updateSvgTemplate } from '#server/features/templates'
 import type { PlatformActor, ShopActor } from '#server/features/identity'
 import type { Db } from '#server/utils/batch'
 import { newId } from '#server/utils/ids'
 import { createTestDb } from '#server/tests/support/db'
 import { createOwner } from '#server/tests/support/auth'
-import { attachTestTemplate, counterDesign, createTestTemplate } from '#server/tests/support/slips'
+import { activateTestTemplate, createTestTemplate } from '#server/tests/support/slips'
 import { updateReceiptSnapshotStatement } from '#server/features/orders/orders.repository'
 
 // Two shops (security.md → Tenant isolation): one shop never reads, uses or numbers into another's
-// orders or templates; another shop's record answers the same 404 as a missing one.
+// slips or slip template; another shop's slip answers the same 404 as a missing one.
 
 let db: Db
 let a: ShopActor
@@ -27,13 +27,13 @@ beforeEach(async () => {
   const ownerB = await createOwner(db, { name: 'Beta Wash' })
   a = actorOf(ownerA)
   b = actorOf(ownerB)
-  templateA = await createTestTemplate(db, ownerA.userId, { design: counterDesign(), name: 'Alpha slip' })
-  templateB = await createTestTemplate(db, ownerB.userId, { design: counterDesign(), name: 'Beta slip' })
-  await attachTestTemplate(db, { shopId: a.shopId, templateId: templateA.templateId })
-  await attachTestTemplate(db, { shopId: b.shopId, templateId: templateB.templateId })
+  templateA = await createTestTemplate(db, ownerA.userId, { name: 'Alpha slip' })
+  templateB = await createTestTemplate(db, ownerB.userId, { name: 'Beta slip' })
+  await activateTestTemplate(db, { shopId: a.shopId, versionId: templateA.versionId })
+  await activateTestTemplate(db, { shopId: b.shopId, versionId: templateB.versionId })
 })
 
-const input = (templateVersionId: string): CreateOrderInput => ({ templateVersionId, customerId: null, dueDate: null, values: { shirt: 2 }, phone: '', amount: 7000, paid: false })
+const input = (templateVersionId: string): CreateOrderInput => ({ templateVersionId, values: { shirt: 2 }, phone: '', amount: 7000 })
 
 function refusal(promise: Promise<unknown>) {
   return promise.then(() => 'allowed', (error: { statusCode?: number, data?: { code?: string } }) => `${error.statusCode} ${error.data?.code}`)
@@ -67,20 +67,21 @@ describe('orders across two shops', () => {
     expect(one.order.id).not.toBe(two.order.id)
   })
 
-  it('another shop\'s order answers 404, its artwork too, and is never listed', async () => {
+  it('another shop\'s order answers 404 and is never listed', async () => {
     const { order } = await createOrder(db, a, { input: input(templateA.versionId), key: newId() })
     expect(await refusal(getOrder(db, b, order.id))).toBe('404 NOT_FOUND')
-    expect(await refusal(orderImage(db, b, { orderId: order.id, imageId: newId() }))).toBe('404 NOT_FOUND')
     expect((await listOrders(db, b, { page: 1, pageSize: 20 })).total).toBe(0)
     expect((await listOrders(db, a, { page: 1, pageSize: 20 })).total).toBe(1)
     // The same number searched in the other shop finds only its own (none yet).
     expect((await listOrders(db, b, { page: 1, pageSize: 20, search: String(order.number) })).total).toBe(0)
   })
 
-  it('a shop can\'t fill, list or read the artwork of a template attached only to another', async () => {
-    expect(await refusal(createOrder(db, b, { input: input(templateA.versionId), key: newId() }))).toBe('404 NOT_FOUND')
-    expect((await orderTemplates(db, b)).map(row => row.templateId)).toEqual([templateB.templateId])
-    expect(await refusal(orderTemplateImage(db, b, { templateId: templateA.templateId, imageId: newId() }))).toBe('404 NOT_FOUND')
+  it('a shop fills only its own activated version, and sees only its own', async () => {
+    // Another shop's version and a made-up id answer the same: nothing says the version exists.
+    expect(await refusal(createOrder(db, b, { input: input(templateA.versionId), key: newId() }))).toBe('409 TEMPLATE_CHANGED')
+    expect(await refusal(createOrder(db, b, { input: input(newId()), key: newId() }))).toBe('409 TEMPLATE_CHANGED')
+    expect((await shopSlipTemplate(db, b))?.templateId).toBe(templateB.templateId)
+    expect((await shopSlipTemplate(db, a))?.templateId).toBe(templateA.templateId)
   })
 
   it('the same idempotency key in two shops is two keys', async () => {
@@ -92,7 +93,7 @@ describe('orders across two shops', () => {
   })
 })
 
-it('backfills legacy receipt images across shops and retries a failed write without changing the slips', async () => {
+it('backfills receipt images across shops and retries a failed write without changing the slips', async () => {
   const { order: alpha } = await createOrder(db, a, { input: input(templateA.versionId), key: newId() })
   const { order: beta } = await createOrder(db, b, { input: input(templateB.versionId), key: newId() })
   const alphaKey = `receipts/${a.shopId}/${alpha.id}.png`
@@ -142,13 +143,13 @@ it('pins a published SVG per shop and keeps receipt snapshots scoped to their sh
   })
   const first = await publishSvgTemplate(db, admin, { id: draft.id, version: draft.version })
   const firstId = first.published!.id
-  await activateSvgTemplate(db, admin, { shopId: a.shopId, input: { versionId: firstId, activeVersionId: null } })
-  expect((await orderTemplates(db, a)).map(template => template.versionId)).toEqual([firstId])
-  expect((await orderTemplates(db, b)).map(template => template.versionId)).toEqual([templateB.versionId])
-  expect(await getShopActiveSvg(db, b.shopId)).toBeNull()
+  await activateSvgTemplate(db, admin, { shopId: a.shopId, input: { versionId: firstId, activeVersionId: templateA.versionId } })
+  expect((await shopSlipTemplate(db, a))?.versionId).toBe(firstId)
+  expect((await shopSlipTemplate(db, b))?.versionId).toBe(templateB.versionId)
+  expect((await getShopActiveSvg(db, b.shopId))?.id).toBe(templateB.versionId)
 
   const body = { ...input(firstId), amount: null }
-  expect(await refusal(createOrder(db, b, { input: body, key: newId() }))).toBe('404 NOT_FOUND')
+  expect(await refusal(createOrder(db, b, { input: body, key: newId() }))).toBe('409 TEMPLATE_CHANGED')
   const { order } = await createOrder(db, a, { input: body, key: newId() })
   const bytes = new Map<string, Uint8Array<ArrayBuffer>>()
   const store = {
@@ -168,10 +169,10 @@ it('pins a published SVG per shop and keeps receipt snapshots scoped to their sh
   })
   const second = await publishSvgTemplate(db, admin, { id: updated.id, version: updated.version })
   const secondId = second.published!.id
-  expect((await orderTemplates(db, a))[0]?.versionId).toBe(firstId)
+  expect((await shopSlipTemplate(db, a))?.versionId).toBe(firstId)
   expect(await refusal(activateSvgTemplate(db, admin, { shopId: a.shopId, input: { versionId: secondId, activeVersionId: null } }))).toBe('409 VERSION_CONFLICT')
   await activateSvgTemplate(db, admin, { shopId: a.shopId, input: { versionId: secondId, activeVersionId: firstId } })
   expect(await refusal(createOrder(db, a, { input: body, key: newId() }))).toBe('409 TEMPLATE_CHANGED')
-  expect((await orderTemplates(db, a))[0]?.versionId).toBe(secondId)
+  expect((await shopSlipTemplate(db, a))?.versionId).toBe(secondId)
   expect((await getOrder(db, a, order.id)).templateVersionId).toBe(firstId)
 })

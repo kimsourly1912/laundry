@@ -1,9 +1,8 @@
 <script setup lang="ts">
 /**
- * The shop's More (D27, D50): Paper slips, the account, appearance and contact support. The
- * platform makes every change to the slip and the shop's details (D44).
+ * The shop's More (D27, D50): the account, appearance and contact support. The platform makes
+ * every change to the slip and the shop's details (D44).
  */
-import { paperSlipsNavigation } from '~/features/orders'
 
 definePageMeta({ layout: 'shop', area: 'shop', title: 'more.title' })
 
@@ -12,7 +11,7 @@ const { supportUrl } = useRuntimeConfig().public
 </script>
 
 <template>
-  <MorePage :links="paperSlipsNavigation">
+  <MorePage>
     <UPageCard
       v-if="supportUrl"
       :title="t('more.support')"

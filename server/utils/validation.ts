@@ -24,8 +24,8 @@ export function parseInput<T extends v.GenericSchema>(schema: T, input: unknown)
 
 interface BodyOptions {
   /**
-   * A larger limit for a route that needs one (the studio's design, `MAX_DESIGN_BYTES`). The Worker's
-   * own cap for the path (`workerBodyLimit`) must allow it too.
+   * A larger limit for a route that needs one. The Worker's own cap for the path
+   * (`workerBodyLimit`) must allow it too.
    */
   maxBytes?: number
 }

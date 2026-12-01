@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_DESIGN_BYTES } from '#shared/contracts/slip-design'
-import { IMAGE_MAX_BYTES, MAX_HTML_PREVIEW_BYTES } from '#shared/contracts/templates'
+import { SLIP_TEMPLATE_BODY_MAX } from '#shared/contracts/svg-slip-template'
 import { MAX_JSON_BYTES } from '#server/utils/validation'
 import { boundedWorkerRequest, workerBodyLimit } from '#server/utils/worker-body'
 
@@ -28,14 +27,13 @@ describe('workerBodyLimit', () => {
   it('caps API paths at the JSON limit and leaves pages alone', () => {
     expect(workerBodyLimit('/api/shop/orders')).toBe(MAX_JSON_BYTES)
     expect(workerBodyLimit('/orders/new')).toBeUndefined()
-    // The studio's design and image upload (plan S1), and nothing else under their paths.
-    expect(workerBodyLimit('/api/platform/images')).toBe(IMAGE_MAX_BYTES)
-    expect(workerBodyLimit('/api/platform/images/x')).toBe(MAX_JSON_BYTES)
-    expect(workerBodyLimit('/api/platform/templates/0190f2a0-0000-7000-8000-000000000001')).toBe(MAX_DESIGN_BYTES)
-    expect(workerBodyLimit('/api/platform/templates/0190f2a0-0000-7000-8000-000000000001/preview')).toBe(MAX_DESIGN_BYTES)
-    expect(workerBodyLimit('/api/platform/templates/preview')).toBe(MAX_HTML_PREVIEW_BYTES)
-    expect(workerBodyLimit('/api/platform/templates/0190f2a0-0000-7000-8000-000000000001/publish')).toBe(MAX_JSON_BYTES)
-    expect(workerBodyLimit('/api/platform/templates')).toBe(MAX_JSON_BYTES)
+    // A slip template's create and save carry the SVG; nothing else under its paths does.
+    expect(workerBodyLimit('/api/platform/slip-templates')).toBe(SLIP_TEMPLATE_BODY_MAX)
+    expect(workerBodyLimit('/api/platform/slip-templates/0190f2a0-0000-7000-8000-000000000001')).toBe(SLIP_TEMPLATE_BODY_MAX)
+    expect(workerBodyLimit('/api/platform/slip-templates/0190f2a0-0000-7000-8000-000000000001/publish')).toBe(MAX_JSON_BYTES)
+    expect(workerBodyLimit('/api/platform/shops/0190f2a0-0000-7000-8000-000000000001/slip-template')).toBe(MAX_JSON_BYTES)
+    // The removed image upload has no larger cap left.
+    expect(workerBodyLimit('/api/platform/images')).toBe(MAX_JSON_BYTES)
   })
 })
 

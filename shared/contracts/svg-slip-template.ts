@@ -3,16 +3,32 @@ import { idSchema, nameSchema, pageQuerySchema, versionSchema } from './common'
 
 export const SVG_FIELD_TYPES = ['whole_number', 'weight', 'text', 'checkbox', 'phone', 'money'] as const
 export const SVG_SYSTEM_FIELDS = ['shop_name', 'slip_number', 'slip_date'] as const
-export const SVG_SOURCE_MAX = 64 * 1024
+/**
+ * The SVG source's size, in UTF-8 bytes (a Khmer letter is 3): room for detailed vector artwork,
+ * since a template draws no images. Each version stores it in a D1 row (2 MB at most).
+ */
+export const SVG_SOURCE_MAX = 256 * 1024
+/**
+ * A template save's JSON body (`POST` / `PATCH /api/platform/slip-templates`): the SVG, escaped
+ * (every `"` becomes `\"`), and up to 60 fields with Khmer labels. The Worker allows the same
+ * (`workerBodyLimit`).
+ */
+export const SLIP_TEMPLATE_BODY_MAX = 2 * SVG_SOURCE_MAX
 
-const fieldKey = v.pipe(v.string(), v.regex(/^[a-z][a-z0-9_]{0,39}$/, 'Use a letter followed by letters, numbers or underscores'))
+/** The UTF-8 size of `text`, as the server stores and counts it. */
+export function byteLength(text: string): number {
+  return new TextEncoder().encode(text).length
+}
+
+/** A field's key: what its `data-field` binding and the saved values use. */
+export const svgFieldKeySchema = v.pipe(v.string(), v.regex(/^[a-z][a-z0-9_]{0,39}$/, 'Use a letter followed by letters, numbers or underscores'))
 const field = v.pipe(
   v.strictObject({
-    key: fieldKey,
+    key: svgFieldKeySchema,
     label: nameSchema(60, 'Field label'),
     type: v.picklist(SVG_FIELD_TYPES),
     required: v.boolean(),
-    catalogKey: v.optional(fieldKey),
+    catalogKey: v.optional(svgFieldKeySchema),
   }),
   // A required checkbox would have to be ticked on every slip (D51).
   v.check(item => !(item.type === 'checkbox' && item.required), 'A checkbox can’t be required'),
@@ -28,7 +44,7 @@ export function fieldSchemaProblem(fields: readonly SvgSlipField[]) {
 const entries = {
   name: nameSchema(80, 'Template name'),
   fields: v.pipe(v.array(field), v.maxLength(60), v.check(items => !fieldSchemaProblem(items), 'Field keys must be unique and available. Use at most one phone field and one total.')),
-  svg: v.pipe(v.string(), v.maxLength(SVG_SOURCE_MAX)),
+  svg: v.pipe(v.string(), v.check(text => byteLength(text) <= SVG_SOURCE_MAX, `At most ${SVG_SOURCE_MAX / 1024} KB of SVG`)),
 }
 export const createSvgTemplateSchema = v.strictObject(entries)
 export const updateSvgTemplateSchema = v.strictObject({ ...entries, version: versionSchema })

@@ -38,8 +38,8 @@ Defined **once** in `server/features/identity/identity.permissions.ts` with `cre
 | Resource | Actions | Owner | Staff |
 | --- | --- | :-: | :-: |
 | shop | read shop details for the slip | ✓ | ✓ |
-| template | read attached, published templates | ✓ | ✓ |
-| template | set-default | ✓ | |
+| template | read the shop's slip template (its activated version, D52) | ✓ | ✓ |
+| template | set-default: no route checks it since cutover; kept as the one statement staff lacks (open question) | ✓ | |
 | order | create, read and share saved slips | ✓ | ✓ |
 
 Shop records are always scoped to the active session. Staff remains a reserved role.
@@ -48,12 +48,12 @@ Shop records are always scoped to the active session. Staff remains a reserved r
 
 | Resource | Actions |
 |---|---|
-| shop | create, read, update (its details: name, phone, address, currency, D46; attaching templates), suspend |
+| shop | create, read, update (its details: name, phone, address, currency, D46), suspend |
 | owner | create, reset-password, revoke-sessions |
-| template | read, write: slip templates, images, activating a version for a shop ([D31](../decisions.md#d31-the-slip-studio-a-template-is-the-paper-slip); routes come with S1 and step 2) |
+| template | read, write: slip templates and their versions, activating a version for a shop ([D49](../decisions.md#d49-a-standalone-svg-slip-template), [D52](../decisions.md#d52-versions-and-the-shops-on-them)) |
 
 Rules:
-- **Platform statements never grant shop statements.** A super admin calling `/api/shop/**` gets `403 NO_SHOP`. The platform touches a shop's settings, owner and attached templates through `/api/platform/shops/:shopId/…` (the shop from the path, 404 when missing, audited); **never its orders** (plan §4). The studio's previews and Try it draw made-up values.
+- **Platform statements never grant shop statements.** A super admin calling `/api/shop/**` gets `403 NO_SHOP`. The platform touches a shop's settings, owner and slip template through `/api/platform/shops/:shopId/…` (the shop from the path, 404 when missing, audited); **never its orders** (plan §4). The template editor's preview and Try it draw made-up values.
 - **A suspended shop:** its owner can sign in and sees a "shop suspended" page; every `/api/shop/**` call returns `403 SHOP_SUSPENDED`; no messages are sent.
 - **Better Auth's `organization`, `member`, `invitation` and `ac` endpoints are blocked** for everyone (`403`). Shops and owners are created only through `/api/platform/**`. Server code calls `auth.api.*` directly and is unaffected.
 - The app reads granted statements from `/api/me` to show or hide actions. **The server always checks again.**
@@ -121,7 +121,7 @@ Accepted tradeoff: a stolen session cookie works until revoked or unused for 30 
 | **Headers** | Production builds, every route: CSP (`default-src 'self'`, scripts and styles also `'unsafe-inline'` for the SPA shell), HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: strict-origin`, `Permissions-Policy` denying camera, microphone, geolocation, payment. `/api/**`: `Cache-Control: no-store`. Set in `nuxt.config.ts`. |
 | **No `v-html`** | ESLint error. Vue's escaping is the XSS defense while the CSP allows inline scripts. |
 | **Case-sensitive paths** | `router.options.sensitive`: one spelling per page, so checks on paths can't be skipped by case. |
-| **Body size** | `/api/**` bodies ≤ 64 KiB, counted in bytes as they arrive by the Worker's entry before Nitro buffers them ([D11](../decisions.md#d11-worker-body-cap)) and again by `readValidBody`. Oversized requests get `413 PAYLOAD_TOO_LARGE`. Uploads have their own file limits. Template save and saved-template preview paths accept 256 KiB (`MAX_DESIGN_BYTES`). `POST /api/platform/templates/preview` accepts 640 KiB (`MAX_HTML_PREVIEW_BYTES)) for the HTML draft and its editable sample. |
+| **Body size** | `/api/**` bodies ≤ 64 KiB, counted in bytes as they arrive by the Worker's entry before Nitro buffers them ([D11](../decisions.md#d11-worker-body-cap)) and again by `readValidBody`. Oversized requests get `413 PAYLOAD_TOO_LARGE`. One path takes more: a slip template's create and save (`/api/platform/slip-templates`, `…/:id`) accept 512 KiB (`SLIP_TEMPLATE_BODY_MAX`), for an SVG of up to 256 KiB ([D55](../decisions.md#d55-a-slip-templates-svg-up-to-256-kib)). |
 | **Enumeration** | Other shops' records are `404`. Sign-in errors don't say whether the username exists. |
 
 ## Telegram links ([D28](../decisions.md#d28-the-receipt-on-telegram), current plan)

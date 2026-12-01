@@ -59,9 +59,9 @@ const links: ShellLink[] = [
 </template>
 ```
 
-`ShellLink` is a label key, an icon and a path. A feature's links come from its `navigation.ts`, exported by its `index.ts` (`platformNavigation`, `paperSlipsNavigation`). Every page's `UDashboardNavbar` sets `:toggle="false"`: there is no sidebar.
+`ShellLink` is a label key, an icon and a path. A feature's links come from its `navigation.ts`, exported by its `index.ts` (`platformNavigation`). Every page's `UDashboardNavbar` sets `:toggle="false"`: there is no sidebar.
 
-**More** (`<MorePage>`): the area's other pages (`links`) and Account as one list, Appearance (`UColorModeSelect`), the default slot for the area's own sections, and Sign out last. `pages/more.vue` passes Paper slips and the support card; `pages/platform/more.vue` passes nothing.
+**More** (`<MorePage>`): the area's other pages (`links`) and Account as one list, Appearance (`UColorModeSelect`), the default slot for the area's own sections, and Sign out last. `pages/more.vue` passes the support card; `pages/platform/more.vue` passes nothing.
 
 **Action bar** (`<BottomBar>`, [responsive-layout → Page anatomy](../standards/responsive-layout.md#5-page-anatomy)): a page's primary action in thumb reach. Put it in the `UDashboardPanel`'s `#footer` slot: it sits in the page's flow below the scrolling body, so on a level-1 page it is directly above the tab bar and on a level-2 page at the bottom of the screen, and the body always ends above it with no spacer. `AppShell` stacks the page, the tab bar and the safe-area inset in one screen-high column; nothing is fixed over the page. One per page.
 
@@ -76,7 +76,7 @@ const links: ShellLink[] = [
 
 ## Language
 
-`@nuxtjs/i18n` ([D20](../decisions.md#d20-the-app-shell)): `useI18n()` → `t`, `locale`, `setLocale`. `<LanguageSelect />` switches without a reload; `<html lang>` and Nuxt UI's own texts follow. Dates: `formatDate(iso, locale)` in Phnom Penh time.
+`@nuxtjs/i18n` with one locale, English ([D36](../decisions.md#d36-english-only-and-cancel-and-copy-for-mistakes)): `useI18n()` → `t`. There is no language switch ([i18n](../standards/i18n.md)).
 
 ## Forms
 
@@ -97,20 +97,19 @@ useFormErrorRecheck(form)
 | `formErrors(fieldErrors)` | A server's `fieldErrors` as `form.setErrors` takes them |
 | `useUnsavedChanges(() => dirty && !saving)` | Leaving the page (link, Back) or the site asks first ([forms §6](../standards/forms.md#6-unsaved-changes)) |
 
-Form schemas are built with the user's language (`signInFormSchema(t)`, `newShopFormSchema(t)`) and never accept what the request contract rejects (tested against it).
+Form schemas take `t` for their messages (`signInFormSchema(t)`, `newShopFormSchema(t)`) and never accept what the request contract rejects (tested against it).
 
-**An edit form** keeps a baseline (`JSON.stringify` of its state when it opened, and after each save) for `dirty`, sends the version it opened with, and on `409 VERSION_CONFLICT` offers Reload in its top alert (`useMutation(…).reset()` clears it). See `SettingsPage.vue`.
+**An edit form** keeps a baseline (`JSON.stringify` of its state when it opened, and after each save) for `dirty`, sends the version it opened with, and on `409 VERSION_CONFLICT` offers Reload in its top alert (`useMutation(…).reset()` clears it). See `ShopDetailPage.vue`.
 
 ## Display formatters (`app/utils/format.ts`)
 
 | Export | Does |
 |---|---|
-| `formatMoney(minor, currency, locale)` | `13,500៛`, `$12.50` ([i18n → Money](../standards/i18n.md#money-spec-t12)) |
+| `formatMoney(minor, currency)` | `13,500៛`, `$12.50` ([i18n → Money](../standards/i18n.md#money-spec-t12)) |
 | `parseMoney(text, currency)` | What a person typed → minor units, or `null` (`'12.5'` USD → `1250`; riel refuse decimals) |
 | `moneyInput(minor, currency)` | Minor units → the plain text a form shows (`'12.50'`) |
-| `formatDate(iso, locale)` | `16 Nov 2026`, in Phnom Penh time |
-| `formatDateTime(iso, locale)` | `16 Nov 2026, 14:05`, 24-hour, in Phnom Penh time |
-| `localName({ nameEn, nameKm }, locale)` | Khmer when chosen and present, else English |
+| `formatDate(iso)` | `16 Nov 2026`, in Phnom Penh time |
+| `formatDateTime(iso)` | `16 Nov 2026, 14:05`, 24-hour, in Phnom Penh time |
 
 The only place in `app/` that may call `Intl` (ESLint).
 

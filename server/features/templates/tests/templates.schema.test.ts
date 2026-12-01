@@ -1,57 +1,21 @@
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { blankDesign } from '#shared/contracts/slip-design'
-import { images, templateShops, templates, templateVersions } from '#server/features/templates/templates.schema'
+import { images, templates, templateVersions } from '#server/features/templates/templates.schema'
 import type { Db } from '#server/utils/batch'
 import { createTestDb } from '#server/tests/support/db'
 import { createOwner } from '#server/tests/support/auth'
-import { attachTestTemplate, createTestTemplate } from '#server/tests/support/slips'
+import { createTestTemplate } from '#server/tests/support/slips'
 
-// The templates tables' own rules (plan §4, §7), enforced by the database: the studio (S1) and the
-// platform screens (step 2) rely on them.
+// The templates tables' own rules, enforced by the database: the template editor and saved slips
+// rely on them.
 
 let db: Db
 let a: { shopId: string, userId: string }
-let b: { shopId: string, userId: string }
 
 beforeEach(async () => {
   db = await createTestDb()
   a = await createOwner(db)
-  b = await createOwner(db)
-})
-
-describe('template_shops', () => {
-  it('a shop has at most one default; another shop has its own', async () => {
-    const first = await createTestTemplate(db, a.userId)
-    const second = await createTestTemplate(db, a.userId)
-    await attachTestTemplate(db, { shopId: a.shopId, templateId: first.templateId, isDefault: true })
-    await expect(attachTestTemplate(db, { shopId: a.shopId, templateId: second.templateId, isDefault: true })).rejects.toThrow()
-    // Attached without being the default: fine.
-    await attachTestTemplate(db, { shopId: a.shopId, templateId: second.templateId })
-    // The same template is shop B's default too.
-    await attachTestTemplate(db, { shopId: b.shopId, templateId: first.templateId, isDefault: true })
-    expect(await db.$count(templateShops, eq(templateShops.isDefault, true))).toBe(2)
-  })
-
-  it('a template is attached to a shop once', async () => {
-    const { templateId } = await createTestTemplate(db, a.userId)
-    await attachTestTemplate(db, { shopId: a.shopId, templateId })
-    await expect(attachTestTemplate(db, { shopId: a.shopId, templateId })).rejects.toThrow()
-  })
-
-  it('detaching the default leaves the shop with none, never another shop\'s', async () => {
-    const { templateId } = await createTestTemplate(db, a.userId)
-    await attachTestTemplate(db, { shopId: a.shopId, templateId, isDefault: true })
-    await attachTestTemplate(db, { shopId: b.shopId, templateId, isDefault: true })
-    await db.delete(templateShops).where(and(eq(templateShops.shopId, a.shopId), eq(templateShops.templateId, templateId)))
-    expect(await db.select({ shopId: templateShops.shopId }).from(templateShops)).toEqual([{ shopId: b.shopId }])
-  })
-
-  it('only a real template and a real shop', async () => {
-    const { templateId } = await createTestTemplate(db, a.userId)
-    await expect(attachTestTemplate(db, { shopId: a.shopId, templateId: '01900000-0000-7000-8000-00000000dead' })).rejects.toThrow()
-    await expect(attachTestTemplate(db, { shopId: '01900000-0000-7000-8000-00000000dead', templateId })).rejects.toThrow()
-  })
 })
 
 describe('templates and versions', () => {

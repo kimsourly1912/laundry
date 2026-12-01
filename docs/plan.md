@@ -14,20 +14,20 @@ The header says where the template stands: Draft, Published vN, or vN · Unpubli
 
 ## 3. Counter and customer flow
 
-1. **New slip** opens the shop's activated form, in counter order ([D53](decisions.md#d53-the-owners-form-in-counter-order)): customer, the laundry by catalog group (counts as tiles), services as chips, notes, total, with a running "pcs · kg" beside Preview. For a shop without setup, a message explains who can set it up. During cutover, existing assignments continue for shops awaiting an SVG version.
+1. **New slip** opens the shop's activated form, in counter order ([D53](decisions.md#d53-the-owners-form-in-counter-order)): customer, the laundry by catalog group (counts as tiles), services as chips, notes, total, with a running "pcs · kg" beside Preview. For a shop without an activated template, a message explains who can set it up.
 2. **Preview slip** validates and fills the SVG on the phone. A return to the form keeps the values. Optional blank counts stay blank and zero is recorded as a value.
-3. **Save slip** revalidates the selected version against the shop and assigns the number and date in the database. A changed template opens its updated form with compatible values. Retrying a submission uses the same idempotency key.
+3. **Save slip** checks the version is still the shop's activated one and assigns the number and date in the database. A changed template opens its updated form with compatible values. Retrying a submission uses the same idempotency key.
 4. **Saved slip** shows the customer QR beside the saved image. New SVG receipts create a private PNG from the immutable version and values. Telegram uses that stored image. An image that was interrupted can be generated again from the saved record when viewed or sent.
 5. **Saved slips** provides shop-scoped lookup. **Correct slip** issues a numbered replacement and voids the original in one write. **Today** totals saved charges by currency and excludes voided slips.
 
 ## 4. Cutover
 
-The previous Templates editor is retired as an admin entry point. Its historical renderer and compatible storage still read earlier receipts, and shops with an existing assignment can continue to operate during cutover. Before removing the legacy APIs and renderer, activate a verified SVG for each affected shop and backfill private PNG copies for old receipts. Confirm each receipt can be opened and shared from its stored image before deleting the old code.
+Done ([D54](decisions.md#d54-cutover-the-legacy-template-system-is-removed)). Every shop on staging has an activated SVG version, and every earlier receipt has its stored PNG, so the previous Templates editor's APIs, renderer and the owner's Paper slips page were removed. An earlier receipt opens and shares from its stored image; its version and values stay in the database. Production starts with SVG templates only.
 
-Provision the private staging receipt bucket before deployment. See the [SVG template contract](reference/svg-slip-template.md) for the exact input and rendering rules.
+Provision the private receipt bucket before deployment. See the [SVG template contract](reference/svg-slip-template.md) for the exact input and rendering rules.
 
 ## 5. Implementation and verification
 
 - Create a template from the Templates list, paste and correct an invalid SVG, preview sample values, publish, and activate it.
 - Verify on a real City Laundry shop phone that a filled Khmer slip previews clearly, saves once, and arrives in Telegram as the same saved PNG. Browser fixtures cover the flow through the generated QR using test data.
-- Verify two-shop isolation, changed activations, idempotent save retries, and preservation of legacy receipts.
+- Verify two-shop isolation, changed activations, idempotent save retries, and that earlier receipts still open from their stored images.

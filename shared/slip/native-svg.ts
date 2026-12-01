@@ -1,7 +1,7 @@
 import type { SlipData } from '#shared/contracts/slip-design'
 import { CANVAS_MAX_SIDE, CANVAS_MIN_SIDE } from '#shared/contracts/slip-design'
 import type { SvgSlipField } from '#shared/contracts/svg-slip-template'
-import { fieldSchemaProblem, SVG_SOURCE_MAX, SVG_SYSTEM_FIELDS } from '#shared/contracts/svg-slip-template'
+import { byteLength, fieldSchemaProblem, SVG_SOURCE_MAX, SVG_SYSTEM_FIELDS } from '#shared/contracts/svg-slip-template'
 import { formatMoney } from '#shared/format'
 import { formatSlipDate } from './fields'
 import type { SlipText } from './text'
@@ -85,7 +85,7 @@ export function inspectNativeSvg(source: string, fields: readonly SvgSlipField[]
   const failure = (issue: SvgIssue): SvgInspection => ({ issues: [issue] })
   if (fieldSchemaProblem(fields)) return failure({ kind: 'schema' })
   if (!source.trim()) return failure({ kind: 'empty' })
-  if (new TextEncoder().encode(source).length > SVG_SOURCE_MAX) return failure({ kind: 'size' })
+  if (byteLength(source) > SVG_SOURCE_MAX) return failure({ kind: 'size' })
   const root = /^<svg(\s[^<>]*?)>/.exec(source.trim())
   if (!root) return failure({ kind: 'format' })
   const rootAttrs = parseAttributes(root[1]!)

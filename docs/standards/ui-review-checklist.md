@@ -42,16 +42,15 @@ Check every changed screen at **320, 390 and 1440 px**, plus one landscape phone
 ## Language
 
 - [ ] No hard-coded strings: every visible string, `aria-label`, title and toast is a key in `en.json` ([i18n §1](./i18n.md#1-strings)).
-- [ ] Khmer text has room: no clipped subscripts, no fixed heights on text, buttons don't overflow at 320px ([i18n §3](./i18n.md#3-khmer-type)).
-- [ ] Money, weights and dates use the shared formatters ([i18n §4](./i18n.md#4-money-numbers-and-dates)).
-- [ ] Shop data shows in the active language with its fallback ([i18n §5](./i18n.md#5-data-in-two-languages)).
+- [ ] Khmer text has room: no clipped subscripts, no fixed heights on text, buttons don't overflow at 320px ([i18n §2](./i18n.md#2-khmer-that-users-type)).
+- [ ] Money, weights and dates use the shared formatters ([i18n §3](./i18n.md#3-money-numbers-and-dates)).
 
 ## Touch and keyboard
 
 - [ ] Controls keep Nuxt UI's default sizes; targets ≥ 24×24px with `gap-2` between; a record row is large by its content ([ui §6](./ui.md#6-density-and-touch-targets)).
 - [ ] Everything works by keyboard in a logical order; focus is visible.
 - [ ] Focus lands sensibly after open, close, save, removal and a failed submit.
-- [ ] Icon-only controls and row actions have names that include the record ("Actions for order #61").
+- [ ] Icon-only controls and row actions have names that include the record ("Actions for slip No. 61").
 - [ ] Bars never hide the focused field or the last content; bottom bars pad the safe area.
 
 ## States

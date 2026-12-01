@@ -26,7 +26,7 @@ Add a decision when a choice has real alternatives or tradeoffs. Don't add one f
 
 **Decision.**
 - Keep the starter's newer patch versions of the same major/minor lines. Use NUK's ranges for packages the starter didn't have (`valibot`, `vue-tsc`, `@iconify-json/lucide`).
-- Add each remaining dependency in the step that first uses it (see [current-state → Not built yet](current-state.md#not-built-yet-on-purpose)), checking its current docs then.
+- Add each remaining dependency in the step that first uses it (see [current-state](current-state.md)), checking its current docs then.
 - Keep NUK's `tinypool` override in `pnpm-workspace.yaml`: the same critical advisories appear through `oxfmt` (lint only).
 
 **Alternatives.** Downgrade to NUK's exact versions: older patches, no benefit. Install everything now: unused packages to audit and update before they do anything.
@@ -878,3 +878,36 @@ The platform defines the owner fields, asks AI to draw SVG with those field keys
 - **Rows for counts:** the long list this replaces.
 
 **Consequences.** `fillSections` and `fillTotals` (slip-fill) decide the order and the totals, with unit tests. `SlipFieldEditor` takes `layout: 'row' | 'tile' | 'chip'`; `SlipCountInput` takes `step` and `block`.
+
+## D54. Cutover: the legacy template system is removed
+
+**Owner, 2026-12-01.** Plan §4 kept the artwork and HTML templates (D31–D45), their APIs and renderer until every shop had an activated SVG version and every earlier receipt had a stored PNG. The staging deploy's report showed it on 2026-12-01: 6 receipts, 0 images pending, 0 shops on a legacy template, 1 on SVG. Production doesn't exist yet. **This completes D49 and D52.**
+
+**Decision.**
+- **Removed:** `/api/platform/templates/**`, `/api/platform/images/**`, `GET /api/platform/shops/:shopId/templates`, `/api/shop/templates/**` (list, default, sample, images), `POST /api/shop/orders/preview`, `GET /api/shop/orders/:id/images/:imageId`; the artwork and HTML renderers (`shared/slip/svg.ts`, `shared/slip/checks.ts`, `shared/html-slip`, Satori and its Worker build plugin); the owner's **Paper slips** page with Make default; the old tap-the-box filler and print helper.
+- **One template per shop:** `GET /api/shop/slip-template` answers `{ active }`, the shop's activated version or `null`. New slip fills it; there is no template picker.
+- **A new slip** must be on the shop's activated version: anything else (another version, another shop's, a made-up id) answers `409 TEMPLATE_CHANGED`, checked before and guarded inside the batch. The same answer for all of them, so nothing says whether a version exists.
+- **Order inputs** `customerId`, `dueDate` and `paid` are gone (no screen sent them since D47; the server already stored `paid: false` for SVG slips), with the customers service. New slips store `null` / `false` in those columns.
+- **A slip saved before cutover** is served from its stored PNG only; without one, `410 SLIP_IMAGE_MISSING`.
+- **Kept:** the `template_shops`, `images` and `customers` tables and the design's artwork and HTML parts (saved slips point at those versions), and the `template:set-default` statement (no route checks it; it is the one statement staff lacks, an open question).
+
+**Alternatives.**
+- **Keep the legacy renderer for old receipts:** Satori, its build patch and two drawing paths kept alive to redraw images that are already stored.
+- **Drop the retired tables now:** a destructive migration for no gain while they hold the history saved slips point at.
+
+**Consequences.** The e2e counter test runs on an SVG template. Order, tenant and Telegram tests use SVG templates and activations; removing either activation guard fails them. Production must be created with SVG templates only.
+
+## D55. A slip template's SVG up to 256 KiB
+
+**Owner, 2026-12-01.** The SVG was limited to 64 KiB, but counted three ways: the save contract and the editor in characters, the SVG check in bytes, and the request in bytes with the fields and JSON escaping on top (64 KB). A large or Khmer-heavy SVG, well under its own limit, got `413` before any check, and the editor cut a long paste silently. AI-drawn slips grow with their content: detailed artwork is long path data.
+
+**Decision.**
+- **The SVG may be 256 KiB, counted in UTF-8 bytes** everywhere (`SVG_SOURCE_MAX`, `byteLength`): the contract, the SVG check and the editor's size problem. The editor no longer cuts a paste; an oversize SVG shows the size problem.
+- **A template's create and save accept 512 KiB** (`SLIP_TEMPLATE_BODY_MAX`): the route's `maxBytes` and the Worker's cap for those two paths. Every other route stays at 64 KB.
+- The element (1,000) and per-text (200 characters) limits stay.
+
+**Alternatives.**
+- **1 MB or more:** each version is a D1 row (2 MB at most), and the owner's phone downloads the SVG with New slip; a template draws no images, so 256 KiB of vectors is already detailed artwork. One constant to raise later.
+- **Keep 64 KiB and only fix the counting:** still too small for an AI's detailed artwork.
+
+**Consequences.** Tests: the contract and the SVG check refuse more bytes even with fewer characters; the Worker cap per path; an e2e save of a 200 KB Khmer SVG (removing the route's `maxBytes` fails it with `413`). Bound values are assumed not to count toward D1's 100 KB statement limit: checked on staging (current-state).
