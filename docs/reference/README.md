@@ -19,6 +19,7 @@ One page per shared helper: what it does, its API, and examples that compile. A 
 | [app-shell.md](./app-shell.md) | `useSession`, `accessRedirect`, `homePath`, layouts, navigation, language, form helpers, `BottomBar` | `app/composables/useSession.ts`, `app/utils/route-access.ts`, `app/layouts/`, `app/utils/form.ts` |
 | [password-input.md](./password-input.md) | `PasswordInput` | `app/components/PasswordInput.vue` |
 | [search-input.md](./search-input.md) | `SearchInput` | `app/components/SearchInput.vue` |
-| [slip.md](./slip.md) | `designSchema`, `slipSvg`, `createSlipText`, `fillOrderOf`, `valueText`, `sampleData`, `createElement`, `publishProblems`, `checkFill`, `renderSlipPng`, `SlipFiller` | `shared/contracts/slip-design.ts`, `shared/slip/*`, `server/features/templates/templates.render.ts`, `app/features/slip-fill` |
+| [svg-slip-template.md](./svg-slip-template.md) | The SVG slip template contract: field types, stored values, SVG rules, versions and activation | `shared/contracts/svg-slip-template.ts`, `shared/slip/native-svg.ts`, `server/features/templates/svg-templates.service.ts` |
+| [slip.md](./slip.md) (legacy) | `designSchema`, `slipSvg`, `createSlipText`, `fillOrderOf`, `valueText`, `sampleData`, `createElement`, `publishProblems`, `checkFill`, `renderSlipPng`, `SlipFiller` | `shared/contracts/slip-design.ts`, `shared/slip/*`, `server/features/templates/templates.render.ts`, `app/features/slip-fill` |
 | [slip-print.md](./slip-print.md) | `useSlipPrint` | `app/features/slip-fill/composables/useSlipPrint.ts` |
 | [test-harness.md](./test-harness.md) | `createTestDb` and the server test project | `server/tests/support/*` |

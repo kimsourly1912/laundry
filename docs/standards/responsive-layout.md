@@ -118,5 +118,5 @@ Sticky or fixed controls never cover the focused field or the last content:
 ## 8. Reflow, zoom and orientation
 
 - Content reflows to 320 CSS px (WCAG 1.4.10): no two-dimensional scrolling.
-- 200% text zoom stays readable; text containers have no fixed heights. Khmer text is taller than Latin text: leave room ([i18n §3](./i18n.md#3-khmer-type)).
+- 200% text zoom stays readable; text containers have no fixed heights. Khmer text is taller than Latin text: leave room ([i18n §2](./i18n.md#2-khmer-that-users-type)).
 - A landscape phone gets the same column; the tab bar and action bar stay, so keep task screens short.
