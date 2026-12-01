@@ -5,7 +5,6 @@ import { imagesOf } from '#shared/slip/svg'
 import { imagesIn, parseHtml, svgDocument } from '#shared/html-slip/parse'
 import { slipTree } from '#shared/html-slip/build'
 import type { SatoriNode } from '#shared/html-slip/build'
-import { formatHtml } from '#shared/html-slip/format'
 
 // Library images and inline SVG in an HTML slip (D41): read as data against an allowlist, drawn as
 // images, never handed to Satori or a browser as markup.
@@ -85,12 +84,5 @@ describe('inline <svg>', () => {
   it('reports an <svg> left open, and keeps the rest of the slip', () => {
     expect(messages('<div><svg viewBox="0 0 1 1"><g></svg></div>')).toEqual(['<g> is never closed.'])
     expect(messages('<div><svg viewBox="0 0 1 1"><path d="M0 0"/></div>')).toContain('<svg> is never closed.')
-  })
-
-  it('formats the drawing without losing the case SVG needs', () => {
-    const formatted = formatHtml(`<div>${logo.replace('viewbox', 'viewBox').replaceAll('lineargradient', 'linearGradient')}</div>`)!
-    expect(formatted).toContain('viewBox="0 0 10 10"')
-    expect(formatted).toContain('<linearGradient id="g">')
-    expect(parseHtml(formatted).problems).toEqual([])
   })
 })

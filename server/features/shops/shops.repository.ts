@@ -46,12 +46,6 @@ export function findShop(db: Db, shopId: string): Promise<ShopRow | undefined> {
   return firstRow(db.select(shopColumns).from(shopSettings).innerJoin(organization, eq(organization.id, shopSettings.shopId)).where(eq(shopSettings.shopId, shopId)))
 }
 
-/** What customers see of a shop (receipts, Telegram messages): its name, currency and status. */
-export function findShopProfile(db: Db, shopId: string) {
-  return firstRow(db.select({ name: organization.name, currency: shopSettings.currency, status: shopSettings.status })
-    .from(shopSettings).innerJoin(organization, eq(organization.id, shopSettings.shopId)).where(eq(shopSettings.shopId, shopId)))
-}
-
 /** The shop's details an order keeps a copy of (D33): name, phone, address, logo, currency. */
 export function findShopCopy(db: Db, shopId: string) {
   return firstRow(db.select({ name: organization.name, phone: shopSettings.phone, address: shopSettings.address, logoImageId: shopSettings.logoImageId, currency: shopSettings.currency })

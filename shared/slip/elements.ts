@@ -70,6 +70,3 @@ export function createElement<T extends ElementType>(type: T, placement: Placeme
 export function createGroup(id: string, extra: Partial<ChoiceGroup> = {}): ChoiceGroup {
   return { id, label: '', required: false, mark: 'tick', ...extra }
 }
-
-/** The labels of the Not paid spot, when the studio adds the pair (plan §5.3.3). */
-export const UNPAID_LABEL = 'Not paid'

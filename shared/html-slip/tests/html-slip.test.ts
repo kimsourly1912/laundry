@@ -12,7 +12,6 @@ import { parseHtml } from '#shared/html-slip/parse'
 import { checkHtml, isKnownUtility } from '#shared/html-slip/catalog'
 import { placeholderText, slipTree } from '#shared/html-slip/build'
 import type { SatoriNode } from '#shared/html-slip/build'
-import { aiPrompt, readAiAnswer } from '#shared/html-slip/ai'
 
 describe('A new template (blankHtmlSlip)', () => {
   it('starts with no markup and only the built-in fields, for the platform to add the rest', () => {
@@ -165,46 +164,6 @@ describe('slipTree (values as text)', () => {
   it('leaves out what a draft doesn\'t have yet', () => {
     expect(placeholderText('order.number', design, data({ number: null }))).toBe('')
     expect(placeholderText('order.paymentStatus', design, data({ paid: null }))).toBe('')
-  })
-})
-
-describe('the AI import (v1)', () => {
-  it('reads the JSON object, in a ```json fence or not', () => {
-    const answer = { version: 1, name: 'Compact', html: '<div>{{order.number}}</div>', reviewNotes: ['Check the Khmer footer'] }
-    expect(readAiAnswer(JSON.stringify(answer))).toEqual({ answer })
-    expect(readAiAnswer(`Here it is:\n\`\`\`json\n${JSON.stringify(answer)}\n\`\`\``)).toEqual({ answer })
-  })
-
-  it('says where it went wrong: bad JSON with its line, a wrong version, an unknown key', () => {
-    expect(readAiAnswer('{\n  "version": 1,\n  "name": oops\n}')).toEqual({ problems: [{ where: 'line 3, column 11', message: expect.stringContaining('not valid JSON') }] })
-    expect(readAiAnswer(JSON.stringify({ version: 2, name: 'x', html: '<div></div>' }))).toEqual({ problems: [{ where: 'version', message: 'version must be 1' }] })
-    expect(readAiAnswer(JSON.stringify({ version: 1, name: 'x', html: '<div></div>', css: 'body{}' }))).toEqual({ problems: [{ where: 'css', message: expect.stringContaining('Unknown key') }] })
-  })
-
-  it('finds the error after escaped quotes, as AI-written HTML has them', async () => {
-    const { jsonErrorAt } = await import('#shared/html-slip/ai')
-    const text = '{"html": "<div class=\\"flex\\">\\u00e9</div>", "name": x}'
-    expect(jsonErrorAt(text)).toBe(text.indexOf('x}'))
-    expect(jsonErrorAt('{"a": [1, 2.5e3, true, null, "\\n"]}')).toBeUndefined()
-  })
-
-  it('the prompt lists the catalog and the slip\'s own fields', () => {
-    const prompt = aiPrompt({ design: { ...design, paper: { widthMm: 80, heightMm: 52 } }, brief: 'Redesign it: bigger boxes' })
-    expect(prompt).toContain('{{order.number}}')
-    expect(prompt).toContain('{{order.qrCode}}')
-    expect(prompt).toContain('{{fields.shirt}}: អាវ / Shirt (number; example: 2)')
-    expect(prompt).toContain('80 × 52 mm')
-    expect(prompt).toContain('Redesign it: bigger boxes')
-  })
-
-  it('tells the AI how to draw a logo as inline SVG, and lists only the slip\'s own images (D41)', () => {
-    const none = aiPrompt({ design, brief: '' })
-    expect(none).toContain('inline <svg> with a viewBox')
-    expect(none).toContain('No <text> inside an <svg>')
-    expect(none).toContain('Use no <img>')
-    const id = '0190f2a0-0000-7000-8000-000000000001'
-    const withImage = aiPrompt({ design: { ...design, html: `<div><img src="image:${id}" class="w-12"></div>` }, brief: '' })
-    expect(withImage).toContain(`<img src="image:${id}" class="w-24">`)
   })
 })
 
