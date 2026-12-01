@@ -17,12 +17,11 @@ const input = parseInput(v.strictObject({ name: v.pipe(v.string(), v.trim(), v.m
 
 The JSON body, size-limited, parsed and validated. An empty body validates as `{}`.
 
-- Limit: `MAX_JSON_BYTES` (64 KB) unless the route passes `{ maxBytes }` (the legacy template routes' design: `MAX_DESIGN_BYTES`, 256 KB; `workerBodyLimit` must allow the path as much), counted in bytes as they arrive (a Khmer letter is 3 bytes). Over it: `413 PAYLOAD_TOO_LARGE`. `Content-Length` is only an early rejection, never trusted as the size.
+- Limit: `MAX_JSON_BYTES` (64 KB) unless the route passes `{ maxBytes }` (no route does today; `workerBodyLimit` must then allow the path as much), counted in bytes as they arrive (a Khmer letter is 3 bytes). Over it: `413 PAYLOAD_TOO_LARGE`. `Content-Length` is only an early rejection, never trusted as the size.
 - Invalid JSON: `400 VALIDATION_FAILED` "The request body is not valid JSON."
 
 ```ts
 const input = await readValidBody(event, v.strictObject({ version: v.pipe(v.number(), v.integer()) })) // normally a schema from shared/contracts
-const change = await readValidBody(event, updateTemplateSchema, { maxBytes: MAX_DESIGN_BYTES })
 ```
 
 ## `readValidQuery(event, schema)`

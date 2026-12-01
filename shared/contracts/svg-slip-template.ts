@@ -5,14 +5,15 @@ export const SVG_FIELD_TYPES = ['whole_number', 'weight', 'text', 'checkbox', 'p
 export const SVG_SYSTEM_FIELDS = ['shop_name', 'slip_number', 'slip_date'] as const
 export const SVG_SOURCE_MAX = 64 * 1024
 
-const fieldKey = v.pipe(v.string(), v.regex(/^[a-z][a-z0-9_]{0,39}$/, 'Use a letter followed by letters, numbers or underscores'))
+/** A field's key: what its `data-field` binding and the saved values use. */
+export const svgFieldKeySchema = v.pipe(v.string(), v.regex(/^[a-z][a-z0-9_]{0,39}$/, 'Use a letter followed by letters, numbers or underscores'))
 const field = v.pipe(
   v.strictObject({
-    key: fieldKey,
+    key: svgFieldKeySchema,
     label: nameSchema(60, 'Field label'),
     type: v.picklist(SVG_FIELD_TYPES),
     required: v.boolean(),
-    catalogKey: v.optional(fieldKey),
+    catalogKey: v.optional(svgFieldKeySchema),
   }),
   // A required checkbox would have to be ticked on every slip (D51).
   v.check(item => !(item.type === 'checkbox' && item.required), 'A checkbox can’t be required'),

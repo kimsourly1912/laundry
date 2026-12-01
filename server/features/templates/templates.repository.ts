@@ -1,16 +1,16 @@
-import { and, count, desc, eq, gt, inArray, max, ne, sql } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, ne, sql } from 'drizzle-orm'
 import type { PageQuery } from '#shared/contracts/common'
-import type { TemplateListQuery, TemplateStatus } from '#shared/contracts/templates'
+import type { TemplateStatus } from '#shared/contracts/templates'
 import type { SlipDesign } from '#shared/contracts/slip-design'
 import type { Db, Statement } from '#server/utils/batch'
-import { readInChunks, requireCount } from '#server/utils/batch'
-import { containsText, firstRow } from '#server/utils/query'
+import { readInChunks } from '#server/utils/batch'
+import { firstRow } from '#server/utils/query'
 import { templates, templateVersions } from './templates.schema'
 
 /**
  * Templates and their versions (data-model → templates). Platform tables: no `shop_id`, and only the
- * platform's routes reach these functions. A shop reaches a template through `template_shops`
- * (`attachments.repository.ts`) or its own order.
+ * platform's routes reach these functions. A shop reaches a template through its activation
+ * (`svg-activations.repository.ts`) or its own saved slip.
  */
 
 // --- Reads ---
@@ -37,24 +37,6 @@ export interface TemplateRow {
 
 export function findTemplate(db: Db, templateId: string): Promise<TemplateRow | undefined> {
   return firstRow(db.select(templateColumns).from(templates).where(eq(templates.id, templateId)))
-}
-
-/**
- * The platform's templates, a page at a time, most recently changed first (`templates_status_updated_idx`
- * for a status). Without a status, archived ones are left out: they're asked for by name.
- */
-export async function listTemplates(db: Db, query: TemplateListQuery): Promise<{ rows: TemplateRow[], total: number }> {
-  const { status, search, page, pageSize } = query
-  const where = and(
-    status ? eq(templates.status, status) : ne(templates.status, 'archived'),
-    sql`json_type(${templates.design}, '$.svgSource') is null`,
-    search ? containsText(templates.name, search) : undefined,
-  )
-  const [rows, [counted]] = await db.batch([
-    db.select(templateColumns).from(templates).where(where).orderBy(desc(templates.updatedAt), desc(templates.id)).limit(pageSize).offset((page - 1) * pageSize),
-    db.select({ total: count() }).from(templates).where(where),
-  ])
-  return { rows, total: counted?.total ?? 0 }
 }
 
 export async function listSvgTemplateRows(db: Db, query: PageQuery & { publishedOnly?: boolean }): Promise<{ rows: { id: string, name: string, design: SlipDesign }[], total: number }> {
@@ -86,16 +68,6 @@ const versionColumns = {
   createdAt: templateVersions.createdAt,
 }
 
-/**
- * Each template's latest version number: the highest `number` (`template_versions_template_number_unique`).
- * Templates with no version yet are missing from the map.
- */
-export async function latestNumbers(db: Db, templateIds: readonly string[]): Promise<Map<string, number>> {
-  const rows = await readInChunks(templateIds, ids => db.select({ templateId: templateVersions.templateId, number: max(templateVersions.number) })
-    .from(templateVersions).where(inArray(templateVersions.templateId, ids)).groupBy(templateVersions.templateId))
-  return new Map(rows.flatMap(row => (row.number === null ? [] : [[row.templateId, row.number] as const])))
-}
-
 /** The template's latest published version, or `undefined` before its first Publish. */
 export function findLatestVersion(db: Db, templateId: string): Promise<VersionRow | undefined> {
   return firstRow(db.select(versionColumns).from(templateVersions).where(eq(templateVersions.templateId, templateId)).orderBy(desc(templateVersions.number)))
@@ -115,11 +87,6 @@ export interface VersionWithTemplateRow extends VersionRow {
 export function findVersions(db: Db, versionIds: readonly string[]): Promise<VersionWithTemplateRow[]> {
   return readInChunks(versionIds, ids => db.select({ ...versionColumns, templateName: templates.name })
     .from(templateVersions).innerJoin(templates, eq(templates.id, templateVersions.templateId)).where(inArray(templateVersions.id, ids)))
-}
-
-/** Aborts the batch when the template has a version after `number`: it was published again meanwhile. */
-export function requireNoVersionAfter(db: Db, templateId: string, number: number): Statement {
-  return requireCount(db, db.$count(templateVersions, and(eq(templateVersions.templateId, templateId), gt(templateVersions.number, number))), 0)
 }
 
 // --- Write statements ---
@@ -153,14 +120,6 @@ export function updateTemplateAtVersion(db: Db, change: TemplateChange): Stateme
   return db.update(templates)
     .set({ ...set, version: sql`${templates.version} + 1`, updatedAt: now })
     .where(and(eq(templates.id, id), eq(templates.version, version), ne(templates.status, 'archived')))
-}
-
-/** Brings an archived template back to `status`, only while it's still at `version` and archived. Follow it with `requireOneChange`. */
-export function restoreTemplateAtVersion(db: Db, change: { id: string, version: number, now: Date, status: 'draft' | 'published' }): Statement {
-  const { id, version, now, status } = change
-  return db.update(templates)
-    .set({ status, version: sql`${templates.version} + 1`, updatedAt: now })
-    .where(and(eq(templates.id, id), eq(templates.version, version), eq(templates.status, 'archived')))
 }
 
 interface NewVersion {

@@ -1,47 +1,52 @@
-import { blankDesign } from '#shared/contracts/slip-design'
 import type { SlipDesign } from '#shared/contracts/slip-design'
-import { createElement, createGroup } from '#shared/slip/elements'
-import { templateShops, templates, templateVersions } from '#server/features/templates/templates.schema'
+import type { SvgSlipField } from '#shared/contracts/svg-slip-template'
+import { svgTemplateDesign } from '#shared/slip/svg-template-design'
+import { slipTemplateActivations, templates, templateVersions } from '#server/features/templates/templates.schema'
 import { orders } from '#server/features/orders/orders.schema'
 import type { Db } from '#server/utils/batch'
 import { newId } from '#server/utils/ids'
 
 /**
  * Templates and orders written straight into the tables, for tests of the tables and of features
- * that point at orders (Telegram, the outbox). The studio (S1) and the owner portal (step 3) bring
- * their own services; these helpers only make valid rows.
+ * that point at saved slips (orders, Telegram, the outbox). The template editor has its own
+ * service; these helpers only make valid rows.
  */
 
 let templateCount = 0
 
-/**
- * A counter slip like a shop's paper one: Order No., date, shirt and pants counts (shirts required),
- * a name, a service choice, phone, amount and Paid / Not paid.
- */
-export function counterDesign(): SlipDesign {
-  return {
-    ...blankDesign(800, 520),
-    elements: [
-      createElement('orderNo', { id: 'no', x: 600, y: 20 }),
-      createElement('date', { id: 'day', x: 600, y: 70 }),
-      createElement('number', { id: 'shirt', x: 40, y: 140 }, { label: 'Shirt', required: true }),
-      createElement('number', { id: 'pants', x: 40, y: 200 }, { label: 'Pants' }),
-      createElement('textField', { id: 'name', x: 40, y: 20 }, { label: 'Customer' }),
-      createElement('option', { id: 'wash', x: 300, y: 140 }, { group: 'svc', label: 'Wash + iron' }),
-      createElement('option', { id: 'iron', x: 300, y: 200 }, { group: 'svc', label: 'Iron only' }),
-      createElement('phone', { id: 'tel', x: 40, y: 300 }),
-      createElement('amount', { id: 'total', x: 40, y: 400 }),
-      createElement('paid', { id: 'yes', x: 600, y: 400 }, { value: 'paid', label: 'Paid' }),
-      createElement('paid', { id: 'no-pay', x: 660, y: 400 }, { value: 'unpaid', label: 'Not paid' }),
-    ],
-    groups: [createGroup('svc', { label: 'Service' })],
-    fillOrder: ['name', 'shirt', 'pants', 'svc', 'tel', 'total', 'paid'],
-  }
+/** A counter slip like a shop's paper one: a name, shirt and pants counts (shirts required), a service tick, phone and total. */
+export const COUNTER_FIELDS: SvgSlipField[] = [
+  { key: 'name', label: 'Customer', type: 'text', required: false },
+  { key: 'shirt', label: 'Shirt', type: 'whole_number', required: true },
+  { key: 'pants', label: 'Pants', type: 'whole_number', required: false },
+  { key: 'wash', label: 'Wash + iron', type: 'checkbox', required: false },
+  { key: 'tel', label: 'Phone', type: 'phone', required: false },
+  { key: 'total', label: 'Total', type: 'money', required: false },
+]
+
+/** The counter slip's SVG: every field bound once, with the shop name, number and date. */
+export function counterSvg(options: { width?: number } = {}): string {
+  const { width = 800 } = options
+  const row = (y: number, key: string) => `<text x="40" y="${y}" font-size="24">${key}</text><text x="300" y="${y}" font-size="24" data-field="${key}"></text>`
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} 560">`,
+    `<rect x="10" y="10" width="${width - 20}" height="540" fill="white" stroke="#111827"/>`,
+    '<text x="40" y="60" font-size="32" font-weight="700" data-field="shop_name"></text>',
+    '<text x="600" y="60" font-size="24" data-field="slip_number"></text>',
+    '<text x="600" y="100" font-size="24" data-field="slip_date"></text>',
+    ...COUNTER_FIELDS.map((field, i) => row(160 + i * 60, field.key)),
+    '</svg>',
+  ].join('')
 }
 
-/** A published template with version 1 (a blank slip unless a design is given), made by `userId`. */
+/** The counter slip as the editor stores it (D49). */
+export function counterDesign(options: { width?: number } = {}): SlipDesign {
+  return svgTemplateDesign({ name: 'Counter', fields: COUNTER_FIELDS, svg: counterSvg(options) })
+}
+
+/** A published template with version 1 (the counter slip unless a design is given), made by `userId`. */
 export async function createTestTemplate(db: Db, userId: string, options: { design?: SlipDesign, name?: string } = {}) {
-  const { design = blankDesign(800, 520), name = `Template ${++templateCount}` } = options
+  const { design = counterDesign(), name = `Template ${++templateCount}` } = options
   const templateId = newId()
   const versionId = newId()
   await db.batch([
@@ -59,10 +64,11 @@ export async function publishTestVersion(db: Db, version: { templateId: string, 
   return { versionId }
 }
 
-/** Attaches the template to the shop, as its default when asked. */
-export async function attachTestTemplate(db: Db, attachment: { shopId: string, templateId: string, isDefault?: boolean }) {
-  const { shopId, templateId, isDefault = false } = attachment
-  await db.insert(templateShops).values({ shopId, templateId, isDefault })
+/** Activates the version for the shop (D52), as the platform's shop page does. */
+export async function activateTestTemplate(db: Db, activation: { shopId: string, versionId: string }) {
+  const { shopId, versionId } = activation
+  await db.insert(slipTemplateActivations).values({ shopId, versionId })
+    .onConflictDoUpdate({ target: slipTemplateActivations.shopId, set: { versionId } })
 }
 
 let orderCount = 0

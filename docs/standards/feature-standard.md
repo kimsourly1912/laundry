@@ -69,7 +69,7 @@ server/features/<f>/               app/features/<f>/
 ```
 
 - **Server:** [architecture → Features](../server/architecture.md#features).
-- **App public API** (`index.ts`) exports **building blocks only:** pickers, display parts (`SlipSvg`), option composables, types, navigation. **Never** pages or forms: a page is used through its route.
+- **App public API** (`index.ts`) exports **building blocks only:** pickers, display parts (`SlipCountInput`), option composables, types, navigation. **Never** pages or forms: a page is used through its route.
 - **A public building block doesn't import another feature.** It stays small and reusable.
 - **Pages are thin:** `app/pages/**` holds `definePageMeta({ title, permission })` and one `<Feature>Page.vue` component.
 - **Promote to shared roots** (`app/components`, `app/composables`, `app/utils`) only when a second feature or the shell needs it. Duplicate a little first; extract once the pattern is clear.

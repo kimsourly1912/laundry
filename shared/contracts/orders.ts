@@ -5,9 +5,9 @@ import type { SlipDesign, SlipShop } from './slip-design'
 import { AMOUNT_MAX } from '#shared/slip/values'
 
 /**
- * The shop's orders (`/api/shop/orders`, plan §3 steps 4–5, §4): a filled slip. The owner fills an
- * attached template's latest version; the server sets the number, the day and the version, and
- * checks every value against that version (plan §6.8).
+ * The shop's saved slips (`/api/shop/orders`, plan §3): a filled slip. The owner fills the shop's
+ * activated template version; the server sets the number, the day and the version, and checks
+ * every value against that version.
  */
 
 export const ORDER_STATUSES = ['open', 'picked_up', 'cancelled'] as const
@@ -30,17 +30,12 @@ const slipValueSchema = v.union([
 
 /**
  * `POST /api/shop/orders` with an `Idempotency-Key` header. `templateVersionId` is the version the
- * owner filled: the server accepts it only while it is the latest published version of a template
- * attached to the shop (409 `TEMPLATE_CHANGED` otherwise), so a value is never stored against a
- * version the owner didn't see.
+ * owner filled: the server accepts it only while it is the shop's activated version (409
+ * `TEMPLATE_CHANGED` otherwise), so a value is never stored against a version the owner didn't see.
  */
 export const createOrderSchema = v.strictObject({
   templateVersionId: idSchema,
   replaces: v.optional(v.strictObject({ id: idSchema, version: versionSchema })),
-  /** The shop's customer (D39), or `null` for a walk-in. 404 for another shop's. */
-  customerId: v.optional(v.nullable(idSchema), null),
-  /** The promised pickup day (D39), `YYYY-MM-DD` in the shop's time; not before the order's day. */
-  dueDate: v.optional(v.nullable(v.pipe(v.string(), v.isoDate('Must be a date'))), null),
   values: v.pipe(
     v.record(keySchema, slipValueSchema),
     v.check(values => Object.keys(values).length <= MAX_ELEMENTS + MAX_GROUPS, 'Too many values'),
@@ -49,34 +44,8 @@ export const createOrderSchema = v.strictObject({
   phone: v.pipe(v.string(), v.trim(), v.maxLength(30, 'At most 30 characters')),
   /** Minor units of the shop's currency, as the owner typed it; `null` when empty. */
   amount: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(AMOUNT_MAX))),
-  paid: v.boolean(),
 })
 export type CreateOrderInput = v.InferOutput<typeof createOrderSchema>
-
-/** `POST /api/shop/orders/preview` (D39): New order's draft of an HTML slip, drawn by the server; nothing is saved. */
-export const orderPreviewSchema = v.strictObject({
-  templateVersionId: idSchema,
-  customerId: v.optional(v.nullable(idSchema), null),
-  dueDate: v.optional(v.nullable(v.pipe(v.string(), v.isoDate())), null),
-  values: createOrderSchema.entries.values,
-  phone: createOrderSchema.entries.phone,
-  amount: createOrderSchema.entries.amount,
-  paid: v.boolean(),
-})
-export type OrderPreviewInput = v.InferOutput<typeof orderPreviewSchema>
-
-export interface PaperFieldBox {
-  key: string
-  left: number
-  top: number
-  width: number
-  height: number
-}
-
-export interface PaperDraft {
-  svg: string
-  fields: PaperFieldBox[]
-}
 
 /** The shop’s saved slips, newest first. Search matches a slip number or the entered phone. */
 export const orderListQuerySchema = v.object({
@@ -139,15 +108,10 @@ export interface OrderDetail extends OrderListItem {
   cancelledAt: string | null
 }
 
-/**
- * A template the owner can fill (`GET /api/shop/templates`): attached to the shop and published,
- * with its latest version, which a new order uses (plan §4).
- */
+/** The shop's activated slip template (`GET /api/shop/slip-template`): the version New slip fills (D52). */
 export interface OrderTemplate {
   templateId: string
   name: string
-  /** The shop's default (plan §4). */
-  isDefault: boolean
   versionId: string
   versionNumber: number
   design: SlipDesign

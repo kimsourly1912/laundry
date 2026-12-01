@@ -59,14 +59,7 @@ const PLATFORM_STATEMENTS: Record<string, string> = {
   'platform/shops/[shopId]/resume.post.ts': `{ shop: ['suspend'] }`,
   'platform/shops/[shopId]/owner/reset-password.post.ts': `{ owner: ['reset-password'] }`,
   'platform/shops/[shopId]/owner/revoke-sessions.post.ts': `{ owner: ['revoke-sessions'] }`,
-  // The studio (plan S1): reading a template, its preview and images is `read`; changing them is `write`.
-  'platform/templates/index.get.ts': `{ template: ['read'] }`,
-  'platform/templates/index.post.ts': `{ template: ['write'] }`,
-  'platform/templates/[id]/index.get.ts': `{ template: ['read'] }`,
-  'platform/templates/[id]/index.patch.ts': `{ template: ['write'] }`,
-  'platform/templates/[id]/publish.post.ts': `{ template: ['write'] }`,
-  'platform/templates/[id]/preview.post.ts': `{ template: ['read'] }`,
-  'platform/templates/preview.post.ts': `{ template: ['read'] }`,
+  // Slip templates (D49, D52): reading is `read`; changing them is `write`, and moving a shop also `shop: ['update']`.
   'platform/slip-templates/index.get.ts': `{ template: ['read'] }`,
   'platform/slip-templates/published.get.ts': `{ template: ['read'] }`,
   'platform/slip-templates/index.post.ts': `{ template: ['write'] }`,
@@ -79,15 +72,6 @@ const PLATFORM_STATEMENTS: Record<string, string> = {
   'platform/slip-templates/shop-status.get.ts': `{ template: ['read'], shop: ['read'] }`,
   'platform/shops/[shopId]/slip-template.get.ts': `{ template: ['read'] }`,
   'platform/shops/[shopId]/slip-template.put.ts': `{ template: ['write'], shop: ['update'] }`,
-  'platform/images/index.get.ts': `{ template: ['read'] }`,
-  'platform/images/index.post.ts': `{ template: ['write'] }`,
-  'platform/images/[id].get.ts': `{ template: ['read'] }`,
-  // Step 2: archive and attachments. Attaching changes what a shop may use: it needs `shop: ['update']` too.
-  'platform/templates/[id]/archive.post.ts': `{ template: ['write'] }`,
-  'platform/templates/[id]/restore.post.ts': `{ template: ['write'] }`,
-  'platform/templates/[id]/shops/index.post.ts': `{ template: ['write'], shop: ['update'] }`,
-  'platform/templates/[id]/shops/[shopId].delete.ts': `{ template: ['write'], shop: ['update'] }`,
-  'platform/shops/[shopId]/templates.get.ts': `{ shop: ['read'], template: ['read'] }`,
 }
 
 /**
@@ -96,17 +80,12 @@ const PLATFORM_STATEMENTS: Record<string, string> = {
  */
 const SHOP_STATEMENTS: Record<string, string> = {
   'shop/settings.get.ts': `{ shop: ['read'] }`,
-  // The owner portal (plan step 3): templates to fill, and orders.
-  'shop/templates/index.get.ts': `{ template: ['read'] }`,
-  'shop/templates/[id]/images/[imageId].get.ts': `{ template: ['read'] }`,
-  'shop/templates/[id]/default.post.ts': `{ template: ['set-default'] }`,
-  'shop/templates/[id]/sample.get.ts': `{ template: ['read'] }`,
+  // The owner's app (plan §3): the activated slip template to fill, and saved slips.
+  'shop/slip-template.get.ts': `{ template: ['read'] }`,
   'shop/orders/index.post.ts': `{ order: ['create'] }`,
   'shop/orders/index.get.ts': `{ order: ['read'] }`,
   'shop/orders/[id]/index.get.ts': `{ order: ['read'] }`,
-  'shop/orders/[id]/images/[imageId].get.ts': `{ order: ['read'] }`,
   'shop/orders/[id]/telegram.post.ts': `{ order: ['share'] }`,
-  'shop/orders/preview.post.ts': `{ order: ['create'] }`,
   'shop/orders/today.get.ts': `{ order: ['read'] }`,
   'shop/orders/[id]/slip.get.ts': `{ order: ['read'] }`,
 }

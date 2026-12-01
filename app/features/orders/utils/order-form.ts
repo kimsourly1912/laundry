@@ -4,47 +4,31 @@ import type { SlipFill } from '#shared/slip/values'
 import { checkFill, cleanValues } from '#shared/slip/values'
 
 /**
- * The New order form's pure rules (plan §3 step 4, §4): which paper slip it starts on, what the
- * server is sent, and what is kept when the slip changes under the owner. Tested in
- * `tests/order-form.test.ts`.
+ * The New slip form's pure rules (plan §3): what the server is sent, and what is kept when the
+ * shop's slip changes under the owner. Tested in `tests/order-form.test.ts`.
  */
 
-/**
- * The template a new order starts on (plan §4): the one asked for if the shop can use it, else the
- * shop's default, else the only one; `undefined` when the owner must choose.
- */
-export function startingTemplate(templates: readonly OrderTemplate[], wanted?: string | null): OrderTemplate | undefined {
-  return templates.find(item => item.templateId === wanted)
-    ?? templates.find(item => item.isDefault)
-    ?? (templates.length === 1 ? templates[0] : undefined)
-}
-
-/** What the owner filled, carried onto another design: only the values it has fields for (plan §4). */
+/** What the owner filled, carried onto another version: only the values it has fields for, and that still fit. */
 export function carryFill(fill: SlipFill, design: SlipDesign): SlipFill {
   const has = (type: string) => design.elements.some(element => element.type === type)
   const carried = {
     values: cleanValues(design, fill.values),
     phone: has('phone') ? fill.phone : '',
     amount: has('amount') ? fill.amount : null,
-    paid: design.svgSource === undefined && fill.paid,
+    paid: false,
   }
-  if (design.svgSource === undefined) return carried
   const problems = checkFill(design, carried)
   carried.values = Object.fromEntries(Object.entries(carried.values).filter(([key]) => problems[key]?.code !== 'invalid'))
   return carried
 }
 
 /** The body of `POST /api/shop/orders`: the version filled, never a number, date or shop. */
-export function toCreateRequest(fill: SlipFill, template: Pick<OrderTemplate, 'versionId' | 'design'>, extra: { customerId?: string | null, dueDate?: string | null } = {}): CreateOrderInput {
-  const { customerId = null, dueDate = null } = extra
+export function toCreateRequest(fill: SlipFill, template: Pick<OrderTemplate, 'versionId' | 'design'>): CreateOrderInput {
   return {
     templateVersionId: template.versionId,
-    customerId,
-    dueDate,
     values: cleanValues(template.design, fill.values),
     phone: fill.phone.trim(),
     amount: fill.amount,
-    paid: fill.paid,
   }
 }
 

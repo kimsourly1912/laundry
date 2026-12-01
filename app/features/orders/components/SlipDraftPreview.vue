@@ -1,14 +1,10 @@
 <script setup lang="ts">
-import type { SlipData, SlipDesign } from '#shared/contracts/slip-design'
-import type { SlipText } from '#shared/slip/text'
-import { SlipSvg } from '~/features/slip-fill'
+import type { SlipDesign } from '#shared/contracts/slip-design'
 
+/** The filled slip before saving: the SVG drawn in the browser, as an image URL, with zoom. */
 defineProps<{
   design: SlipDesign
-  data: SlipData
-  text?: SlipText
-  imageHref: (id: string) => string | undefined
-  url?: string
+  url: string
 }>()
 
 const { t } = useI18n()
@@ -50,24 +46,13 @@ const zoom = ref(100)
       <div
         class="mx-auto overflow-hidden bg-white shadow-sm ring-1 ring-default"
         :style="{ width: `${zoom}%`, maxWidth: `min(${design.width * zoom / 100}px, ${60 * design.width / design.height * zoom / 100}vh)`, aspectRatio: `${design.width} / ${design.height}` }"
-        :role="url ? undefined : 'img'"
-        :aria-label="url ? undefined : t('orders.slip.label')"
         data-testid="draft-artwork"
       >
         <img
-          v-if="url"
           :src="url"
           :alt="t('orders.slip.label')"
           class="size-full object-contain"
         >
-        <SlipSvg
-          v-else-if="text"
-          :design="design"
-          :data="data"
-          :text="text"
-          :image-href="imageHref"
-          id-prefix="draft-slip"
-        />
       </div>
     </div>
   </div>

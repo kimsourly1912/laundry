@@ -53,7 +53,7 @@ Pages are built with Nuxt UI's dashboard parts: `UDashboardGroup` (from the shel
 
 | | Level 1: a destination | Level 2: one level down |
 |---|---|---|
-| Examples | Today, New slip, Saved slips, More; Shops, Templates, Catalog, More | A saved slip, a shop, New shop, the template editor, Paper slips, Account |
+| Examples | Today, New slip, Saved slips, More; Shops, Templates, Catalog, More | A saved slip, a shop, New shop, the template editor, Account |
 | App bar | Title; right: at most one action | Back + title; right: at most one action or `⋮` |
 | Tab bar | Shown | Hidden |
 | Action bar | Optional, docked above the tab bar | Optional, at the bottom of the screen |
@@ -73,7 +73,7 @@ A level-2 page never shows the tabs: leaving it is Back. Back returns to the pag
 
 ### More
 
-**More** holds everything that isn't daily work, as one list of links, the same way in both areas: the area's other pages (the shop's Paper slips), Account, Appearance (light / dark), support (shop only), and **Sign out** last. App bars don't carry the colour mode, the account or sign-out.
+**More** holds everything that isn't daily work, as one list of links, the same way in both areas: the area's other pages, if any, Account, Appearance (light / dark), support (shop only), and **Sign out** last. App bars don't carry the colour mode, the account or sign-out.
 
 ## 5. Page anatomy
 

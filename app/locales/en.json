@@ -51,6 +51,7 @@
       "INVALID_STATE": "This was already changed. Reload to see it.",
       "IDEMPOTENCY_MISMATCH": "This slip was already sent with different details. Check Saved slips, then start again.",
       "TEMPLATE_CHANGED": "This paper slip was just updated. Check the details, then preview it again.",
+      "SLIP_IMAGE_MISSING": "This slip’s image is no longer available.",
       "SLIP_ALREADY_VOID": "This slip was already voided. Open Saved slips to find its replacement.",
       "SLIP_VALUES_INVALID": "Some boxes of the slip need a look.",
       "TELEGRAM_NOT_SET_UP": "Telegram is not set up yet.",

@@ -12,7 +12,7 @@ import type { Db } from '#server/utils/batch'
 import { newId } from '#server/utils/ids'
 import { createTestDb } from '#server/tests/support/db'
 import { createOwner } from '#server/tests/support/auth'
-import { attachTestTemplate, counterDesign, createTestTemplate } from '#server/tests/support/slips'
+import { activateTestTemplate, createTestTemplate } from '#server/tests/support/slips'
 
 // An order's slip on Telegram (plan §3 steps 5–6, step 4): a QR per order, `/start <token>` links
 // that chat to that order only and queues the slip; the slip goes as a PNG drawn on the order's
@@ -45,9 +45,9 @@ beforeEach(async () => {
   const ownerB = await createOwner(db, { name: 'Beta Wash' })
   a = actorOf(ownerA)
   b = actorOf(ownerB)
-  const template = await createTestTemplate(db, ownerA.userId, { design: counterDesign() })
-  await attachTestTemplate(db, { shopId: a.shopId, templateId: template.templateId })
-  orderId = (await createOrder(db, a, { input: { templateVersionId: template.versionId, values: { shirt: 2 }, phone: '', amount: 7000, paid: false }, key: newId(), now: NOW })).order.id
+  const template = await createTestTemplate(db, ownerA.userId)
+  await activateTestTemplate(db, { shopId: a.shopId, versionId: template.versionId })
+  orderId = (await createOrder(db, a, { input: { templateVersionId: template.versionId, values: { shirt: 2 }, phone: '', amount: 7000 }, key: newId(), now: NOW })).order.id
   sent = []
   replies = []
   failWith = undefined

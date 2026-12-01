@@ -61,3 +61,7 @@ export function activationsOfShops(db: Db, shopIds: readonly string[]) {
     .innerJoin(templates, eq(templates.id, templateVersions.templateId))
     .where(inArray(slipTemplateActivations.shopId, ids)))
 }
+
+export async function shopExists(db: Db, shopId: string): Promise<boolean> {
+  return (await db.$count(organization, eq(organization.id, shopId))) > 0
+}

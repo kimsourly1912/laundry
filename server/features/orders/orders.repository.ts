@@ -143,11 +143,8 @@ interface NewOrder {
   templateVersionId: string
   values: SlipValues
   shop: OrderShopCopy
-  customer: { id: string, name: string } | null
-  dueDate: string | null
   phone: string | null
   amount: number | null
-  paid: boolean
   userId: string
   now: Date
 }
@@ -157,7 +154,7 @@ interface NewOrder {
  * in the same batch: two orders at once never share a number (architecture → Atomic writes).
  */
 export function insertOrderStatement(db: Db, order: NewOrder): Statement {
-  const { id, shopId, date, templateVersionId, values, shop, customer, dueDate, phone, amount, paid, userId, now } = order
+  const { id, shopId, date, templateVersionId, values, shop, phone, amount, userId, now } = order
   return db.insert(orders).values({
     id,
     shopId,
@@ -166,13 +163,14 @@ export function insertOrderStatement(db: Db, order: NewOrder): Statement {
     templateVersionId,
     values,
     shop,
-    customerId: customer?.id ?? null,
-    customerName: customer?.name ?? null,
-    dueDate,
+    // Kept for slips saved before D47; a new slip has no customer, due day or payment.
+    customerId: null,
+    customerName: null,
+    dueDate: null,
     phone,
     amount,
-    paid,
-    paidAt: paid ? now : null,
+    paid: false,
+    paidAt: null,
     status: 'open',
     version: 1,
     createdBy: userId,

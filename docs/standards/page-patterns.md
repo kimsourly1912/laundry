@@ -144,7 +144,7 @@ Saved slips →
 ```
 More
 ┌──────────────────────────────┐
-│ ▣ Paper slips              › │   the area's other pages (shop)
+│ ▣ …                        › │   the area's other pages, if any
 │ ◯ Account                  › │
 └──────────────────────────────┘
 Appearance        [ Light | Dark ]

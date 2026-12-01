@@ -104,16 +104,16 @@ Defined in `shared/scheduled-tasks.ts` (cron in **UTC**), given to Nitro by `nux
 | `15 20 * * *` | `platform:expire-idempotency-keys` | Delete keys older than 24 h | Built (M2.3) |
 | `30 20 * * *` | `notifications:purge` | Delete sent, skipped and failed messages older than 90 days, and expired QR tokens | Built (D28) |
 | `* * * * *` | `notifications:deliver` | Send due Telegram messages, backoff 1 / 5 / 15 / 60 min, max 5 attempts. Does nothing without a bot token | Built (D38) |
-| `*/2 * * * *` | `receipts:backfill` | Store up to three pending receipt images per run. A failed image can retry after an hour | SVG cutover |
+| `*/2 * * * *` | `receipts:backfill` | Store up to three pending receipt images per run (a new slip whose first render stopped). A failed image can retry after an hour | Built (D49) |
 
 - A job must be safe to run twice and safe to overlap with itself (claims and dedupe keys, never "read then write").
 - In local dev Nitro runs the jobs itself.
 
-### Receipt cutover
+### Receipt images
 
-The backfill renders each receipt with its original published template and writes a PNG to its private shop and receipt key. It records completion in D1 after the PNG is available. Repeated runs reuse existing objects. The original receipts, totals and version history stay intact.
+The backfill renders each receipt with its published SVG version and writes a PNG to its private shop and receipt key. It records completion in D1 after the PNG is available. Repeated runs reuse existing objects. The original receipts, totals and version history stay intact.
 
-The staging deployment reports aggregate counts for receipts pending or deferred and shops still using legacy templates. Before removing the legacy renderer, confirm pending images and legacy shops are both at zero. Open an older receipt from Saved slips, then scan its QR into a test Telegram chat to confirm the stored image can be shared. The City Laundry pilot also covers a new SVG slip and its QR.
+The staging deployment reports aggregate counts: receipts, images pending or deferred, shops still on a pre-cutover template, and shops on SVG templates. **Cutover is done** ([D54](../decisions.md#d54-cutover-the-legacy-template-system-is-removed)): staging had no pending image and no legacy shop when the legacy renderer was removed. A pre-cutover receipt without a stored image can no longer be drawn (`410`), so both counts must stay at zero, and **production must be created with SVG templates only**. If the report ever shows a pending image on a pre-cutover template, it needs a manual fix (restore its stored PNG); the backfill retries it hourly and can't succeed.
 
 ## Telegram
 

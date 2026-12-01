@@ -878,3 +878,21 @@ The platform defines the owner fields, asks AI to draw SVG with those field keys
 - **Rows for counts:** the long list this replaces.
 
 **Consequences.** `fillSections` and `fillTotals` (slip-fill) decide the order and the totals, with unit tests. `SlipFieldEditor` takes `layout: 'row' | 'tile' | 'chip'`; `SlipCountInput` takes `step` and `block`.
+
+## D54. Cutover: the legacy template system is removed
+
+**Owner, 2026-12-01.** Plan §4 kept the artwork and HTML templates (D31–D45), their APIs and renderer until every shop had an activated SVG version and every earlier receipt had a stored PNG. The staging deploy's report showed it on 2026-12-01: 6 receipts, 0 images pending, 0 shops on a legacy template, 1 on SVG. Production doesn't exist yet. **This completes D49 and D52.**
+
+**Decision.**
+- **Removed:** `/api/platform/templates/**`, `/api/platform/images/**`, `GET /api/platform/shops/:shopId/templates`, `/api/shop/templates/**` (list, default, sample, images), `POST /api/shop/orders/preview`, `GET /api/shop/orders/:id/images/:imageId`; the artwork and HTML renderers (`shared/slip/svg.ts`, `shared/slip/checks.ts`, `shared/html-slip`, Satori and its Worker build plugin); the owner's **Paper slips** page with Make default; the old tap-the-box filler and print helper.
+- **One template per shop:** `GET /api/shop/slip-template` answers `{ active }`, the shop's activated version or `null`. New slip fills it; there is no template picker.
+- **A new slip** must be on the shop's activated version: anything else (another version, another shop's, a made-up id) answers `409 TEMPLATE_CHANGED`, checked before and guarded inside the batch. The same answer for all of them, so nothing says whether a version exists.
+- **Order inputs** `customerId`, `dueDate` and `paid` are gone (no screen sent them since D47; the server already stored `paid: false` for SVG slips), with the customers service. New slips store `null` / `false` in those columns.
+- **A slip saved before cutover** is served from its stored PNG only; without one, `410 SLIP_IMAGE_MISSING`.
+- **Kept:** the `template_shops`, `images` and `customers` tables and the design's artwork and HTML parts (saved slips point at those versions), and the `template:set-default` statement (no route checks it; it is the one statement staff lacks, an open question).
+
+**Alternatives.**
+- **Keep the legacy renderer for old receipts:** Satori, its build patch and two drawing paths kept alive to redraw images that are already stored.
+- **Drop the retired tables now:** a destructive migration for no gain while they hold the history saved slips point at.
+
+**Consequences.** The e2e counter test runs on an SVG template. Order, tenant and Telegram tests use SVG templates and activations; removing either activation guard fails them. Production must be created with SVG templates only.

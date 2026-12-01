@@ -6,7 +6,7 @@ import type { ShopActor } from '#server/features/identity'
 import type { ReceiptSnapshots } from '#server/features/orders'
 import { getOrder, orderSlip, savedReceiptPng } from '#server/features/orders'
 import { shopStatus } from '#server/features/shops'
-import { renderFilledSlip } from '#server/features/templates'
+import { renderSlipPng } from '#server/features/templates'
 import { deliverDue, linkStatement, orderMessages, queueChatMessageStatement } from '#server/features/notifications'
 import type { DeliveryReport, OutboxMessage, SendOutcome } from '#server/features/notifications'
 import type { TelegramBot } from './telegram.bot'
@@ -114,7 +114,7 @@ export async function sendSlipMessage(db: Db, bot: TelegramBot, message: OutboxM
   try {
     const png = snapshots
       ? await savedReceiptPng(db, { shopId: message.shopId, orderId: message.orderId, slip, store: snapshots })
-      : await renderFilledSlip(db, slip)
+      : await renderSlipPng(slip)
     const amount = slip.data.order.amount === null ? '' : ` · ${formatMoney(slip.data.order.amount, slip.data.shop.currency)}`
     const caption = `${slip.data.shop.name} · Slip No. ${slip.number}${amount}`
     await bot.sendPhoto(message.chatId, png, caption)

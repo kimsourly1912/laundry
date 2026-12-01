@@ -2,14 +2,12 @@
 import type { OrderDetail } from '#shared/contracts/orders'
 import { drawNativeSvg, inspectNativeSvg } from '#shared/slip/native-svg'
 import { svgTemplateFields } from '#shared/slip/svg-template-design'
-import { imagesOf } from '#shared/slip/svg'
 import type { SlipFill } from '#shared/slip/values'
 import { checkFill } from '#shared/slip/values'
 import { emptyFill, fillData, fillSteps, fillTotals, problemKey, useSlipText } from '~/features/slip-fill'
 import { useShopSettings } from '~/features/shop-settings'
-import { useOrderTemplates } from '../composables/useOrderTemplates'
-import { carryFill, serverProblems, shopToday, startingTemplate, toCreateRequest } from '../utils/order-form'
-import type { prepareHtmlDraft } from '../utils/render-draft'
+import { useSlipTemplate } from '../composables/useSlipTemplate'
+import { carryFill, serverProblems, shopToday, toCreateRequest } from '../utils/order-form'
 import SlipDraftPreview from './SlipDraftPreview.vue'
 import SlipFillForm from './SlipFillForm.vue'
 
@@ -17,7 +15,7 @@ const { t, te } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { supportUrl } = useRuntimeConfig().public
-const templates = useOrderTemplates()
+const slipTemplate = useSlipTemplate()
 const settings = useShopSettings()
 const replacementId = typeof route.query.replace === 'string' ? route.query.replace : undefined
 const original = useApiQuery(
@@ -25,12 +23,8 @@ const original = useApiQuery(
   () => replacementId ? apiFetch<OrderDetail>(`/shop/orders/${encodeURIComponent(replacementId)}`) : Promise.resolve(null),
 )
 
-const selectedId = ref<string>()
-watch([() => templates.data.value, () => route.query.template], ([list, requested]) => {
-  if (list) selectedId.value = startingTemplate(list, typeof requested === 'string' ? requested : selectedId.value)?.templateId
-}, { immediate: true })
-const template = computed(() => templates.data.value?.find(item => item.templateId === selectedId.value))
-const artwork = computed(() => !!template.value && template.value.design.html === undefined)
+/** The shop's activated version (D52); `null` before the platform activates one. */
+const template = computed(() => slipTemplate.data.value?.active ?? undefined)
 const native = computed(() => {
   const design = template.value?.design
   if (design?.svgSource === undefined) return undefined
@@ -38,8 +32,7 @@ const native = computed(() => {
   const result = inspectNativeSvg(design.svgSource, fields)
   return { ...result, fields }
 })
-const slipText = useSlipText(() => artwork.value || Boolean(native.value))
-const templateItems = computed(() => (templates.data.value ?? []).map(item => ({ label: item.name, value: item.templateId })))
+const slipText = useSlipText(() => Boolean(native.value))
 const steps = computed(() => template.value ? fillSteps(template.value.design) : [])
 
 const fill = ref<SlipFill>(emptyFill())
@@ -56,67 +49,26 @@ const previewHeading = useTemplateRef('previewHeading')
 const problems = computed(() => template.value && showProblems.value ? checkFill(template.value.design, fill.value) : {})
 
 const previewing = ref(false)
-const rendering = ref(false)
-const previewFailed = ref(false)
 const previewUrl = ref<string>()
-const renderer = shallowRef<Awaited<ReturnType<typeof prepareHtmlDraft>>>()
-const artworkUrls = shallowRef<ReadonlyMap<string, string>>()
-const retryAssets = ref(0)
 const copiedOriginal = ref(false)
-let renderRequest = 0
 
 const shop = computed(() => {
   const value = settings.data.value
   return value && { name: value.name, phone: value.phone, address: value.address, logoImageId: null, currency: value.currency }
 })
 const draft = computed(() => shop.value && fillData(fill.value, { shop: shop.value, date: shopToday() }))
-const imageHref = (id: string) => artworkUrls.value?.get(id)
 
 function clearPreview() {
-  renderRequest++
-  rendering.value = false
-  previewFailed.value = false
   previewing.value = false
   if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
   previewUrl.value = undefined
 }
 
-watch([template, retryAssets], ([current], previous, onCleanup) => {
-  renderer.value = undefined
-  artworkUrls.value = undefined
-  if (current !== previous?.[0]) {
-    clearPreview()
-    serverErrors.value = {}
-    if (current) fill.value = carryFill(fill.value, current.design)
-  }
-  if (!current || current.design.svgSource !== undefined || !import.meta.client) return
-  let stale = false
-  const urls = new Map<string, string>()
-  const controller = new AbortController()
-  onCleanup(() => {
-    stale = true
-    controller.abort()
-    for (const url of urls.values()) URL.revokeObjectURL(url)
-  })
-  const href = (id: string) => `/api/shop/templates/${current.templateId}/images/${id}`
-  const prepare = async () => {
-    if (current.design.html !== undefined) {
-      const module = await import('../utils/render-draft')
-      const render = await module.prepareHtmlDraft(current.design, href)
-      if (!stale) renderer.value = render
-      return
-    }
-    await Promise.all(imagesOf(current.design).map(async (id) => {
-      const response = await fetch(href(id), { signal: controller.signal })
-      if (!response.ok) throw new Error(`Slip image failed to load (${response.status})`)
-      const blob = await response.blob()
-      if (!stale) urls.set(id, URL.createObjectURL(blob))
-    }))
-    if (!stale) artworkUrls.value = urls
-  }
-  void prepare().catch(() => {
-    if (!stale) previewFailed.value = true
-  })
+watch(template, (current, previous) => {
+  if (current?.versionId === previous?.versionId) return
+  clearPreview()
+  serverErrors.value = {}
+  if (current) fill.value = carryFill(fill.value, current.design)
 }, { immediate: true })
 
 watch([original.data, template, settings.data], ([savedSlip, current, shopSettings]) => {
@@ -125,7 +77,7 @@ watch([original.data, template, settings.data], ([savedSlip, current, shopSettin
     values: savedSlip.values,
     phone: savedSlip.phone ?? '',
     amount: savedSlip.shop.currency === shopSettings.currency ? savedSlip.amount : null,
-    paid: savedSlip.paid,
+    paid: false,
   }, current.design)
   copiedOriginal.value = true
 }, { immediate: true })
@@ -149,54 +101,26 @@ async function focusProblem() {
   field?.scrollIntoView({ block: 'nearest' })
 }
 
-const assetsReady = computed(() => {
-  if (native.value) return Boolean(slipText.text.value && native.value.drawing && !native.value.issues.length)
-  return artwork.value ? Boolean(slipText.text.value && artworkUrls.value) : Boolean(renderer.value)
-})
-const assetError = computed(() => previewFailed.value || (artwork.value && slipText.failed.value) || Boolean(native.value?.issues.length))
+/** The fonts are loaded and the activated SVG draws (publishing checked it; an old one may not). */
+const assetsReady = computed(() => Boolean(slipText.text.value && native.value?.drawing && !native.value.issues.length))
+const assetError = computed(() => slipText.failed.value || Boolean(native.value?.issues.length) || (native.value !== undefined && !native.value.drawing))
 
 function retryPreview() {
-  previewFailed.value = false
-  if (artwork.value) {
-    if (slipText.failed.value) void slipText.reload()
-    if (!native.value && !artworkUrls.value) retryAssets.value++
-  }
-  else if (!renderer.value) retryAssets.value++
-  else void openPreview()
+  if (slipText.failed.value) void slipText.reload()
 }
 
 async function openPreview() {
-  if (!template.value || !draft.value || !assetsReady.value || rendering.value) return
+  const vector = native.value
+  const text = slipText.text.value
+  if (!template.value || !draft.value || !vector?.drawing || !text) return
   showProblems.value = true
   if (Object.keys(problems.value).length || Object.keys(serverErrors.value).length) {
     await focusProblem()
     return
   }
-  previewFailed.value = false
-  const request = ++renderRequest
-  const vector = native.value
-  const text = slipText.text.value
-  const render = renderer.value
-  if (vector?.drawing && text) {
-    const svg = drawNativeSvg({ drawing: vector.drawing, fields: vector.fields, data: draft.value, text })
-    previewUrl.value = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
-  }
-  else if (render) {
-    rendering.value = true
-    try {
-      const svg = await render(draft.value)
-      if (request !== renderRequest) return
-      if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
-      previewUrl.value = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
-    }
-    catch {
-      if (request === renderRequest) previewFailed.value = true
-      return
-    }
-    finally {
-      if (request === renderRequest) rendering.value = false
-    }
-  }
+  const svg = drawNativeSvg({ drawing: vector.drawing, fields: vector.fields, data: draft.value, text })
+  if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
+  previewUrl.value = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
   previewing.value = true
   await nextTick()
   previewHeading.value?.focus()
@@ -209,7 +133,7 @@ const save = useMutation((body: ReturnType<typeof toCreateRequest>) => apiFetch<
   body,
   headers: { 'Idempotency-Key': submissionKey },
 }), { inline: true, invalidate: ['orders'] })
-const dirty = computed(() => !saved.value && !save.pending.value && (Object.keys(fill.value.values).length > 0 || fill.value.phone.trim() !== '' || fill.value.amount !== null || fill.value.paid))
+const dirty = computed(() => !saved.value && !save.pending.value && (Object.keys(fill.value.values).length > 0 || fill.value.phone.trim() !== '' || fill.value.amount !== null))
 useUnsavedChanges(() => dirty.value)
 onBeforeRouteUpdate((to, from) => {
   if (to.query.replace !== from.query.replace && dirty.value && !window.confirm(t('common.unsaved.leave'))) return false
@@ -239,7 +163,7 @@ async function submit() {
   }
   else if (result.error.code === 'TEMPLATE_CHANGED') {
     clearPreview()
-    await templates.refresh()
+    await slipTemplate.refresh()
     slipUpdated.value = true
   }
   else if (result.error.code === 'SLIP_VALUES_INVALID') {
@@ -249,12 +173,12 @@ async function submit() {
   }
 }
 
-const ready = computed(() => templates.data.value && settings.data.value && (!replacementId || original.data.value))
-const loadError = computed(() => templates.error.value ?? settings.error.value ?? original.error.value)
-/** The action bar shows with the slip form: loaded, a slip chosen, and not correcting a voided slip. */
+const ready = computed(() => slipTemplate.data.value && settings.data.value && (!replacementId || original.data.value))
+const loadError = computed(() => slipTemplate.error.value ?? settings.error.value ?? original.error.value)
+/** The action bar shows with the slip form: loaded, a slip activated, and not correcting a voided slip. */
 const showActions = computed(() => !loadError.value && ready.value && !!template.value && original.data.value?.status !== 'cancelled')
 function retryLoad() {
-  if (templates.error.value) void templates.refresh()
+  if (slipTemplate.error.value) void slipTemplate.refresh()
   if (settings.error.value) void settings.refresh()
   if (original.error.value) void original.refresh()
 }
@@ -287,7 +211,7 @@ function retryLoad() {
           :actions="[{ label: t('orders.list.title'), to: '/orders' }]"
         />
         <UEmpty
-          v-else-if="!templates.data.value?.length"
+          v-else-if="!template"
           icon="i-lucide-file-x"
           :title="t('orders.new.noSlipTitle')"
           :description="t('orders.new.noSlipDescription')"
@@ -320,24 +244,10 @@ function retryLoad() {
             v-show="!previewing"
             class="space-y-4"
           >
-            <UFormField
-              v-if="templateItems.length > 1"
-              :label="t('orders.new.slip')"
-            >
-              <USelect
-                v-model="selectedId"
-                :items="templateItems"
-                :placeholder="t('orders.new.chooseSlip')"
-                :disabled="rendering"
-                class="w-full"
-                data-testid="slip-select"
-              />
-            </UFormField>
             <div
               v-if="template && shop"
               ref="form"
               :key="template.versionId"
-              :inert="rendering"
             >
               <SlipFillForm
                 v-model="fill"
@@ -368,10 +278,8 @@ function retryLoad() {
               {{ t('orders.preview.description') }}
             </p>
             <SlipDraftPreview
+              v-if="previewUrl"
               :design="template.design"
-              :data="draft"
-              :text="slipText.text.value"
-              :image-href="imageHref"
               :url="previewUrl"
             />
           </section>
@@ -410,7 +318,7 @@ function retryLoad() {
           <UButton
             :label="t('orders.preview.title')"
             icon="i-lucide-scan-eye"
-            :loading="rendering || (!assetsReady && !assetError)"
+            :loading="!assetsReady && !assetError"
             :disabled="!assetsReady"
             data-testid="preview-slip"
             @click="openPreview"

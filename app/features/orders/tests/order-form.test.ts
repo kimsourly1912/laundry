@@ -3,36 +3,25 @@ import type { OrderTemplate } from '#shared/contracts/orders'
 import { blankDesign } from '#shared/contracts/slip-design'
 import type { SlipDesign } from '#shared/contracts/slip-design'
 import { createElement } from '#shared/slip/elements'
-import { carryFill, serverProblems, startingTemplate, toCreateRequest } from '../utils/order-form'
+import { carryFill, serverProblems, toCreateRequest } from '../utils/order-form'
 
 const label = 'Box'
 const design = (elements: SlipDesign['elements']): SlipDesign => ({ ...blankDesign(400, 300), elements })
-const template = (templateId: string, isDefault = false): OrderTemplate => ({ templateId, name: templateId, isDefault, versionId: `${templateId}-v1`, versionNumber: 1, design: design([]) })
-
-describe('startingTemplate (plan §4)', () => {
-  it('takes the one asked for, else the default, else the only one; else the owner chooses', () => {
-    const list = [template('a'), template('b', true)]
-    expect(startingTemplate(list, 'a')?.templateId).toBe('a')
-    expect(startingTemplate(list, 'gone')?.templateId).toBe('b')
-    expect(startingTemplate([template('a')])?.templateId).toBe('a')
-    expect(startingTemplate([template('a'), template('b')])).toBeUndefined()
-    expect(startingTemplate([])).toBeUndefined()
-  })
-})
+const template = (templateId: string): OrderTemplate => ({ templateId, name: templateId, versionId: `${templateId}-v1`, versionNumber: 1, design: design([]) })
 
 describe('carryFill', () => {
   it('keeps only what the other design has fields for', () => {
     const next = design([createElement('number', { id: 'shirt' }, { label }), createElement('amount', { id: 'a' })])
-    expect(carryFill({ values: { shirt: 2, pants: 1 }, phone: '012 345 678', amount: 7000, paid: true }, next))
-      .toEqual({ values: { shirt: 2 }, phone: '', amount: 7000, paid: true })
+    expect(carryFill({ values: { shirt: 2, pants: 1 }, phone: '012345678', amount: 7000, paid: true }, next))
+      .toEqual({ values: { shirt: 2 }, phone: '', amount: 7000, paid: false })
   })
 })
 
 describe('toCreateRequest', () => {
   it('sends the version filled and the values, trimmed and without empty ones', () => {
     const filled = { ...template('a'), design: design([createElement('number', { id: 'shirt' }, { label }), createElement('textField', { id: 'name' }, { label })]) }
-    expect(toCreateRequest({ values: { shirt: 2, name: '' }, phone: ' 012 345 678 ', amount: 7000, paid: false }, filled))
-      .toEqual({ templateVersionId: 'a-v1', customerId: null, dueDate: null, values: { shirt: 2 }, phone: '012 345 678', amount: 7000, paid: false })
+    expect(toCreateRequest({ values: { shirt: 2, name: '' }, phone: ' 012345678 ', amount: 7000, paid: false }, filled))
+      .toEqual({ templateVersionId: 'a-v1', values: { shirt: 2 }, phone: '012345678', amount: 7000 })
   })
 })
 

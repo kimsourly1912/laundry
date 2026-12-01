@@ -38,7 +38,6 @@ return toPage(items, query, total)
 | `passwordSchema` | 6–128 characters, any characters, never trimmed (D29) |
 | `optionalTextSchema(max)` | Trimmed text; blank becomes `null`, so clearing a field clears the stored value |
 | `idSchema` | A UUID |
-| `optionalPhoneSchema` (`phone.ts`) | Blank → `null`; otherwise digits only, up to `PHONE_MAX_LENGTH` (30), stored as typed |
 | `digitsOnly(text)`, `toPhone(text)` (`phone.ts`) | Strips everything but digits (inputs call it on each change); typed text → digits or `null` |
 
 Bodies use `v.strictObject`: an unknown field (a shop id, a role) is `400 VALIDATION_FAILED`, never ignored.

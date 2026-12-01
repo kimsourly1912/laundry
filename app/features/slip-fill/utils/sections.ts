@@ -1,5 +1,5 @@
-import { INTAKE_ITEMS } from '#shared/html-slip/items'
-import type { IntakeGroup } from '#shared/html-slip/items'
+import { INTAKE_ITEMS } from '#shared/slip/items'
+import type { IntakeGroup } from '#shared/slip/items'
 import type { SlipDesign, SlipElement } from '#shared/contracts/slip-design'
 import type { SlipFill } from '#shared/slip/values'
 import { fillSteps } from './fill'
