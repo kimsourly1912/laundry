@@ -26,7 +26,7 @@ Add a decision when a choice has real alternatives or tradeoffs. Don't add one f
 
 **Decision.**
 - Keep the starter's newer patch versions of the same major/minor lines. Use NUK's ranges for packages the starter didn't have (`valibot`, `vue-tsc`, `@iconify-json/lucide`).
-- Add each remaining dependency in the step that first uses it (see [current-state → Not built yet](current-state.md#not-built-yet-on-purpose)), checking its current docs then.
+- Add each remaining dependency in the step that first uses it (see [current-state](current-state.md)), checking its current docs then.
 - Keep NUK's `tinypool` override in `pnpm-workspace.yaml`: the same critical advisories appear through `oxfmt` (lint only).
 
 **Alternatives.** Downgrade to NUK's exact versions: older patches, no benefit. Install everything now: unused packages to audit and update before they do anything.

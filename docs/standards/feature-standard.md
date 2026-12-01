@@ -69,7 +69,7 @@ server/features/<f>/               app/features/<f>/
 ```
 
 - **Server:** [architecture → Features](../server/architecture.md#features).
-- **App public API** (`index.ts`) exports **building blocks only:** pickers (`TemplateSelect`), display parts (a status badge), option composables, types, navigation. **Never** pages or forms: a page is used through its route.
+- **App public API** (`index.ts`) exports **building blocks only:** pickers, display parts (`SlipSvg`), option composables, types, navigation. **Never** pages or forms: a page is used through its route.
 - **A public building block doesn't import another feature.** It stays small and reusable.
 - **Pages are thin:** `app/pages/**` holds `definePageMeta({ title, permission })` and one `<Feature>Page.vue` component.
 - **Promote to shared roots** (`app/components`, `app/composables`, `app/utils`) only when a second feature or the shell needs it. Duplicate a little first; extract once the pattern is clear.
@@ -89,8 +89,8 @@ server/features/<f>/               app/features/<f>/
 
 ## 6. Pickers
 
-- A feature that owns records others pick exports a picker (`TemplateSelect`). Other features use it through `index.ts`.
-- A picker of records searches on the server when the list can grow (orders), or locally when it stays small (a shop's attached templates).
+- A feature that owns records others pick exports a picker. Other features use it through `index.ts`.
+- A picker of records searches on the server when the list can grow (orders), or locally when it stays small (the clothing catalog).
 - **Archived records** aren't offered for new relationships, but a current value that is archived still shows, labelled.
 
 ## 7. Definition of done

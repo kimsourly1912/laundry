@@ -17,7 +17,7 @@ The main device is **a phone at the shop counter** ([responsive-layout](./respon
 3. **No parallel component library.** Shared app components wrap **behavior** (an empty state, a bottom bar, a money display). They don't re-skin Nuxt UI. Don't create `AppButton`, `BaseCard` or a styled row component.
 4. **Tailwind tokens only.** Standard scales for spacing (`gap-4`), breakpoints (`sm:`, `lg:`), container queries (`@container`, `@md:`), sizing (`size-5`, `max-w-md`), type (`text-sm`) and Nuxt UI's semantic colors (`text-muted`, `bg-elevated`, `border-default`). **No arbitrary values** (`[13px]`, `min-[700px]:`), no hex colors, no palette classes (`bg-sky-500`).
 5. **Layout-only tweaks are allowed on a component:** grid/flex placement, `min-w-0`, `shrink`, `break-words`, visibility per width, and a `ui` slot class that changes layout only. Anything that changes color, size, radius or shadow belongs in `app.config.ts`.
-6. **Custom CSS is limited** to theme variables, the Khmer font setup ([i18n §3](./i18n.md#3-khmer-type)), safe-area handling (`env(safe-area-inset-*)`) and behavior utilities can't express.
+6. **Custom CSS is limited** to theme variables, the Khmer font setup ([i18n §2](./i18n.md#2-khmer-that-users-type)), safe-area handling (`env(safe-area-inset-*)`) and behavior utilities can't express.
 7. **Avoid:** decorative gradients, glass and blur effects, custom shadows, too many pills, one-off styling.
 
 ## 2. Color tokens
@@ -68,14 +68,14 @@ Use Nuxt UI's `--ui-radius`. Don't set `rounded-*` on Nuxt UI components. Plain 
 | Level | Style | Where |
 |---|---|---|
 | Page title | `UDashboardNavbar` `title` | One per page |
-| Record title on a detail page | `text-xl font-semibold text-highlighted` (`h2`) | Order #61, a template's name |
+| Record title on a detail page | `text-xl font-semibold text-highlighted` (`h2`) | Slip No. 61, a template's name |
 | Section heading | `font-semibold text-highlighted` (`h2`/`h3`) | Card and form sections |
 | Body | `text-sm` | Lists, forms |
 | Supporting | `text-sm text-muted` | Meta lines, help |
 | Small meta | `text-xs text-muted` | Counts, "3 days ago" |
 
 - At most three sizes on one screen. Numbers, money and times use `tabular-nums`.
-- Khmer needs more line height than Latin text and its own font: [i18n §3](./i18n.md#3-khmer-type).
+- Khmer needs more line height than Latin text and its own font: [i18n §2](./i18n.md#2-khmer-that-users-type).
 - Long names wrap (`break-words`); truncate only where the full value is one tap away.
 - Headings follow document order (`h1` → `h2` → `h3`).
 - English copy: sentence case, verbs on buttons ("Save slip", "New slip"), no ALL CAPS.
@@ -102,7 +102,6 @@ Use Nuxt UI's `--ui-radius`. Don't set `rounded-*` on Nuxt UI components. Plain 
 | Archive | `i-lucide-archive` | Restore | `i-lucide-archive-restore` |
 | Back | `i-lucide-arrow-left` | Scan slip | `i-lucide-scan-line` |
 | Phone | `i-lucide-phone` | Telegram linked | `i-lucide-send` |
-| Payment | `i-lucide-banknote` | Ready | `i-lucide-check` |
 | Error | `i-lucide-circle-alert` | Info | `i-lucide-info` |
 | Busy | `i-lucide-loader-circle` (spinning) | Time | `i-lucide-clock` |
 | More | `i-lucide-menu` | Account | `i-lucide-circle-user` |
@@ -174,7 +173,7 @@ A switch that saves at once (a shop setting toggle) **never blocks the others**:
 
 - **Contrast:** text 4.5:1 (3:1 for large text and UI boundaries), in light and dark mode. Fix a failing shade with one theme variable, never per page.
 - **Focus:** never remove focus outlines. After an action, focus goes somewhere sensible: the next row after a removal, the trigger after a dialog closes, the first error after a failed submit.
-- **Names:** every control has a visible label or `aria-label`; row actions name their record ("Actions for order #61").
+- **Names:** every control has a visible label or `aria-label`; row actions name their record ("Actions for slip No. 61").
 - **Structure:** landmarks from the shell (the tab bar is a labelled `nav`, the current tab has `aria-current="page"`), headings in order, lists as `ul`/`ol`.
 - **Announcements:** async results reach screen readers (toasts, inline alerts, `role="status"` for "Saving… / Saved"). A loading skeleton is `role="status"` with `aria-busy="true"` and an `aria-label`.
 - **Input:** everything works by keyboard; nothing is hover-only; gestures have button alternatives.
