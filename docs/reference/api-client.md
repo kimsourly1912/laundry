@@ -23,10 +23,10 @@ await apiFetch('/auth/sign-in/username', { method: 'POST', body: { username, pas
 
 ## `apiBlob(path, options?)`
 
-`apiFetch` for a file: resolves to the response's bytes as a `Blob` (the studio's Preview PNG). Same errors and session rules.
+`apiFetch` for a file: resolves to the response's bytes as a `Blob` (a saved slip's image in `ServerSlip`). Same errors and session rules.
 
 ```ts
-const png = await apiBlob(`/platform/templates/${id}/preview`, { method: 'POST', body: { design } })
+const png = await apiBlob(`/shop/orders/${id}/slip`)
 ```
 
 ## `ApiError`

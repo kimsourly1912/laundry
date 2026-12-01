@@ -50,7 +50,7 @@ Shop records are always scoped to the active session. Staff remains a reserved r
 |---|---|
 | shop | create, read, update (its details: name, phone, address, currency, D46; attaching templates), suspend |
 | owner | create, reset-password, revoke-sessions |
-| template | read, write: the studio, images, attaching templates to shops ([D31](../decisions.md#d31-the-slip-studio-a-template-is-the-paper-slip); routes come with S1 and step 2) |
+| template | read, write: slip templates, images, activating a version for a shop ([D31](../decisions.md#d31-the-slip-studio-a-template-is-the-paper-slip); routes come with S1 and step 2) |
 
 Rules:
 - **Platform statements never grant shop statements.** A super admin calling `/api/shop/**` gets `403 NO_SHOP`. The platform touches a shop's settings, owner and attached templates through `/api/platform/shops/:shopId/…` (the shop from the path, 404 when missing, audited); **never its orders** (plan §4). The studio's previews and Try it draw made-up values.

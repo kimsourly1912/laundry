@@ -3,7 +3,7 @@ import type { TemplateDetail } from '#shared/contracts/templates'
 import type { SlipDesign } from '#shared/contracts/slip-design'
 
 /**
- * A new template through the API, as the studio makes one (D35): the page draws a plain PNG of
+ * A new template through the API (D35): the page draws a plain PNG of
  * `width` × `height` as the artwork, uploads it and starts the template from it. The page must be
  * signed in as the platform.
  */

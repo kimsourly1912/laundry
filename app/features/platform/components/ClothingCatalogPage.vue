@@ -7,7 +7,7 @@ const group = ref('all')
 const binding = (id: string) => 'data-field="' + id + '"'
 const groups = computed(() => [
   { value: 'all', label: t('platform.clothingCatalog.allGroups') },
-  ...INTAKE_GROUPS.map(value => ({ value, label: t(`studio.html.itemList.groups.${value}`) })),
+  ...INTAKE_GROUPS.map(value => ({ value, label: t(`platform.clothingCatalog.groups.${value}`) })),
 ])
 const entries = computed(() => {
   const needle = search.value.trim().toLowerCase()
@@ -64,7 +64,7 @@ const entries = computed(() => {
               />
             </div>
             <p class="text-sm text-muted">
-              {{ t(`studio.html.itemList.groups.${item.group}`) }}
+              {{ t(`platform.clothingCatalog.groups.${item.group}`) }}
             </p>
             <code class="block text-sm wrap-anywhere text-muted">{{ binding(intakeFieldId(item)) }}</code>
           </li>

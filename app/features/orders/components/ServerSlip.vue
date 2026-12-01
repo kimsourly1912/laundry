@@ -15,7 +15,7 @@ let latest = 0
 async function load() {
   const ticket = ++latest
   try {
-    const blob = await apiFetch<Blob>(props.path, { responseType: 'blob' })
+    const blob = await apiBlob(props.path)
     if (ticket !== latest) return
     if (objectUrl.value) URL.revokeObjectURL(objectUrl.value)
     objectUrl.value = URL.createObjectURL(blob)
