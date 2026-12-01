@@ -271,7 +271,7 @@ Add a decision when a choice has real alternatives or tradeoffs. Don't add one f
 **Consequences.** A shop that wants another currency archives nothing: it needs an empty list, so in practice the currency is chosen before the first price. A shop with more than 300 active prices is refused with `409 PRICE_LIST_FULL`; raise the cap if a real shop needs it.
 
 ## D23. Customers
-**Replaced by D31** (the slip studio). Kept for history.
+**Replaced by D31** (the slip studio). Kept for history. **Phone normalization later dropped:** `libphonenumber-js` is removed; a phone is free digits only (up to 30), stored and shown as typed, with no E.164 or region check.
 
 **Context.** Spec M2.2: search, create, edit, anonymize, phone normalization, one customer per phone in a shop (spec §6, §16). The spec says phones are normalized "on the server" and that a duplicate phone offers the existing customer.
 
@@ -798,7 +798,7 @@ Today totals group stored charges by currency and use the shop's local day. Corr
 
 ## D49. A standalone SVG slip template
 
-The platform defines the owner fields, asks AI to draw SVG with those field keys, and pastes it into Slip Template for review. Draft setup is independent of a shop. A published version freezes the field schema and SVG, and a separate shop activation pins that version. The same SVG renderer produces the paper preview and the saved artwork using bundled Khmer fonts. Private PNG snapshots are reused for saved history and Telegram.
+The platform defines the owner fields, asks AI to draw SVG with those field keys, and pastes it into Templates for review. Draft setup is independent of a shop. A published version freezes the field schema and SVG, and a separate shop activation pins that version. The same SVG renderer produces the paper preview and the saved artwork using bundled Khmer fonts. Private PNG snapshots are reused for saved history and Telegram.
 
 ## D50. One mobile shell for both areas
 
@@ -819,3 +819,62 @@ The platform defines the owner fields, asks AI to draw SVG with those field keys
 - **The editor side by side on wide screens:** brings back a second layout and a breakpoint for one screen.
 
 **Consequences.** The standards in `responsive-layout.md`, `page-patterns.md`, `ui.md` and the review checklist describe the one shell. The platform gets a `/platform/more` page. `ShopShell` merges into `AppShell`. The e2e shell tests check both areas' tabs at phone width.
+
+## D51. The slip template editor says where the template stands
+
+**Owner, 2026-12-01.** A review of the editor after D50 found it hard to follow: **Save draft** showed on a created or published template with nothing to save; the editor and the list showed "Published v1" while the draft had unpublished edits; Publish appeared only on two tabs, disabled without a reason; **Required** hid inside each collapsed field, and a required checkbox had to be ticked on every slip; field errors showed as one message at the top; "Add custom" and "Add preset" (the catalog) looked like two equal choices; the Code tab mixed the prompt, the paste, the problems and the revision, apart from the preview. **This extends D49 and replaces D50's Code · Fields · Preview tabs.**
+
+**Decision.**
+- **Status in the header and the list:** Draft · Published vN · vN · Unpublished changes. The template's detail and list say `unpublishedChanges`: the saved fields or SVG differ from the latest version (the name isn't part of a version).
+- **The action bar follows the state.** Save shows only while there are unsaved edits (and on a new template); Publish v{n} only while the draft differs from the latest version, disabled with its reason as a link to the tab that fixes it; an up-to-date template shows "Version N is published and up to date" and no buttons. Publish saves first and confirms what happens to shops ("Shops on v1 keep it until you activate v2 on their page"). Saves are explicit, not automatic: each one is one versioned, audited write.
+- **A checkbox is never required.** The contract refuses `required: true` on a checkbox; the owner ticks it when it applies. A draft saved before D51 loads it as optional; published versions keep what they froze.
+- **Tabs: Fields · Design · Try it.** Fields: the name, a note that shop name, slip number and date print automatically, and short rows (label, type, Required switch). **Required is set on the row only.** One **Add field** sheet has Custom (label, type) and From catalog (search, tick); tapping a row opens the same sheet to edit or remove the field. **Reorder** turns the rows into Top / Up / Down controls until Done (no drag library: a tap per step works on touch and with a keyboard). Phone and Total leave the type list once the slip has one. A field the schema refuses says so on its row after the first Save or Publish. Design: before an SVG, copy the prompt and paste; after, the paper preview (sample values) comes first, then its problems and Ask AI for changes, then the code: formatted on paste (one element per line, text untouched), no soft wrap, as tall as its content. Try it: the owner's form with the paper pinned above it; out-of-range values show as typed, **Check like Save** also asks for required fields; Sample values / Clear. A tab with problems shows a dot, not a count.
+- **SVG problems in plain words.** Each problem names the field by its label, says what it means for the slip and what to do, and offers the action: **Ask AI to …** adds the precise request to "What should AI change?", **Remove field** when the slip doesn't need a field the SVG has no place for, **Go to Fields** for a field-key problem. The revision prompt keeps the precise technical wording for the AI.
+- **Feedback:** a toast for success; a failure inline at the top, with Reload on a version conflict.
+
+**Alternatives.**
+- **Autosave:** removes Save but writes a version and an audit row every few seconds, and a conflict appears mid-typing.
+- **A required checkbox as "must be ticked":** no shop field works that way; the owner would be blocked at the counter.
+- **Fields edited in place (accordion):** a long list of open panels on a phone, and the Required switch still one tap away.
+
+**Consequences.** `SvgTemplateDetail` and `SvgTemplateListItem` gain `unpublishedChanges`. The editor's sheets use `UDrawer` directly until the overlay wrappers exist (current-state → Open questions).
+
+## D52. Versions and the shops on them
+
+**Owner, 2026-12-01.** After publishing a new version, the owner's shop still used the earlier one and nothing said so: the Templates list and editor showed only the latest version; nowhere listed earlier versions or which shops used them; a shop's page offered only each template's latest version, so a shop couldn't go back to an earlier one; the Shops list said nothing about slips. The model was right (D49: a published version is frozen, a shop pins one, publishing moves no shop); its screens didn't show it. **This extends D49 and D51.**
+
+**Decision.**
+- **Publishing never moves a shop**, as before, and now says so: the Publish dialog lists the shops on this template with their versions; the success message counts those on earlier versions and links to Versions.
+- **The editor's fourth tab, Versions:** every published version, newest first, its date, and its shops (links to their pages). **View** shows a version read-only (paper with sample values, fields). **Copy to editor** makes that version's fields and SVG the working copy, unsaved. **Move these shops to vLatest** confirms, naming the shops, and moves them in one write.
+- **Moving shops is one batch** (`PUT /api/platform/slip-templates/:id/versions/:versionId/shops`, `{ template: ['write'], shop: ['update'] }`): each shop sends the version it was read on; a shop changed meanwhile stops the whole move (409) and no shop moves.
+- **Rollback:** any published version of a live template may be activated, an earlier one included. The shop's **Paper slip** card says when a newer version exists (**Activate vN**) and **Change template or version** opens one sheet: template (searchable), versions newest first with Current / Latest, View, and a sentence saying what happens before **Activate vN**. The card's Activate vN opens the same sheet with that version chosen, so every change is confirmed the same way.
+- **The Shops list** shows each shop's slip: none yet (warning), its template and version, or a newer one available.
+- **Separate steps, not "publish and move":** check a new version on one shop before moving the rest.
+- **The template's name stays live:** a version shows its template's current name. Slips print the shop's name, not the template's, so renaming changes no slip.
+- **Reads of activations are the platform's own setting** (which version each shop uses, by shop name), not shop data: the platform still never reads a shop's slips, customers or orders.
+
+**Alternatives.**
+- **Move shops when publishing (a switch in the dialog):** one tap fewer, but a mistake reaches every counter at once.
+- **Freeze the template name with each version:** a migration and a second name to explain, for a name no slip prints.
+- **Drag a shop between versions:** a drag library for a list with a few shops.
+
+**Consequences.** New routes: a template's versions, one version, the shop move, and the Shops list's statuses (`GET /api/platform/slip-templates/shop-status?shopIds=`). `ActiveSvgTemplate` gains `templateId` and `latest`. Tests cover two shops (moving one never moves the other), a stale move stopping every shop, rollback, and a version of another template answering 404.
+
+## D53. The owner's form in counter order
+
+**Owner, 2026-12-01.** The slip form was one list in template order, every field a row with the same look: an empty count showed a blank box between − and +, ticks and text looked like any other row, and nothing said how much had been entered. The catalog and the Add field sheet already group items (By weight, Tops, Bottoms…); the form should read the same way. **This extends D47–D49 for the owner's New slip and the template editor's Try it, which share one form.**
+
+**Decision.**
+- **Sections in counter order, worked out from what each field is:** Customer (phone and custom text fields) · the catalog groups in catalog order (By weight, Tops, Bottoms, Dresses and formal wear, Small items, Bedding, Bath and home, Other things) · Other items (custom counts) · Services (checkboxes) · Notes (the catalog's text items) · Total. A custom weight goes to By weight. Older slip designs' choices and Paid go to More. Within a section, the template's order. Empty sections don't show. No template change: every published version gets it.
+- **Counts are tiles,** two per row: the label, a full-width − / + with the number between (a dash when empty, typing allowed), highlighted once counted, red with its message on a problem.
+- **Weights move by 0.5 kg** with − / +.
+- **Services are chips** you tap on and off (`aria-pressed`).
+- **Running totals:** each laundry section's header shows what's entered ("4 pcs", "3.5 kg"); the action bar shows the slip's ("6 pcs · 3.5 kg") beside Preview, to check against the bag. A section with a problem turns its header red; Preview focuses the first problem **in page order**.
+- **One form, `SlipFillForm`,** for New slip and Try it.
+
+**Alternatives.**
+- **The admin picks each field's section:** more control, but a field property every template must store and older versions lack. Add it only when a real template needs a field elsewhere (a custom "Remark" text lands in Customer).
+- **Collapsed sections:** shop templates have 10–25 fields; a tap per section costs more than it saves.
+- **Rows for counts:** the long list this replaces.
+
+**Consequences.** `fillSections` and `fillTotals` (slip-fill) decide the order and the totals, with unit tests. `SlipFieldEditor` takes `layout: 'row' | 'tile' | 'chip'`; `SlipCountInput` takes `step` and `block`.

@@ -4,6 +4,7 @@
  * the field being filled below it, and Back / Next through the fill order. Labels are the platform's
  * own text, Khmer or English (D36). The studio's Try it shows this same component.
  */
+import { digitsOnly } from '#shared/contracts/phone'
 import type { SlipDesign, SlipShop } from '#shared/contracts/slip-design'
 import type { SlipText } from '#shared/slip/text'
 import type { FillProblem, FillProblems, SlipFill } from '#shared/slip/values'
@@ -215,13 +216,13 @@ defineExpose({ validate })
         v-else-if="step.kind === 'phone'"
         :model-value="fill.phone"
         type="tel"
-        inputmode="tel"
+        inputmode="numeric"
         autocomplete="off"
         class="w-full"
-        placeholder="012 345 678"
+        placeholder="012345678"
         :aria-label="stepLabel"
         data-testid="fill-phone"
-        @update:model-value="fill = { ...fill, phone: String($event) }"
+        @update:model-value="fill = { ...fill, phone: digitsOnly(String($event)) }"
       />
       <UInput
         v-else-if="step.kind === 'amount'"

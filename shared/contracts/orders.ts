@@ -45,7 +45,7 @@ export const createOrderSchema = v.strictObject({
     v.record(keySchema, slipValueSchema),
     v.check(values => Object.keys(values).length <= MAX_ELEMENTS + MAX_GROUPS, 'Too many values'),
   ),
-  /** As typed (`012 345 678`); stored as E.164. Empty when the slip has none. */
+  /** Digits only (`012345678`), stored as typed. Empty when the slip has none. */
   phone: v.pipe(v.string(), v.trim(), v.maxLength(30, 'At most 30 characters')),
   /** Minor units of the shop's currency, as the owner typed it; `null` when empty. */
   amount: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(AMOUNT_MAX))),

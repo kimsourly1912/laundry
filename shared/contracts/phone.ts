@@ -1,32 +1,28 @@
-import { parsePhoneNumberFromString } from 'libphonenumber-js/min'
 import * as v from 'valibot'
 
 /**
- * Phone numbers (spec §6): stored in E.164, read as typed in Cambodia (region KH) — `012 345 678`,
- * `+855 12 345 678` and `855 12345678` are one number, `+85512345678`. The server runs this schema;
- * the app runs it too for its messages.
+ * Phone numbers are free-form digits: any country, any length up to 30, stored and shown as typed.
+ * The only rule is "digits only"; there is no country check or reformatting.
  */
 
-export const DEFAULT_PHONE_REGION = 'KH'
+export const PHONE_MAX_LENGTH = 30
 
-/** E.164 for a valid number, else `null`. */
-export function toE164(text: string): string | null {
-  const parsed = parsePhoneNumberFromString(text, DEFAULT_PHONE_REGION)
-  return parsed?.isValid() ? parsed.number : null
+/** Drops every character that is not a digit — for the input's `update:model-value`. */
+export function digitsOnly(text: string): string {
+  return text.replace(/\D/g, '')
 }
 
-/** `012 345 678` for a Cambodian number, the international form for another country's. */
-export function formatPhone(e164: string): string {
-  const parsed = parsePhoneNumberFromString(e164)
-  if (!parsed) return e164
-  return parsed.country === DEFAULT_PHONE_REGION ? parsed.formatNational() : parsed.formatInternational()
+/** The trimmed digits when `text` is only digits, else `null`. */
+export function toPhone(text: string): string | null {
+  const phone = text.trim()
+  return /^\d+$/.test(phone) && phone.length <= PHONE_MAX_LENGTH ? phone : null
 }
 
-/** An optional phone: blank is none (`null`); anything else must be a valid number, stored as E.164. */
+/** An optional phone: blank is none (`null`); anything else must be digits only. */
 export const optionalPhoneSchema = v.pipe(
   v.string(),
   v.trim(),
-  v.maxLength(30, 'At most 30 characters'),
-  v.check(text => !text || toE164(text) !== null, 'Not a valid phone number'),
-  v.transform(text => (text ? toE164(text) : null)),
+  v.maxLength(PHONE_MAX_LENGTH, 'At most 30 characters'),
+  v.check(text => !text || toPhone(text) !== null, 'Digits only'),
+  v.transform(text => text || null),
 )

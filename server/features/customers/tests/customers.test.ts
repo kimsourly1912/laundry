@@ -39,22 +39,22 @@ function refusal(promise: Promise<unknown>) {
 const order = (customerId: string | null) => createOrder(db, a, { input: { templateVersionId: versionId, customerId, values: { shirt: 1 }, phone: '', amount: 3000, paid: false }, key: newId() })
 
 describe('customers', () => {
-  it('adds one with a phone in E.164; finds by phone (exact) or part of the name', async () => {
-    const dara = await createCustomer(db, a, { name: 'Dara', phone: '+85512345678' })
+  it('adds one with a digits-only phone; finds by phone (exact) or part of the name', async () => {
+    const dara = await createCustomer(db, a, { name: 'Dara', phone: '012345678' })
     await createCustomer(db, a, { name: 'Sokha', phone: null })
-    expect(dara).toMatchObject({ name: 'Dara', phone: '+85512345678', version: 1 })
+    expect(dara).toMatchObject({ name: 'Dara', phone: '012345678', version: 1 })
     const names = async (search?: string) => (await listCustomers(db, a, { page: 1, pageSize: 20, search })).items.map(item => item.name)
     expect(await names()).toEqual(['Dara', 'Sokha'])
-    expect(await names('012 345 678')).toEqual(['Dara'])
+    expect(await names('012345678')).toEqual(['Dara'])
     expect(await names('ok')).toEqual(['Sokha'])
-    expect(await names('099 999 999')).toEqual([])
+    expect(await names('099999999')).toEqual([])
     expect(await db.select({ action: auditEvents.action, data: auditEvents.data }).from(auditEvents)).toEqual([{ action: 'customer.create', data: null }, { action: 'customer.create', data: null }])
   })
 
   it('one customer per phone in a shop; the other shop may have the same phone', async () => {
-    await createCustomer(db, a, { name: 'Dara', phone: '+85512345678' })
-    expect(await refusal(createCustomer(db, a, { name: 'Other', phone: '+85512345678' }))).toBe('409 PHONE_TAKEN')
-    expect((await createCustomer(db, b, { name: 'Dara', phone: '+85512345678' })).name).toBe('Dara')
+    await createCustomer(db, a, { name: 'Dara', phone: '012345678' })
+    expect(await refusal(createCustomer(db, a, { name: 'Other', phone: '012345678' }))).toBe('409 PHONE_TAKEN')
+    expect((await createCustomer(db, b, { name: 'Dara', phone: '012345678' })).name).toBe('Dara')
     // Without a phone, two may share a name.
     await createCustomer(db, a, { name: 'Dara', phone: null })
   })

@@ -63,14 +63,15 @@ const links: ShellLink[] = [
 
 **More** (`<MorePage>`): the area's other pages (`links`) and Account as one list, Appearance (`UColorModeSelect`), the default slot for the area's own sections, and Sign out last. `pages/more.vue` passes Paper slips and the support card; `pages/platform/more.vue` passes nothing.
 
-**Action bar** (`<BottomBar>`, [responsive-layout → Page anatomy](../standards/responsive-layout.md#5-page-anatomy)): a page's primary action in thumb reach, fixed to the bottom inside the column with the safe-area inset. On a level-1 page it docks above the tab bar (`[data-bottom-bar]` in `tailwind.css`). One per page; put `<BottomBarSpacer />` last in the body so nothing hides behind it.
+**Action bar** (`<BottomBar>`, [responsive-layout → Page anatomy](../standards/responsive-layout.md#5-page-anatomy)): a page's primary action in thumb reach. Put it in the `UDashboardPanel`'s `#footer` slot: it sits in the page's flow below the scrolling body, so on a level-1 page it is directly above the tab bar and on a level-2 page at the bottom of the screen, and the body always ends above it with no spacer. `AppShell` stacks the page, the tab bar and the safe-area inset in one screen-high column; nothing is fixed over the page. One per page.
 
 ```vue
-<BottomBar>
-  <UButton :label="t('common.actions.back')" color="neutral" variant="ghost" @click="back" />
-  <UButton type="submit" :label="t('orders.order.nextSlip')" />
-</BottomBar>
-<BottomBarSpacer />
+<template #footer>
+  <BottomBar>
+    <UButton :label="t('common.actions.back')" color="neutral" variant="ghost" @click="back" />
+    <UButton type="submit" :label="t('orders.order.nextSlip')" />
+  </BottomBar>
+</template>
 ```
 
 ## Language

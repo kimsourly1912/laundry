@@ -64,10 +64,10 @@ describe('the app shell', () => {
     const tabs = page.getByRole('navigation', { name: 'Main navigation' })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     await tabs.getByRole('link', { name: 'Catalog' }).click()
-    await page.getByRole('searchbox', { name: 'Search clothes or field keys' }).fill('shirt_count')
-    await page.getByText('data-field="shirt_count"', { exact: true }).waitFor()
+    await page.getByRole('searchbox', { name: 'Search' }).fill('shirt_count')
+    await page.getByText('shirt_count', { exact: true }).waitFor()
     await tabs.getByRole('link', { name: 'Templates' }).click()
-    await page.getByRole('link', { name: 'Create slip template' }).first().waitFor()
+    await page.getByRole('link', { name: 'Create', exact: true }).first().waitFor()
 
     // More holds the account; a level-2 page has Back and no tabs.
     await tabs.getByRole('link', { name: 'More' }).click()

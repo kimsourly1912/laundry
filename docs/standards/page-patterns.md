@@ -89,10 +89,10 @@ Telegram QR
 **An editor with several views** (the slip template editor) puts a `UTabs` segmented control at the top of the body, one view at a time, the view in the URL:
 
 ```
-[←]  Template name                   [⋮]
-[  Code  |  Fields  |  Preview  ]
+[←]  Edit                [v1 · Unpublished changes]
+[  Fields  |  Design  |  Try it  ]
 … the chosen view …
-[        Save draft         ]   ← action bar
+Fix the SVG problems…   [Save] [Publish v2]   ← action bar: only what applies
 ```
 
 - **Heading block:** record title (`h2`), status badges, one summary line.

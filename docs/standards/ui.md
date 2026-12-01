@@ -22,7 +22,7 @@ The main device is **a phone at the shop counter** ([responsive-layout](./respon
 
 ## 2. Color tokens
 
-The palette is set once in `app.config.ts` (`primary`, `neutral`). Laundry's colors are not chosen yet; changing them is a one-line change there. Use **semantic** colors only.
+The palette is set once in `app.config.ts` (`primary`, `neutral`). Laundry uses `blue` primary and `slate` neutral; `tailwind.css` sets the light shades (primary and info 600, success and warning 800, error 700; dark keeps 400), each measured at 4.5:1 or better against its text and surfaces. Use **semantic** colors only.
 
 | Role | Use |
 |---|---|
@@ -45,7 +45,7 @@ Surfaces: `bg-default` for the page, cards and overlays; `bg-elevated` (`/25`–
 - **A role keeps its meaning app-wide.** A screen never uses `warning` for decoration or `primary` for emphasis.
 - **Color is never the only signal.** Status also has text (§10).
 - **Light and dark mode both work.** Everything uses semantic tokens. Light by default; the user can switch.
-- **Contrast is measured** when the palette is chosen: light-mode text shades of each semantic color may need a darker `--ui-<color>` in `tailwind.css` to reach 4.5:1 (NUK needed this for amber, warning, success, error and info).
+- **Contrast is measured** whenever the palette changes, for every pairing Nuxt UI makes (solid, text on surfaces, subtle tint). The current shades and ratios are in `app/assets/css/tailwind.css`.
 
 ## 3. Spacing
 
@@ -87,7 +87,7 @@ Use Nuxt UI's `--ui-radius`. Don't set `rounded-*` on Nuxt UI components. Plain 
 - **Make a target large by its content:** a record's row is one link holding its name and meta line, which is naturally 44px or taller ([page-patterns → Row composition](./page-patterns.md#row-composition)).
 - **A choice among a few options** (service type, paid / not paid) is a `variant="card"` `URadioGroup`: the whole row is the target.
 - Adjacent targets keep at least `gap-2` between them.
-- **Quantities and weights** use a control that opens the right keyboard (`inputmode="decimal"` for kg, a stepper for pieces). Decided with the first order form (M2.3).
+- **Quantities and weights** use a stepper (− / +) with `inputmode="none"`, so tapping the box on a phone does not open the keyboard; a physical keyboard can still type. Piece counts and kg (0.5 steps) both use it.
 
 ## 7. Icons
 

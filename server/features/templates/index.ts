@@ -5,4 +5,4 @@ export { getImage, imageBytes, listImages, renderFilledPaperDraft, renderFilledS
 export { orderableVersion, orderableVersionGuards, orderTemplateImage, orderTemplates, setDefaultTemplate, templateSampleSvg, versionImage, versionsById } from './shop-templates.service'
 export type { OrderableVersion } from './shop-templates.service'
 export { templateChangedForOrder } from './templates.errors'
-export { activateSvgTemplate, createSvgTemplate, getShopActiveSvg, getSvgTemplate, listSvgTemplates, publishSvgTemplate, updateSvgTemplate } from './svg-templates.service'
+export { activateSvgTemplate, createSvgTemplate, getShopActiveSvg, getSvgTemplate, getSvgVersion, listSvgTemplates, listSvgVersions, moveShopsToVersion, publishSvgTemplate, shopSlipStatuses, updateSvgTemplate } from './svg-templates.service'

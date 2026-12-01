@@ -44,6 +44,11 @@ describe('locales', () => {
     expect([...en].filter(([, text]) => !text.trim()).map(([key]) => key)).toEqual([])
   })
 
+  // vue-i18n refuses a message that looks like HTML (`<svg`): the page fails to load its strings.
+  it('no angle brackets', () => {
+    expect([...en].filter(([, text]) => /[<>]/.test(text)).map(([key]) => key)).toEqual([])
+  })
+
   it('every key the code names exists', () => {
     expect([...usedKeys()].filter(key => !en.has(key))).toEqual([])
   })

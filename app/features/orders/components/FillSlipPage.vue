@@ -5,13 +5,13 @@ import { svgTemplateFields } from '#shared/slip/svg-template-design'
 import { imagesOf } from '#shared/slip/svg'
 import type { SlipFill } from '#shared/slip/values'
 import { checkFill } from '#shared/slip/values'
-import { emptyFill, fillData, fillSteps, problemKey, useSlipText } from '~/features/slip-fill'
+import { emptyFill, fillData, fillSteps, fillTotals, problemKey, useSlipText } from '~/features/slip-fill'
 import { useShopSettings } from '~/features/shop-settings'
 import { useOrderTemplates } from '../composables/useOrderTemplates'
 import { carryFill, serverProblems, shopToday, startingTemplate, toCreateRequest } from '../utils/order-form'
 import type { prepareHtmlDraft } from '../utils/render-draft'
 import SlipDraftPreview from './SlipDraftPreview.vue'
-import SlipFieldEditor from './SlipFieldEditor.vue'
+import SlipFillForm from './SlipFillForm.vue'
 
 const { t, te } = useI18n()
 const route = useRoute()
@@ -43,6 +43,11 @@ const templateItems = computed(() => (templates.data.value ?? []).map(item => ({
 const steps = computed(() => template.value ? fillSteps(template.value.design) : [])
 
 const fill = ref<SlipFill>(emptyFill())
+/** "6 pcs · 3.5 kg" in the action bar, once something is counted. */
+const summary = computed(() => {
+  const { pieces, kg } = fillTotals(steps.value, fill.value)
+  return [pieces ? t('slipFill.pieces', { count: pieces }, pieces) : '', kg ? t('slipFill.kilograms', { count: kg }) : ''].filter(Boolean).join(' · ')
+})
 const showProblems = ref(false)
 const serverErrors = ref<Record<string, string>>({})
 const slipUpdated = ref(false)
@@ -133,12 +138,13 @@ watch(fill, (next, before) => {
 })
 onBeforeUnmount(clearPreview)
 
+/** The first field with a problem in page order (the form's sections, D53), focused and in view. */
 async function focusProblem() {
-  const first = steps.value.find(step => problems.value[problemKey(step)] || serverErrors.value[problemKey(step)])
-  if (!first) return
+  const withProblem = new Set(steps.value.filter(step => problems.value[problemKey(step)] || serverErrors.value[problemKey(step)]).map(step => step.key))
+  if (!withProblem.size) return
   await nextTick()
-  const field = Array.from(form.value?.querySelectorAll<HTMLElement>('[data-field]') ?? []).find(element => element.dataset.field === first.key)
-  const control = field?.querySelector<HTMLElement>('input:not([type="hidden"]), [role="checkbox"], [role="radio"]')
+  const field = Array.from(form.value?.querySelectorAll<HTMLElement>('[data-field]') ?? []).find(element => withProblem.has(element.dataset.field ?? ''))
+  const control = field?.querySelector<HTMLElement>('input:not([type="hidden"]), [role="checkbox"], [role="radio"], button[aria-pressed]')
   control?.focus()
   field?.scrollIntoView({ block: 'nearest' })
 }
@@ -245,6 +251,8 @@ async function submit() {
 
 const ready = computed(() => templates.data.value && settings.data.value && (!replacementId || original.data.value))
 const loadError = computed(() => templates.error.value ?? settings.error.value ?? original.error.value)
+/** The action bar shows with the slip form: loaded, a slip chosen, and not correcting a voided slip. */
+const showActions = computed(() => !loadError.value && ready.value && !!template.value && original.data.value?.status !== 'cancelled')
 function retryLoad() {
   if (templates.error.value) void templates.refresh()
   if (settings.error.value) void settings.refresh()
@@ -330,14 +338,9 @@ function retryLoad() {
               ref="form"
               :key="template.versionId"
               :inert="rendering"
-              class="divide-y divide-default rounded-lg border border-default"
-              data-testid="slip-form"
             >
-              <SlipFieldEditor
-                v-for="step in steps"
-                :key="step.key"
+              <SlipFillForm
                 v-model="fill"
-                :selected-key="step.key"
                 :design="template.design"
                 :currency="shop.currency"
                 :problems="problems"
@@ -372,40 +375,48 @@ function retryLoad() {
               :url="previewUrl"
             />
           </section>
-          <BottomBar v-if="template">
-            <template v-if="previewing">
-              <UButton
-                :label="t('orders.preview.edit')"
-                color="neutral"
-                variant="outline"
-                :disabled="save.pending.value"
-                data-testid="edit-slip"
-                @click="clearPreview"
-              />
-              <UButton
-                :label="t('orders.new.save')"
-                icon="i-lucide-check"
-                class="flex-1"
-                block
-                :loading="save.pending.value"
-                data-testid="save-slip"
-                @click="submit"
-              />
-            </template>
-            <UButton
-              v-else
-              :label="t('orders.preview.title')"
-              icon="i-lucide-scan-eye"
-              block
-              :loading="rendering || (!assetsReady && !assetError)"
-              :disabled="!assetsReady"
-              data-testid="preview-slip"
-              @click="openPreview"
-            />
-          </BottomBar>
-          <BottomBarSpacer v-if="template" />
         </template>
       </div>
+    </template>
+
+    <template #footer>
+      <BottomBar v-if="showActions">
+        <template v-if="previewing">
+          <UButton
+            :label="t('orders.preview.edit')"
+            color="neutral"
+            variant="outline"
+            :disabled="save.pending.value"
+            data-testid="edit-slip"
+            @click="clearPreview"
+          />
+          <UButton
+            :label="t('orders.new.save')"
+            icon="i-lucide-check"
+            :loading="save.pending.value"
+            data-testid="save-slip"
+            @click="submit"
+          />
+        </template>
+        <template v-else>
+          <!-- What's entered so far, to check against the bag before Preview (D53). -->
+          <p
+            v-if="summary"
+            class="mr-auto text-sm font-medium text-highlighted tabular-nums"
+            data-testid="slip-summary"
+          >
+            {{ summary }}
+          </p>
+          <UButton
+            :label="t('orders.preview.title')"
+            icon="i-lucide-scan-eye"
+            :loading="rendering || (!assetsReady && !assetError)"
+            :disabled="!assetsReady"
+            data-testid="preview-slip"
+            @click="openPreview"
+          />
+        </template>
+      </BottomBar>
     </template>
   </UDashboardPanel>
 </template>

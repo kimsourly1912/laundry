@@ -145,11 +145,8 @@ async function onSubmit(event: FormSubmitEvent<NewShopForm>) {
             name="owner.password"
             required
           >
-            <UInput
+            <TemporaryPasswordInput
               v-model="state.owner.password"
-              autocomplete="new-password"
-              autocapitalize="none"
-              spellcheck="false"
               class="w-full"
             />
           </UFormField>

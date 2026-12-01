@@ -62,7 +62,7 @@ A level-2 page never shows the tabs: leaving it is Back. Back returns to the pag
 
 ### The tab bar
 
-- **Fixed to the bottom**, inside the column, with `env(safe-area-inset-bottom)` padding. Each tab has an icon **and** a label; the current one is `primary` with `aria-current="page"`.
+- **At the bottom of the screen**, inside the column, above the safe-area inset; the page above it ends at its top edge. Each tab has an icon **and** a label; the current one is `primary` with `aria-current="page"`.
 - **3–5 tabs.** The last is always **More**.
 - **The tabs per area**, each from its feature's `navigation.ts`, collected by the layout:
 
@@ -83,20 +83,20 @@ UDashboardPanel
 │  ├─ UDashboardNavbar      Back (level 2) · title · right: the ONE app-bar action
 │  └─ UDashboardToolbar     optional: search · filters
 ├─ #body                     view tabs · status tabs · page-wide alerts · content
-└─ <BottomBar>               optional: the task's primary action
+└─ #footer → <BottomBar>    optional: the task's primary action
 ```
 
 - **Where the primary action goes.** Creating a record from an index ("New shop") is the app bar's right action, labelled. Finishing a task on the page (Preview slip, Save slip, Save changes) is the **action bar**, full width, in thumb reach. A page has one primary action, in one of the two places.
 - **App bar action:** labelled. Icon-only (with `aria-label`) only when the label can't fit at 320px.
 - **Toolbars never scroll sideways.** Search takes its own full line; filters wrap below. More than two filters → one **Filters** button (with the active count) opening a bottom sheet with Clear and Apply, writing the same URL query.
 - **Body order:** view tabs → status tabs → page-wide alerts (suspended, conflict) → content. An alert about one row sits on that row.
-- **One action bar at a time**: `<BottomBar>` with `<BottomBarSpacer />` last in the body ([reference → app shell](../reference/app-shell.md#layouts-and-navigation)). On a level-1 page it sits directly above the tab bar; on a level-2 page, at the bottom of the screen. It holds ordinary Nuxt UI buttons. Overlays use their own footer, not this bar.
+- **One action bar at a time**: `<BottomBar>` in the panel's `#footer` slot ([reference → app shell](../reference/app-shell.md#layouts-and-navigation)). On a level-1 page it sits directly above the tab bar; on a level-2 page, at the bottom of the screen. It holds ordinary Nuxt UI buttons at their content width, right-aligned; the bar is as tall as its content. Overlays use their own footer, not this bar.
 
 ## 6. Sticky and fixed elements
 
 Sticky or fixed controls never cover the focused field or the last content:
 - Only the app bar and toolbar stick to the top; only the action bar and the tab bar to the bottom.
-- The body has bottom padding equal to whatever is fixed at the bottom (tab bar, action bar, both), and the scroll container has matching `scroll-padding-bottom`, so keyboard focus is never hidden behind a bar (WCAG 2.4.11). The shell and `<BottomBarSpacer />` own this; pages don't add their own.
+- Nothing is fixed over the page: `AppShell` is one screen-high column of the page, the tab bar and the safe-area inset, and the action bar is the panel's footer. The scrolling body ends above every bar, whatever its height, so the last content and keyboard focus are never hidden behind one (WCAG 2.4.11). Pages add no bottom padding or spacers of their own.
 - **The on-screen keyboard:** the page shrinks above it (`interactive-widget=resizes-content`), so the action bar stays in reach while typing. In full-screen overlays, Save sits in the overlay footer.
 
 ## 7. Patterns at a glance

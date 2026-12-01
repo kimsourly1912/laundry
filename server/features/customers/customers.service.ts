@@ -1,7 +1,7 @@
 import type { Page } from '#shared/contracts/common'
 import { toPage } from '#shared/contracts/common'
 import type { CreateCustomerInput, Customer, CustomerListQuery } from '#shared/contracts/customers'
-import { toE164 } from '#shared/contracts/phone'
+import { toPhone } from '#shared/contracts/phone'
 import type { Db } from '#server/utils/batch'
 import { isUniqueViolation } from '#server/utils/batch'
 import { newId } from '#server/utils/ids'
@@ -30,7 +30,7 @@ async function getCustomer(db: Db, actor: ShopActor, customerId: string): Promis
 /** `search` that reads as a phone matches the phone exactly; anything else, part of the name. */
 export async function listCustomers(db: Db, actor: ShopActor, query: CustomerListQuery): Promise<Page<Customer>> {
   const { search, page, pageSize } = query
-  const phone = search ? toE164(search) ?? undefined : undefined
+  const phone = search ? toPhone(search) ?? undefined : undefined
   const { rows, total } = await repo.listCustomers(db, actor.shopId, { page, pageSize, phone, name: phone ? undefined : search })
   return toPage(rows.map(toCustomer), query, total)
 }

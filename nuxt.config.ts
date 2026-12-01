@@ -67,7 +67,7 @@ const RATE_LIMITS = [
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
-  modules: ['@nuxt/eslint', '@nuxt/ui', '@nuxt/test-utils/module', '@nuxthub/core', '@nuxtjs/better-auth', '@nuxt/a11y', '@nuxtjs/i18n'],
+  modules: ['@nuxt/eslint', '@vueuse/nuxt', '@nuxt/ui', '@nuxt/test-utils/module', '@nuxthub/core', '@nuxtjs/better-auth', '@nuxt/a11y', '@nuxtjs/i18n'],
   $env: {
     // `--envName staging` replaces `$production` (one environment block applies), so the security
     // headers are repeated here. The production block is named `prod`, never `production`: without

@@ -52,6 +52,7 @@ describe('shopDetailsFormSchema', () => {
   it.each([
     ['no name', { name: ' ' }],
     ['letters in the phone', { phone: '012 abc' }],
+    ['spaces in the phone', { phone: '012 345 678' }],
     ['an address over 200 characters', { address: 'a'.repeat(201) }],
   ])('refuses %s, like the contract', (_case, change) => {
     const details = { ...toShopDetailsForm(saved), ...change }

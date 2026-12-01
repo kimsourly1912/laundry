@@ -18,7 +18,7 @@ const today = useApiQuery('orders:today', () => apiFetch<TodaySlips>('/shop/orde
       <div class="space-y-4">
         <UButton
           v-if="can('order:create')"
-          :label="t('orders.new.title')"
+          :label="t('common.actions.create')"
           icon="i-lucide-plus"
           to="/"
           block

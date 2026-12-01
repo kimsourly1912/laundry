@@ -1,148 +1,205 @@
 <script setup lang="ts">
-import { intakeFieldId, INTAKE_ITEMS } from '#shared/html-slip/items'
-import type { IntakeKind } from '#shared/html-slip/items'
-import { SVG_FIELD_TYPES } from '#shared/contracts/svg-slip-template'
+/**
+ * The template's owner fields, in fill order (D51). A row shows the label, the type and the Required
+ * switch; tapping it opens the field's sheet. Reorder turns the rows into up/down controls, one tap
+ * per step, until Done. A field the schema refuses says so on its row.
+ */
 import type { SvgSlipField } from '#shared/contracts/svg-slip-template'
+import SvgFieldSheet from './SvgFieldSheet.vue'
 
+defineProps<{
+  /** A message per field index, shown on its row. */
+  problems: Record<number, string>
+  /** A problem of the list as a whole (two fields with one key). */
+  listProblem?: string
+  readonly?: boolean
+}>()
 const fields = defineModel<SvgSlipField[]>({ required: true })
 const { t } = useI18n()
-const selected = ref<string>()
-const types = computed(() => SVG_FIELD_TYPES.map(value => ({ value, label: t(`svgTemplates.types.${value}`) })))
-const typeByIntake: Record<IntakeKind, SvgSlipField['type']> = {
-  count: 'whole_number', weight: 'weight', checkbox: 'checkbox', text: 'text',
-}
-const catalog = computed(() => INTAKE_ITEMS.filter(item => !fields.value.some(field => field.catalogKey === item.key))
-  .map(item => ({ value: item.key, label: item.label })))
+const sheetOpen = ref(false)
+const sheetIndex = ref<number>()
+const reordering = ref(false)
+/** The row just moved: it keeps a highlight so the eye can follow it. */
+const moved = ref<string>()
 
-function addCatalog() {
-  const item = INTAKE_ITEMS.find(item => item.key === selected.value)
-  if (!item || fields.value.length >= 60) return
-  fields.value.push({ key: intakeFieldId(item), label: item.label, type: typeByIntake[item.kind], required: false, catalogKey: item.key })
-  selected.value = undefined
+function openSheet(index?: number) {
+  sheetIndex.value = index
+  sheetOpen.value = true
 }
 
-function addField() {
-  fields.value.push({ key: '', label: '', type: 'text', required: false })
+function setRequired(index: number, required: boolean) {
+  const field = fields.value[index]
+  if (field) fields.value.splice(index, 1, { ...field, required })
 }
 
-function move(index: number, by: -1 | 1) {
-  const other = fields.value[index + by]
-  const current = fields.value[index]
-  if (!other || !current) return
-  fields.value.splice(Math.min(index, index + by), 2, ...(by === -1 ? [current, other] : [other, current]))
+function move(index: number, to: number) {
+  const [field] = fields.value.splice(index, 1)
+  if (!field) return
+  const target = Math.max(0, Math.min(fields.value.length, to))
+  fields.value.splice(target, 0, field)
+  moved.value = field.key
 }
+
+watch(() => fields.value.length, (length) => {
+  if (length < 2) reordering.value = false
+})
 </script>
 
 <template>
   <section
-    class="space-y-4"
+    class="space-y-3"
     :aria-label="t('svgTemplates.fields')"
   >
-    <div class="flex flex-wrap items-end gap-2">
-      <UFormField
-        :label="t('svgTemplates.catalog')"
-        class="min-w-48 flex-1"
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 class="whitespace-nowrap text-sm font-medium text-highlighted">
+        {{ t('svgTemplates.fieldsCount', { count: fields.length }) }}
+      </h2>
+      <div
+        v-if="!readonly"
+        class="flex flex-wrap gap-2"
       >
-        <USelectMenu
-          v-model="selected"
-          :items="catalog"
-          value-key="value"
-          :placeholder="t('svgTemplates.chooseCatalog')"
-          class="w-full"
+        <UButton
+          v-if="fields.length > 1"
+          :label="t(reordering ? 'svgTemplates.done' : 'svgTemplates.reorder')"
+          :icon="reordering ? 'i-lucide-check' : 'i-lucide-arrow-up-down'"
+          color="neutral"
+          :variant="reordering ? 'solid' : 'soft'"
+          @click="reordering = !reordering; moved = undefined"
         />
-      </UFormField>
-      <UButton
-        :label="t('svgTemplates.addCatalog')"
-        color="neutral"
-        variant="outline"
-        :disabled="!selected || fields.length >= 60"
-        @click="addCatalog"
-      />
-      <UButton
-        :label="t('svgTemplates.addCustom')"
-        color="neutral"
-        variant="outline"
-        :disabled="fields.length >= 60"
-        @click="addField"
-      />
+        <UButton
+          v-if="!reordering"
+          :label="t('svgTemplates.addField')"
+          icon="i-lucide-plus"
+          color="neutral"
+          variant="outline"
+          @click="openSheet()"
+        />
+      </div>
     </div>
+
     <p
-      v-if="!fields.length"
+      v-if="reordering"
       class="text-sm text-muted"
     >
-      {{ t('svgTemplates.fieldsHint') }}
+      {{ t('svgTemplates.reorderHint') }}
     </p>
-    <ol
+    <p
       v-else
-      class="space-y-3"
+      class="flex items-start gap-2 text-sm text-muted"
+    >
+      <UIcon
+        name="i-lucide-sparkles"
+        class="mt-0.5 size-4 shrink-0"
+      />
+      {{ t('svgTemplates.systemFields') }}
+    </p>
+
+    <UAlert
+      v-if="listProblem"
+      color="error"
+      variant="subtle"
+      icon="i-lucide-circle-alert"
+      :title="listProblem"
+    />
+
+    <UEmpty
+      v-if="!fields.length"
+      icon="i-lucide-list-plus"
+      :title="t('svgTemplates.fieldsEmpty')"
+      :description="t('svgTemplates.fieldsHint')"
+    />
+    <TransitionGroup
+      v-else
+      tag="ol"
+      move-class="transition-transform duration-200 motion-reduce:transition-none"
+      class="divide-y divide-default overflow-hidden rounded-lg border border-default"
     >
       <li
         v-for="(field, index) in fields"
-        :key="index"
-        class="space-y-3 rounded-lg border border-default p-3"
+        :key="field.key || 'new-' + index"
+        class="flex min-h-14 items-center gap-3 pr-3"
+        :class="{ 'bg-error/5': problems[index], 'bg-primary/10': reordering && moved === field.key }"
       >
-        <div class="grid gap-2 sm:grid-cols-3">
-          <UFormField :label="t('svgTemplates.label')">
-            <UInput
-              v-model="field.label"
-              :maxlength="60"
-              class="w-full"
-              :data-testid="'svg-field-label-' + index"
-            />
-          </UFormField>
-          <UFormField
-            :label="t('svgTemplates.key')"
-            :hint="field.key ? undefined : t('svgTemplates.keyAuto')"
-          >
-            <UInput
-              v-model="field.key"
-              :disabled="!!field.catalogKey"
-              :maxlength="40"
-              class="w-full"
-              :data-testid="'svg-field-key-' + index"
-            />
-          </UFormField>
-          <UFormField :label="t('svgTemplates.type')">
-            <USelect
-              v-model="field.type"
-              :items="types"
-              :disabled="!!field.catalogKey"
-              class="w-full"
-            />
-          </UFormField>
-        </div>
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <UCheckbox
-            v-model="field.required"
-            :label="t('svgTemplates.required')"
+        <template v-if="reordering">
+          <span class="w-6 shrink-0 pl-3 text-xs text-dimmed tabular-nums">{{ index + 1 }}</span>
+          <span class="min-w-0 flex-1 truncate py-2 text-sm font-medium text-highlighted">{{ field.label }}</span>
+          <UButton
+            icon="i-lucide-arrow-up-to-line"
+            :aria-label="t('svgTemplates.moveTop', { label: field.label })"
+            color="neutral"
+            variant="ghost"
+            :disabled="index === 0"
+            @click="move(index, 0)"
           />
-          <div class="flex gap-1">
-            <UButton
-              icon="i-lucide-arrow-up"
-              :aria-label="t('svgTemplates.moveUp')"
-              color="neutral"
-              variant="ghost"
-              :disabled="index === 0"
-              @click="move(index, -1)"
-            />
-            <UButton
-              icon="i-lucide-arrow-down"
-              :aria-label="t('svgTemplates.moveDown')"
-              color="neutral"
-              variant="ghost"
-              :disabled="index === fields.length - 1"
-              @click="move(index, 1)"
-            />
-            <UButton
-              icon="i-lucide-trash-2"
-              :aria-label="t('svgTemplates.remove')"
-              color="neutral"
-              variant="ghost"
-              @click="fields.splice(index, 1)"
-            />
-          </div>
-        </div>
+          <UButton
+            icon="i-lucide-arrow-up"
+            :aria-label="t('svgTemplates.moveUp', { label: field.label })"
+            color="neutral"
+            variant="outline"
+            :disabled="index === 0"
+            :data-testid="'svg-field-up-' + index"
+            @click="move(index, index - 1)"
+          />
+          <UButton
+            icon="i-lucide-arrow-down"
+            :aria-label="t('svgTemplates.moveDown', { label: field.label })"
+            color="neutral"
+            variant="outline"
+            :disabled="index === fields.length - 1"
+            @click="move(index, index + 1)"
+          />
+        </template>
+        <template v-else>
+          <button
+            type="button"
+            class="flex min-h-14 min-w-0 flex-1 flex-col justify-center py-2 pl-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary disabled:cursor-default"
+            :disabled="readonly"
+            :data-testid="'svg-field-' + index"
+            @click="openSheet(index)"
+          >
+            <span
+              class="truncate text-sm font-medium"
+              :class="field.label ? 'text-highlighted' : 'text-muted'"
+            >
+              {{ field.label || t('svgTemplates.untitled') }}
+            </span>
+            <span class="text-xs text-muted">
+              {{ t(`svgTemplates.types.${field.type}`) }}<template v-if="field.catalogKey"> · {{ t('svgTemplates.catalogItem') }}</template>
+            </span>
+            <span
+              v-if="problems[index]"
+              class="mt-0.5 flex items-center gap-1 text-xs text-error"
+            >
+              <UIcon
+                name="i-lucide-circle-alert"
+                class="size-3.5 shrink-0"
+              />
+              {{ problems[index] }}
+            </span>
+          </button>
+          <USwitch
+            v-if="field.type !== 'checkbox'"
+            :model-value="field.required"
+            :label="t('svgTemplates.required')"
+            :disabled="readonly"
+            size="sm"
+            :ui="{ root: 'shrink-0 flex-row-reverse gap-2', label: 'text-xs font-normal text-muted' }"
+            :aria-label="t('svgTemplates.requiredFor', { label: field.label })"
+            :data-testid="'svg-field-required-' + index"
+            @update:model-value="setRequired(index, $event)"
+          />
+          <span
+            v-else
+            class="shrink-0 text-xs text-dimmed"
+          >{{ t('common.optional') }}</span>
+        </template>
       </li>
-    </ol>
+    </TransitionGroup>
+
+    <SvgFieldSheet
+      v-model:open="sheetOpen"
+      v-model:fields="fields"
+      :index="sheetIndex"
+    />
   </section>
 </template>

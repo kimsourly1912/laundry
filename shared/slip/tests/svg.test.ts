@@ -145,12 +145,12 @@ describe('fields', () => {
   })
 
   it('draws values as the slip shows them', () => {
-    const data: SlipData = { values: { n: 2.5, t: 'Hi' }, order: { number: 1024, date: '2026-11-17', phone: '+85512345678', amount: 12000, paid: true }, shop: SAMPLE_SHOP }
+    const data: SlipData = { values: { n: 2.5, t: 'Hi' }, order: { number: 1024, date: '2026-11-17', phone: '012345678', amount: 12000, paid: true }, shop: SAMPLE_SHOP }
     expect(valueText(createElement('number', { id: 'n' }, { decimals: 2, unit: 'kg' }), data)).toBe('2.5 kg')
     expect(valueText(createElement('textField', { id: 't' }), data)).toBe('Hi')
     expect(valueText(createElement('orderNo', { id: 'x' }), data)).toBe('1024')
     expect(valueText(createElement('date', { id: 'x' }), data)).toBe('17/11/2026')
-    expect(valueText(createElement('phone', { id: 'x' }), data)).toBe('012 345 678')
+    expect(valueText(createElement('phone', { id: 'x' }), data)).toBe('012345678')
     expect(valueText(createElement('amount', { id: 'x' }), data)).toBe('12,000៛')
     expect(valueText(createElement('amount', { id: 'x' }), { ...data, shop: { ...SAMPLE_SHOP, currency: 'USD' }, order: { ...data.order, amount: 450 } })).toBe('$4.50')
   })

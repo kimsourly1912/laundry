@@ -1,42 +1,37 @@
 <script setup lang="ts">
-import type { Page } from '#shared/contracts/common'
-import type { ActiveSvgTemplate, SvgTemplateListItem } from '#shared/contracts/svg-slip-template'
+/**
+ * The shop's paper slip (D52): the template and version the owner fills, a newer version when one
+ * is published, and Change template or version (also a rollback). Every change goes through the
+ * sheet, which says what happens before it activates.
+ */
+import type { ActiveSvgTemplate } from '#shared/contracts/svg-slip-template'
+import { SvgShopTemplateSheet } from '~/features/svg-templates'
+import ShopSection from './ShopSection.vue'
 
-const props = defineProps<{ shopId: string }>()
+const props = defineProps<{ shopId: string, shopName: string }>()
 const { t } = useI18n()
 const { can } = useSession()
-const page = ref(1)
-const pageSize = 20
-const selected = ref<string>()
 const active = useApiQuery(() => 'platform:active-slip-template:' + props.shopId, () => apiFetch<{ active: ActiveSvgTemplate | null }>('/platform/shops/' + props.shopId + '/slip-template'))
-const templates = useApiQuery('svg-templates:published', () => apiFetch<Page<SvgTemplateListItem>>('/platform/slip-templates/published', { query: { page: page.value, pageSize } }), { watch: [page] })
-const choices = computed(() => (templates.data.value?.items ?? []).flatMap(item => item.published
-  ? [{ label: t('svgTemplates.option', { name: item.name, version: item.published.number }), value: item.published.id }]
-  : []))
-const activate = useMutation((versionId: string) => apiFetch<{ active: ActiveSvgTemplate }>('/platform/shops/' + props.shopId + '/slip-template', {
-  method: 'PUT',
-  body: { versionId, activeVersionId: active.data.value?.active?.id ?? null },
-}), { success: () => t('svgTemplates.activated') })
+const canChange = computed(() => can('template:write') && can('shop:update'))
+const current = computed(() => active.data.value?.active ?? null)
+const newer = computed(() => current.value && current.value.latest.number > current.value.number ? current.value.latest : undefined)
+const sheetOpen = ref(false)
+const preselect = ref<string>()
 
-async function onActivate() {
-  if (!selected.value || !active.data.value) return
-  const result = await activate.execute(selected.value)
-  if (result.ok) {
-    active.data.value = result.data
-    selected.value = undefined
-  }
-  else if (result.error.code === 'VERSION_CONFLICT') {
-    selected.value = undefined
-    await active.refresh()
-  }
+function openSheet(versionId?: string) {
+  preselect.value = versionId
+  sheetOpen.value = true
+}
+
+function onActivated(next: ActiveSvgTemplate) {
+  if (active.data.value) active.data.value = { active: next }
 }
 </script>
 
 <template>
-  <UPageCard
+  <ShopSection
     :title="t('svgTemplates.activeTitle')"
     :description="t('svgTemplates.activeHint')"
-    variant="subtle"
   >
     <PageLoadError
       v-if="active.error.value"
@@ -47,63 +42,79 @@ async function onActivate() {
       v-else-if="!active.data.value"
       class="h-10"
     />
-    <p
-      v-else
-      class="text-sm"
-      data-testid="active-slip-template"
-    >
-      {{ active.data.value.active
-        ? t('svgTemplates.option', { name: active.data.value.active.name, version: active.data.value.active.number })
-        : t('svgTemplates.notActive') }}
-    </p>
-    <div
-      v-if="active.data.value && can('template:write') && can('shop:update')"
-      class="space-y-3"
-    >
-      <PageLoadError
-        v-if="templates.error.value"
-        :error="templates.error.value"
-        @retry="templates.refresh()"
-      />
-      <USkeleton
-        v-else-if="templates.loading.value"
-        class="h-10"
-      />
-      <UButton
-        v-else-if="!choices.length"
-        :label="t('svgTemplates.openLibrary')"
-        to="/platform/slip-template"
-        color="neutral"
-        variant="outline"
-      />
-      <template v-else>
-        <div class="flex flex-wrap items-end gap-2">
-          <UFormField
-            :label="t('svgTemplates.publishedTemplate')"
-            class="min-w-48 flex-1"
-          >
-            <USelect
-              v-model="selected"
-              :items="choices"
-              class="w-full"
-              :disabled="activate.pending.value"
-              data-testid="published-slip-template"
-            />
-          </UFormField>
-          <UButton
-            :label="t('svgTemplates.activate')"
-            :disabled="!selected || selected === active.data.value.active?.id"
-            :loading="activate.pending.value"
-            @click="onActivate"
-          />
-        </div>
-        <UPagination
-          v-if="templates.data.value && templates.data.value.total > pageSize"
-          v-model:page="page"
-          :total="templates.data.value.total"
-          :items-per-page="pageSize"
+    <template v-else>
+      <div
+        class="flex items-center gap-3"
+        data-testid="active-slip-template"
+      >
+        <UAvatar
+          :icon="current ? 'i-lucide-file-check' : 'i-lucide-file-x'"
+          size="lg"
         />
-      </template>
-    </div>
-  </UPageCard>
+        <div class="min-w-0 flex-1">
+          <template v-if="current">
+            <ULink
+              :to="'/platform/slip-template/' + current.templateId + '?view=versions'"
+              class="block truncate font-medium text-highlighted hover:underline"
+            >
+              {{ current.name }}
+            </ULink>
+            <p class="text-sm text-muted">
+              {{ t('svgTemplates.versionLabel', { version: current.number }) }}
+            </p>
+          </template>
+          <template v-else>
+            <p class="font-medium text-highlighted">
+              {{ t('svgTemplates.notActiveTitle') }}
+            </p>
+            <p class="text-sm text-muted">
+              {{ t('svgTemplates.notActive') }}
+            </p>
+          </template>
+        </div>
+        <UBadge
+          :label="t(current ? 'svgTemplates.activeBadge' : 'svgTemplates.notActiveBadge')"
+          :color="current ? 'success' : 'warning'"
+          variant="subtle"
+          class="shrink-0"
+        />
+      </div>
+
+      <UAlert
+        v-if="newer"
+        color="info"
+        variant="subtle"
+        icon="i-lucide-sparkles"
+        :title="t('svgTemplates.shop.newer', { version: newer.number })"
+        :description="t('svgTemplates.shop.newerHint')"
+        :actions="canChange ? [{ label: t('svgTemplates.shop.activateVersion', { version: newer.number }), color: 'info', variant: 'solid', onClick: () => openSheet(newer?.id) }] : undefined"
+        data-testid="newer-slip-template"
+      />
+
+      <div
+        v-if="canChange"
+        class="border-t border-default pt-4"
+      >
+        <UButton
+          :label="t(current ? 'svgTemplates.shop.change' : 'svgTemplates.shop.choose')"
+          :icon="current ? 'i-lucide-replace' : 'i-lucide-plus'"
+          :color="current ? 'neutral' : 'primary'"
+          :variant="current ? 'outline' : 'solid'"
+          data-testid="change-slip-template"
+          @click="openSheet()"
+        />
+      </div>
+    </template>
+
+    <SvgShopTemplateSheet
+      v-if="canChange"
+      v-model:open="sheetOpen"
+      :shop-id="shopId"
+      :shop-name="shopName"
+      :active="current"
+      :preselect="preselect"
+      @activated="onActivated"
+      @conflict="active.refresh()"
+    />
+  </ShopSection>
 </template>

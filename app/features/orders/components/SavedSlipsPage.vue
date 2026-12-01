@@ -6,19 +6,6 @@ import OrderRows from './OrderRows.vue'
 const { t } = useI18n()
 const { can } = useSession()
 const { filters, page, pageSize, query } = usePaginatedQuery({ search: '' })
-const search = ref(filters.search)
-// Typing settles before it searches, so each key press isn't a request.
-let typing: ReturnType<typeof setTimeout> | undefined
-watch(search, (value) => {
-  clearTimeout(typing)
-  typing = setTimeout(() => {
-    filters.search = value.trim()
-  }, 300)
-})
-onBeforeUnmount(() => clearTimeout(typing))
-watch(() => filters.search, (value) => {
-  if (value !== search.value.trim()) search.value = value
-})
 
 const orders = useApiQuery('orders:list', () => apiFetch<Page<OrderListItem>>('/shop/orders', { query: query.value }), { watch: [query] })
 </script>
@@ -37,7 +24,7 @@ const orders = useApiQuery('orders:list', () => apiFetch<Page<OrderListItem>>('/
             icon="i-lucide-plus"
             color="neutral"
             variant="outline"
-            :aria-label="t('orders.new.title')"
+            :aria-label="t('common.actions.create')"
             to="/"
             data-testid="new-slip"
           />
@@ -47,18 +34,13 @@ const orders = useApiQuery('orders:list', () => apiFetch<Page<OrderListItem>>('/
 
     <template #body>
       <div class="space-y-4">
-        <div class="flex gap-2">
-          <UInput
-            v-model="search"
-            :placeholder="t('orders.list.search')"
-            :aria-label="t('orders.list.search')"
-            icon="i-lucide-search"
-            type="search"
-            inputmode="tel"
-            class="min-w-0 flex-1"
-            data-testid="orders-search"
-          />
-        </div>
+        <SearchInput
+          v-model="filters.search"
+          :placeholder="t('orders.list.search')"
+          inputmode="tel"
+          class="w-full"
+          data-testid="orders-search"
+        />
 
         <PageLoadError
           v-if="orders.error.value && !orders.data.value"
@@ -76,10 +58,10 @@ const orders = useApiQuery('orders:list', () => apiFetch<Page<OrderListItem>>('/
           />
         </div>
         <UEmpty
-          v-else-if="!orders.data.value?.items.length && search"
+          v-else-if="!orders.data.value?.items.length && filters.search"
           icon="i-lucide-search-x"
           :title="t('orders.list.noMatch')"
-          :actions="[{ label: t('common.actions.clearFilters'), color: 'neutral', variant: 'outline', onClick: () => { search = '' } }]"
+          :actions="[{ label: t('common.actions.clearFilters'), color: 'neutral', variant: 'outline', onClick: () => { filters.search = '' } }]"
           data-testid="orders-no-match"
         />
         <UEmpty

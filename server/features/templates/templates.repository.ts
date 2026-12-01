@@ -57,13 +57,13 @@ export async function listTemplates(db: Db, query: TemplateListQuery): Promise<{
   return { rows, total: counted?.total ?? 0 }
 }
 
-export async function listSvgTemplateRows(db: Db, query: PageQuery & { publishedOnly?: boolean }): Promise<{ rows: { id: string, name: string }[], total: number }> {
+export async function listSvgTemplateRows(db: Db, query: PageQuery & { publishedOnly?: boolean }): Promise<{ rows: { id: string, name: string, design: SlipDesign }[], total: number }> {
   const where = and(
     sql`json_type(${templates.design}, '$.svgSource') = 'text'`,
     query.publishedOnly ? eq(templates.status, 'published') : ne(templates.status, 'archived'),
   )
   const [rows, [counted]] = await db.batch([
-    db.select({ id: templates.id, name: templates.name }).from(templates).where(where)
+    db.select({ id: templates.id, name: templates.name, design: templates.design }).from(templates).where(where)
       .orderBy(desc(templates.updatedAt), desc(templates.id)).limit(query.pageSize).offset((query.page - 1) * query.pageSize),
     db.select({ total: count() }).from(templates).where(where),
   ])
@@ -75,6 +75,7 @@ export interface VersionRow {
   templateId: string
   number: number
   design: SlipDesign
+  createdAt: Date
 }
 
 const versionColumns = {
@@ -82,6 +83,7 @@ const versionColumns = {
   templateId: templateVersions.templateId,
   number: templateVersions.number,
   design: templateVersions.design,
+  createdAt: templateVersions.createdAt,
 }
 
 /**
@@ -97,6 +99,12 @@ export async function latestNumbers(db: Db, templateIds: readonly string[]): Pro
 /** The template's latest published version, or `undefined` before its first Publish. */
 export function findLatestVersion(db: Db, templateId: string): Promise<VersionRow | undefined> {
   return firstRow(db.select(versionColumns).from(templateVersions).where(eq(templateVersions.templateId, templateId)).orderBy(desc(templateVersions.number)))
+}
+
+/** A template's versions, newest first, without their designs (the Versions tab, D52). */
+export function listVersionRows(db: Db, templateId: string): Promise<{ id: string, number: number, createdAt: Date }[]> {
+  return db.select({ id: templateVersions.id, number: templateVersions.number, createdAt: templateVersions.createdAt })
+    .from(templateVersions).where(eq(templateVersions.templateId, templateId)).orderBy(desc(templateVersions.number))
 }
 
 export interface VersionWithTemplateRow extends VersionRow {

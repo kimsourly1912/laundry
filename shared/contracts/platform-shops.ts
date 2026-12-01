@@ -42,8 +42,8 @@ export const createShopSchema = v.strictObject({
 })
 export type CreateShopInput = v.InferOutput<typeof createShopSchema>
 
-/** A phone number as shown to customers: digits, spaces, `+`, `-`, `(`, `)`. */
-const shopPhoneSchema = v.pipe(optionalTextSchema(30), v.check(phone => phone === null || /^[\d\s+\-()]+$/.test(phone), 'Use digits, spaces, + and - only'))
+/** A phone number as shown to customers: digits only. */
+const shopPhoneSchema = v.pipe(optionalTextSchema(30), v.check(phone => phone === null || /^\d+$/.test(phone), 'Digits only'))
 
 /** `PATCH /api/platform/shops/:shopId`: the shop's details, all of them, at the version read. */
 export const updateShopSchema = v.strictObject({
