@@ -188,8 +188,8 @@ const conflict = computed(() => [saveDetails.error.value, setStatus.error.value]
                     :model-value="detailsState.phone"
                     type="tel"
                     inputmode="numeric"
-                    @update:model-value="detailsState.phone = digitsOnly(String($event))"
                     class="w-full"
+                    @update:model-value="detailsState.phone = digitsOnly(String($event))"
                   />
                 </UFormField>
                 <UFormField
