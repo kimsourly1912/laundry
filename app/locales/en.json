@@ -1,7 +1,6 @@
 {
   "app": {
     "name": "Laundry",
-    "menu": "Menu",
     "navigation": "Main navigation"
   },
   "common": {
@@ -17,14 +16,8 @@
       "reload": "Reload",
       "back": "Back",
       "signOut": "Sign out",
-      "clearFilters": "Clear filters",
-      "change": "Change"
+      "clearFilters": "Clear filters"
     },
-    "states": {
-      "loadError": "Couldn't load this. Try again.",
-      "notFound": "This page doesn't exist."
-    },
-    "pagination": "{from}–{to} of {total}",
     "unsaved": {
       "leave": "Leave without saving? Your changes will be lost."
     },
@@ -104,13 +97,7 @@
     "maxLength": "At most {max} characters",
     "username": "Use letters, numbers, _ and . only",
     "slug": "Use lowercase letters, numbers and single dashes",
-    "phone": "Use digits only",
-    "wholeNumber": "Must be a whole number",
-    "between": "Between {min} and {max}",
-    "moneyKhr": "Type a whole number of riel, like 13500",
-    "moneyUsd": "Type dollars with up to 2 decimals, like 12.50",
-    "tooHigh": "Too high",
-    "phoneNumber": "Not a valid phone number"
+    "phone": "Use digits only"
   },
   "platform": {
     "nav": {
@@ -159,8 +146,6 @@
       "owner": "Owner",
       "access": "Access and status",
       "accessDescription": "Reset the owner's password, sign them out, or pause the shop.",
-      "ownerName": "Name",
-      "username": "Username",
       "temporaryPassword": "Temporary password",
       "resetPassword": "Reset password",
       "resetPasswordDescription": "Set a new temporary password. The owner is signed out everywhere and picks their own at the next sign-in.",
@@ -177,20 +162,6 @@
       "resumeDescription": "Let the owner use the shop again.",
       "resumed": "The shop was resumed.",
       "notFound": "This shop doesn't exist.",
-      "templates": {
-        "title": "Templates",
-        "description": "The slips this shop's owner can fill. The owner picks the default.",
-        "none": "No template yet: the owner can't take orders until one is attached.",
-        "default": "Default",
-        "detach": "Detach",
-        "add": "Attach a template",
-        "choose": "Choose a published template",
-        "noneToAdd": "No other published template",
-        "attach": "Attach",
-        "attached": "The template was attached.",
-        "detached": "The template was detached.",
-        "setUp": "Set up paper slip"
-      },
       "details": {
         "title": "Shop details",
         "description": "Printed on this shop's slips. Only you can change them.",
@@ -211,7 +182,6 @@
       "search": "Search",
       "noMatch": "No catalog items match",
       "copy": "Copy {id}",
-      "copied": "Copied",
       "groups": {
         "weight": "By weight",
         "tops": "Tops",
@@ -231,10 +201,6 @@
         "text": "Text"
       }
     }
-  },
-  "overview": {
-    "nav": "Overview",
-    "title": "Overview"
   },
   "more": {
     "nav": "More",
@@ -297,9 +263,7 @@
       "phoneExample": "012345678",
       "amountExampleKhr": "e.g. 7,000",
       "amountExampleUsd": "e.g. 12.50",
-      "paymentStatus": "Payment status",
-      "tapField": "Tap a box on the slip to fill it in.",
-      "otherFields": "Other slip fields"
+      "paymentStatus": "Payment status"
     },
     "slip": {
       "label": "Paper slip"
@@ -358,22 +322,6 @@
       "hint": "Saving the replacement will void slip No. {number}.",
       "voided": "Voided",
       "alreadyVoided": "This slip has already been voided"
-    }
-  },
-  "customers": {
-    "form": {
-      "newTitle": "New customer",
-      "name": "Name",
-      "phone": "Phone",
-      "save": "Save",
-      "badPhone": "Not a valid phone number."
-    },
-    "pick": {
-      "label": "Customer",
-      "placeholder": "Search by name or phone",
-      "add": "Add “{text}” as a new customer",
-      "none": "No customer found",
-      "clear": "No customer"
     }
   },
   "svgTemplates": {
