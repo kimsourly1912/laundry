@@ -1,12 +1,17 @@
+import { SLIP_TEMPLATE_BODY_MAX } from '#shared/contracts/svg-slip-template'
 import { MAX_JSON_BYTES } from './validation'
+
+/** A slip template's create (`/api/platform/slip-templates`) and save (`…/:id`): it carries the SVG. */
+const SLIP_TEMPLATE_PATH = /^\/api\/platform\/slip-templates(?:\/[^/]+)?$/
 
 /**
  * The largest body the Worker accepts for a path, or `undefined` for no cap (not an API path).
- * API routes take JSON. Each route still checks its own limit: this only keeps the Worker's memory
- * safe.
+ * API routes take JSON (64 KB); a slip template's save takes more. Each route still checks its own
+ * limit: this only keeps the Worker's memory safe.
  */
 export function workerBodyLimit(path: string): number | undefined {
   if (!path.startsWith('/api/')) return undefined
+  if (SLIP_TEMPLATE_PATH.test(path)) return SLIP_TEMPLATE_BODY_MAX
   return MAX_JSON_BYTES
 }
 

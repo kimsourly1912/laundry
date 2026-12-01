@@ -184,3 +184,18 @@ it('creates a standalone template, corrects the SVG, activates it, and saves a p
   await admin.goto(host + '/platform/shops')
   await expect.poll(() => admin.getByTestId('shop-slip-' + shop.id).textContent()).toContain('v2 available')
 })
+
+it('saves a large Khmer SVG: the save takes the SVG\'s own limit, not the 64 KB JSON cap', async () => {
+  const admin = await newDevice(browser)
+  await admin.goto(host + '/sign-in')
+  await signIn(admin, accounts.admin.username, accounts.admin.password)
+  await admin.waitForURL(host + '/platform/shops')
+  // About 200 KB of SVG (Khmer lines): three times the JSON cap, under the SVG limit (256 KB).
+  const lines = Array.from({ length: 340 }, (_, i) => `<text x="48" y="${300 + i}">${'ក'.repeat(180)}</text>`).join('')
+  const svg = source.replace('</svg>', `${lines}</svg>`)
+  const status = await admin.evaluate(async (body) => {
+    const response = await fetch('/api/platform/slip-templates', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    return response.status
+  }, { name: 'Large Khmer fixture', fields: [{ key: 'customer_name', label: 'អតិថិជន', type: 'text', required: false }], svg })
+  expect(status).toBe(201)
+})

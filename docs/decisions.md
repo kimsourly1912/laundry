@@ -896,3 +896,18 @@ The platform defines the owner fields, asks AI to draw SVG with those field keys
 - **Drop the retired tables now:** a destructive migration for no gain while they hold the history saved slips point at.
 
 **Consequences.** The e2e counter test runs on an SVG template. Order, tenant and Telegram tests use SVG templates and activations; removing either activation guard fails them. Production must be created with SVG templates only.
+
+## D55. A slip template's SVG up to 256 KiB
+
+**Owner, 2026-12-01.** The SVG was limited to 64 KiB, but counted three ways: the save contract and the editor in characters, the SVG check in bytes, and the request in bytes with the fields and JSON escaping on top (64 KB). A large or Khmer-heavy SVG, well under its own limit, got `413` before any check, and the editor cut a long paste silently. AI-drawn slips grow with their content: detailed artwork is long path data.
+
+**Decision.**
+- **The SVG may be 256 KiB, counted in UTF-8 bytes** everywhere (`SVG_SOURCE_MAX`, `byteLength`): the contract, the SVG check and the editor's size problem. The editor no longer cuts a paste; an oversize SVG shows the size problem.
+- **A template's create and save accept 512 KiB** (`SLIP_TEMPLATE_BODY_MAX`): the route's `maxBytes` and the Worker's cap for those two paths. Every other route stays at 64 KB.
+- The element (1,000) and per-text (200 characters) limits stay.
+
+**Alternatives.**
+- **1 MB or more:** each version is a D1 row (2 MB at most), and the owner's phone downloads the SVG with New slip; a template draws no images, so 256 KiB of vectors is already detailed artwork. One constant to raise later.
+- **Keep 64 KiB and only fix the counting:** still too small for an AI's detailed artwork.
+
+**Consequences.** Tests: the contract and the SVG check refuse more bytes even with fewer characters; the Worker cap per path; an e2e save of a 200 KB Khmer SVG (removing the route's `maxBytes` fails it with `413`). Bound values are assumed not to count toward D1's 100 KB statement limit: checked on staging (current-state).

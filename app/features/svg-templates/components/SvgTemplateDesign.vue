@@ -4,7 +4,6 @@
  * preview (filled with sample values) comes first, then its problems and Ask AI for changes; the
  * code, formatted for reading and as tall as its content, comes last.
  */
-import { SVG_SOURCE_MAX } from '#shared/contracts/svg-slip-template'
 import type { SvgSlipField } from '#shared/contracts/svg-slip-template'
 import type { SvgIssue } from '#shared/slip/native-svg'
 import { formatSvg } from '../svg-format'
@@ -334,7 +333,6 @@ async function copyPrompt(revise: boolean) {
       <UTextarea
         v-model="svg"
         :readonly="readonly"
-        :maxlength="SVG_SOURCE_MAX"
         :rows="pasted ? 4 : 6"
         autoresize
         wrap="off"

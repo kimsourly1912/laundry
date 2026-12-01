@@ -121,7 +121,7 @@ Accepted tradeoff: a stolen session cookie works until revoked or unused for 30 
 | **Headers** | Production builds, every route: CSP (`default-src 'self'`, scripts and styles also `'unsafe-inline'` for the SPA shell), HSTS, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: strict-origin`, `Permissions-Policy` denying camera, microphone, geolocation, payment. `/api/**`: `Cache-Control: no-store`. Set in `nuxt.config.ts`. |
 | **No `v-html`** | ESLint error. Vue's escaping is the XSS defense while the CSP allows inline scripts. |
 | **Case-sensitive paths** | `router.options.sensitive`: one spelling per page, so checks on paths can't be skipped by case. |
-| **Body size** | `/api/**` bodies ≤ 64 KiB, counted in bytes as they arrive by the Worker's entry before Nitro buffers them ([D11](../decisions.md#d11-worker-body-cap)) and again by `readValidBody`. Oversized requests get `413 PAYLOAD_TOO_LARGE`. No path has a larger cap since the legacy template and image routes were removed ([D54](../decisions.md#d54-cutover-the-legacy-template-system-is-removed)). |
+| **Body size** | `/api/**` bodies ≤ 64 KiB, counted in bytes as they arrive by the Worker's entry before Nitro buffers them ([D11](../decisions.md#d11-worker-body-cap)) and again by `readValidBody`. Oversized requests get `413 PAYLOAD_TOO_LARGE`. One path takes more: a slip template's create and save (`/api/platform/slip-templates`, `…/:id`) accept 512 KiB (`SLIP_TEMPLATE_BODY_MAX`), for an SVG of up to 256 KiB ([D55](../decisions.md#d55-a-slip-templates-svg-up-to-256-kib)). |
 | **Enumeration** | Other shops' records are `404`. Sign-in errors don't say whether the username exists. |
 
 ## Telegram links ([D28](../decisions.md#d28-the-receipt-on-telegram), current plan)

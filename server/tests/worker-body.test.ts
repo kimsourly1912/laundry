@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { SLIP_TEMPLATE_BODY_MAX } from '#shared/contracts/svg-slip-template'
 import { MAX_JSON_BYTES } from '#server/utils/validation'
 import { boundedWorkerRequest, workerBodyLimit } from '#server/utils/worker-body'
 
@@ -26,9 +27,13 @@ describe('workerBodyLimit', () => {
   it('caps API paths at the JSON limit and leaves pages alone', () => {
     expect(workerBodyLimit('/api/shop/orders')).toBe(MAX_JSON_BYTES)
     expect(workerBodyLimit('/orders/new')).toBeUndefined()
-    // The removed upload and legacy template paths have no larger cap left.
+    // A slip template's create and save carry the SVG; nothing else under its paths does.
+    expect(workerBodyLimit('/api/platform/slip-templates')).toBe(SLIP_TEMPLATE_BODY_MAX)
+    expect(workerBodyLimit('/api/platform/slip-templates/0190f2a0-0000-7000-8000-000000000001')).toBe(SLIP_TEMPLATE_BODY_MAX)
+    expect(workerBodyLimit('/api/platform/slip-templates/0190f2a0-0000-7000-8000-000000000001/publish')).toBe(MAX_JSON_BYTES)
+    expect(workerBodyLimit('/api/platform/shops/0190f2a0-0000-7000-8000-000000000001/slip-template')).toBe(MAX_JSON_BYTES)
+    // The removed image upload has no larger cap left.
     expect(workerBodyLimit('/api/platform/images')).toBe(MAX_JSON_BYTES)
-    expect(workerBodyLimit('/api/platform/slip-templates/0190f2a0-0000-7000-8000-000000000001')).toBe(MAX_JSON_BYTES)
   })
 })
 

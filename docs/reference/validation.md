@@ -17,7 +17,7 @@ const input = parseInput(v.strictObject({ name: v.pipe(v.string(), v.trim(), v.m
 
 The JSON body, size-limited, parsed and validated. An empty body validates as `{}`.
 
-- Limit: `MAX_JSON_BYTES` (64 KB) unless the route passes `{ maxBytes }` (no route does today; `workerBodyLimit` must then allow the path as much), counted in bytes as they arrive (a Khmer letter is 3 bytes). Over it: `413 PAYLOAD_TOO_LARGE`. `Content-Length` is only an early rejection, never trusted as the size.
+- Limit: `MAX_JSON_BYTES` (64 KB) unless the route passes `{ maxBytes }` (a slip template's save: `SLIP_TEMPLATE_BODY_MAX`, 512 KiB; `workerBodyLimit` must allow the path as much), counted in bytes as they arrive (a Khmer letter is 3 bytes). Over it: `413 PAYLOAD_TOO_LARGE`. `Content-Length` is only an early rejection, never trusted as the size.
 - Invalid JSON: `400 VALIDATION_FAILED` "The request body is not valid JSON."
 
 ```ts
