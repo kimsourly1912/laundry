@@ -2,25 +2,20 @@
 /** The platform's shops (spec §4): status tabs, search, pages, all in the URL (page-patterns → Resource index). */
 import type { Page } from '#shared/contracts/common'
 import type { PlatformShop } from '#shared/contracts/platform-shops'
+import type { ShopSlipStatus } from '#shared/contracts/svg-slip-template'
 
 const { t } = useI18n()
 const { can } = useSession()
 const { filters, page, pageSize, query } = usePaginatedQuery({ status: '', search: '' })
-const search = ref(filters.search)
-// Typing settles before it searches, so each key press isn't a request.
-let typing: ReturnType<typeof setTimeout> | undefined
-watch(search, (value) => {
-  clearTimeout(typing)
-  typing = setTimeout(() => {
-    filters.search = value.trim()
-  }, 300)
-})
-onBeforeUnmount(() => clearTimeout(typing))
-watch(() => filters.search, (value) => {
-  if (value !== search.value.trim()) search.value = value
-})
 
 const shops = useApiQuery('platform:shops', () => apiFetch<Page<PlatformShop>>('/platform/shops', { query: query.value }), { watch: [query] })
+// Each listed shop's paper slip (D52): none yet, a newer version to activate, or up to date.
+const shopIds = computed(() => (shops.data.value?.items ?? []).map(shop => shop.id).join(','))
+const slips = useApiQuery(
+  () => 'platform:shop-slips:' + shopIds.value,
+  () => shopIds.value && can('template:read') ? apiFetch<{ items: ShopSlipStatus[] }>('/platform/slip-templates/shop-status', { query: { shopIds: shopIds.value } }) : Promise.resolve(null),
+)
+const slipOf = computed(() => new Map((slips.data.value?.items ?? []).map(item => [item.shopId, item])))
 
 const tabs = computed(() => [
   { label: t('platform.shops.tabs.all'), value: '' },
@@ -29,7 +24,6 @@ const tabs = computed(() => [
 ])
 const filtered = computed(() => Boolean(filters.search || filters.status))
 function clearFilters() {
-  search.value = ''
   filters.search = ''
   filters.status = ''
 }
@@ -38,27 +32,24 @@ function clearFilters() {
 <template>
   <UDashboardPanel id="platform-shops">
     <template #header>
-      <UDashboardNavbar :title="t('platform.shops.title')">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
+      <UDashboardNavbar
+        :toggle="false"
+        :title="t('platform.shops.title')"
+      >
         <template #right>
           <UButton
             v-if="can('shop:create')"
-            :label="t('platform.shops.new')"
+            :label="t('common.actions.create')"
             icon="i-lucide-plus"
             to="/platform/shops/new"
           />
         </template>
       </UDashboardNavbar>
       <UDashboardToolbar>
-        <UInput
-          v-model="search"
+        <SearchInput
+          v-model="filters.search"
           :placeholder="t('platform.shops.search')"
-          :aria-label="t('platform.shops.search')"
-          icon="i-lucide-search"
-          type="search"
-          class="w-full sm:max-w-xs"
+          class="w-full"
         />
       </UDashboardToolbar>
     </template>
@@ -94,7 +85,7 @@ function clearFilters() {
         :description="filtered ? undefined : t('platform.shops.emptyDescription')"
         :actions="filtered
           ? [{ label: t('common.actions.clearFilters'), color: 'neutral', variant: 'outline', onClick: clearFilters }]
-          : can('shop:create') ? [{ label: t('platform.shops.new'), icon: 'i-lucide-plus', to: '/platform/shops/new' }] : []"
+          : can('shop:create') ? [{ label: t('common.actions.create'), icon: 'i-lucide-plus', to: '/platform/shops/new' }] : []"
       />
       <template v-else>
         <ul
@@ -118,6 +109,23 @@ function clearFilters() {
                 </p>
                 <p class="text-xs text-muted">
                   {{ t('platform.shops.created', { date: formatDate(shop.createdAt) }) }}
+                </p>
+                <p
+                  v-if="slips.data.value"
+                  class="flex items-center gap-1 text-xs"
+                  :class="!slipOf.get(shop.id) ? 'text-warning' : slipOf.get(shop.id)!.latest.number > slipOf.get(shop.id)!.number ? 'text-info' : 'text-muted'"
+                  :data-testid="'shop-slip-' + shop.id"
+                >
+                  <UIcon
+                    :name="!slipOf.get(shop.id) ? 'i-lucide-file-x' : slipOf.get(shop.id)!.latest.number > slipOf.get(shop.id)!.number ? 'i-lucide-sparkles' : 'i-lucide-file-check'"
+                    class="size-3.5 shrink-0"
+                  />
+                  <template v-if="!slipOf.get(shop.id)">
+                    {{ t('platform.shops.noSlip') }}
+                  </template>
+                  <template v-else>
+                    {{ t('svgTemplates.option', { name: slipOf.get(shop.id)!.name, version: slipOf.get(shop.id)!.number }) }}<template v-if="slipOf.get(shop.id)!.latest.number > slipOf.get(shop.id)!.number"> · {{ t('platform.shops.slipNewer', { version: slipOf.get(shop.id)!.latest.number }) }}</template>
+                  </template>
                 </p>
               </div>
               <UBadge

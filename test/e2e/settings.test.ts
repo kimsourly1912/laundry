@@ -30,6 +30,7 @@ describe('shop details', () => {
     const shopUrl = admin.url()
     const details = admin.getByTestId('shop-details')
 
+    // The phone keeps digits only: spaces typed are dropped.
     await details.getByLabel('Phone').fill('012 345 678')
     const asked: string[] = []
     admin.once('dialog', (dialog) => {
@@ -39,7 +40,7 @@ describe('shop details', () => {
     await admin.getByLabel('Shops', { exact: true }).click()
     await expect.poll(() => asked).toEqual(['Leave without saving? Your changes will be lost.'])
     expect(admin.url()).toBe(shopUrl)
-    expect(await details.getByLabel('Phone').inputValue()).toBe('012 345 678')
+    expect(await details.getByLabel('Phone').inputValue()).toBe('012345678')
 
     // Orders keep a copy of the shop's details (D33): the currency changes freely.
     await details.getByRole('combobox', { name: 'Currency' }).click()
@@ -59,7 +60,7 @@ describe('shop details', () => {
     await signIn(owner, accounts.settingsOwner.username, accounts.settingsOwner.password)
     await owner.waitForURL(`${host}/`)
     const read = await owner.request.get(`${host}/api/shop/settings`)
-    expect(await read.json()).toMatchObject({ phone: '012 345 678', currency: 'USD' })
+    expect(await read.json()).toMatchObject({ phone: '012345678', currency: 'USD' })
     const write = await owner.request.patch(`${host}/api/shop/settings`, { data: { version: 2, name: 'Mine now', phone: null, address: null, currency: 'KHR' }, headers: { origin: host } })
     expect(write.status()).toBe(404)
     await owner.goto(`${host}/more`)

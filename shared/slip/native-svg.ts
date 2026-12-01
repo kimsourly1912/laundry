@@ -2,7 +2,6 @@ import type { SlipData } from '#shared/contracts/slip-design'
 import { CANVAS_MAX_SIDE, CANVAS_MIN_SIDE } from '#shared/contracts/slip-design'
 import type { SvgSlipField } from '#shared/contracts/svg-slip-template'
 import { fieldSchemaProblem, SVG_SOURCE_MAX, SVG_SYSTEM_FIELDS } from '#shared/contracts/svg-slip-template'
-import { formatPhone } from '#shared/contracts/phone'
 import { formatMoney } from '#shared/format'
 import { formatSlipDate } from './fields'
 import type { SlipText } from './text'
@@ -170,7 +169,7 @@ function fieldText(key: string, fields: readonly SvgSlipField[], data: SlipData)
   }
   const field = fields.find(field => field.key === key)
   if (!field) return ''
-  if (field.type === 'phone') return data.order.phone ? formatPhone(data.order.phone) : ''
+  if (field.type === 'phone') return data.order.phone ?? ''
   if (field.type === 'money') return data.order.amount === null ? '' : formatMoney(data.order.amount, data.shop.currency)
   const value = Object.hasOwn(data.values, key) ? data.values[key] : undefined
   if (value === true) return 'X'

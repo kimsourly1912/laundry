@@ -22,18 +22,16 @@ const signOutOthers = useMutation(() => apiFetch('/auth/revoke-other-sessions', 
   <UDashboardPanel id="account">
     <template #header>
       <UDashboardNavbar
-        :toggle="Boolean(me?.platformRole)"
+        :toggle="false"
         :title="t('account.page.title')"
       >
         <template #leading>
-          <!-- The platform has its sidebar; the owner's shell has tabs, so Back to More. -->
-          <UDashboardSidebarCollapse v-if="me?.platformRole" />
+          <!-- Level 2 under More, in either area (D50). -->
           <UButton
-            v-else
             icon="i-lucide-arrow-left"
             color="neutral"
             variant="ghost"
-            to="/more"
+            :to="me?.platformRole ? '/platform/more' : '/more'"
             :aria-label="t('common.actions.back')"
           />
         </template>
@@ -41,7 +39,7 @@ const signOutOthers = useMutation(() => apiFetch('/auth/revoke-other-sessions', 
     </template>
 
     <template #body>
-      <div class="mx-auto w-full max-w-page space-y-6">
+      <div class="space-y-6">
         <p class="text-sm text-muted">
           {{ t('account.page.signedInAs', { username: me?.user.username }) }}
         </p>

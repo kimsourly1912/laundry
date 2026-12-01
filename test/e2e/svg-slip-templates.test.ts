@@ -38,12 +38,22 @@ it('creates a standalone template, corrects the SVG, activates it, and saves a p
   await admin.goto(host + '/sign-in')
   await signIn(admin, accounts.admin.username, accounts.admin.password)
   await admin.waitForURL(host + '/platform/shops')
-  await admin.getByRole('link', { name: 'Slip Template', exact: true }).click()
-  await admin.getByRole('link', { name: 'Create slip template' }).first().click()
+  await admin.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Templates' }).click()
+  // The Shops page has its own "Create" link: wait for Templates before clicking.
+  await admin.waitForURL(host + '/platform/slip-template')
+  await admin.getByRole('link', { name: 'Create', exact: true }).first().click()
   await admin.getByLabel('Template name', { exact: true }).fill('City Laundry SVG fixture')
-  await admin.getByRole('button', { name: 'Add custom field' }).click()
-  await admin.getByTestId('svg-field-label-0').fill('Customer name')
-  await admin.getByRole('button', { name: 'Design and preview' }).last().click()
+  // One Add field sheet (D51); Required is the row's switch.
+  await admin.getByRole('button', { name: 'Add field' }).first().click()
+  await admin.getByTestId('svg-field-label').fill('Customer name')
+  await admin.getByRole('button', { name: 'Add field' }).last().click()
+  await admin.getByTestId('svg-field-required-0').click()
+  await expect.poll(() => admin.getByTestId('svg-field-required-0').getAttribute('aria-checked')).toBe('true')
+  // Nothing to publish yet: the reason is said, and it opens the tab that fixes it.
+  const publish = admin.getByRole('button', { name: 'Publish v1', exact: true })
+  expect(await publish.isDisabled()).toBe(true)
+  await admin.getByTestId('publish-blocked').click()
+  await admin.waitForURL(/[?&]view=design$/)
   await admin.evaluate(() => {
     Object.defineProperty(navigator, 'clipboard', { value: undefined })
   })
@@ -53,13 +63,18 @@ it('creates a standalone template, corrects the SVG, activates it, and saves a p
   expect(generationPrompt).toContain('Without a reference, choose a clean portrait receipt')
   expect(generationPrompt).toContain('"key": "customer_name"')
   expect(generationPrompt).toContain('"type": "text"')
-  const paste = admin.getByLabel('Paste SVG code')
+  expect(generationPrompt).toContain('"required": true')
+  const paste = admin.getByTestId('svg-code')
   const invalidSource = source.replace('data-field="customer_name"', 'data-field="unknown"')
   await paste.fill(invalidSource)
-  await admin.getByText('Remove or correct the unknown field key unknown.').waitFor()
-  const publish = admin.getByRole('button', { name: 'Publish template', exact: true })
+  // The problem in plain words, with the request to send the AI one tap away.
+  const problems = admin.getByTestId('svg-problems')
+  await problems.getByText('The SVG prints a field this template doesn’t have: unknown').waitFor()
   expect(await publish.isDisabled()).toBe(true)
-  await admin.getByLabel('What should AI change?', { exact: true }).fill('Keep the customer name in the upper section.')
+  await problems.getByRole('button', { name: 'Ask AI to remove it' }).click()
+  const instructions = admin.getByLabel('What should AI change?', { exact: true })
+  expect(await instructions.inputValue()).toBe('Remove data-field="unknown": it isn’t in the field list.')
+  await instructions.fill('Keep the customer name in the upper section.')
   await admin.getByRole('button', { name: 'Copy revision prompt', exact: true }).click()
   const revisionPrompt = await copied.inputValue()
   expect(revisionPrompt).toContain('Preserve the parts of the layout that already work.')
@@ -68,22 +83,54 @@ it('creates a standalone template, corrects the SVG, activates it, and saves a p
   expect(revisionPrompt).toContain(invalidSource)
   expect(revisionPrompt).not.toContain('Without a reference')
   await paste.fill(source)
+  // The Design preview fills every field with sample values.
+  const designPreview = admin.getByTestId('svg-design-preview')
+  await expect.poll(() => designPreview.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(800)
+  expect(await publish.isDisabled()).toBe(false)
+
+  // Save keeps a draft: the status says so, Save leaves, Publish stays.
+  await admin.getByRole('button', { name: 'Save', exact: true }).click()
+  await admin.waitForURL(/\/platform\/slip-template\/[\da-f-]{36}\?view=design$/)
+  await expect.poll(() => admin.getByTestId('template-status').textContent()).toContain('Draft')
+  expect(await admin.getByRole('button', { name: 'Save', exact: true }).count()).toBe(0)
+
+  await admin.getByRole('tab', { name: 'Try it' }).click()
+  await admin.waitForURL(/[?&]view=try$/)
   await expect.poll(() => admin.locator('[data-field]').evaluateAll(elements => elements.map(element => element.getAttribute('data-field')))).toEqual(['customer_name'])
+  // Check like Save asks for the required field, as the owner's Save would.
+  await admin.getByTestId('try-check').click()
+  await admin.getByText('Fields to fix: 1').waitFor()
   await admin.getByTestId('field-customer_name').fill('សុភា')
+  await admin.getByText('The owner can save this slip.').waitFor()
   const preview = admin.getByTestId('svg-paper-preview')
   await expect.poll(() => preview.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(800)
   await publish.click()
-  await admin.waitForURL(/\/platform\/slip-template\/[\da-f-]{36}\?design=1$/)
-  await admin.getByText('Published v1', { exact: true }).waitFor()
+  await admin.getByRole('dialog').getByText('Activate it on a shop\'s page to start using it.', { exact: false }).waitFor()
+  await admin.getByTestId('confirm-publish').click()
+  await expect.poll(() => admin.getByTestId('template-status').textContent()).toContain('Published v1')
+  // Up to date: no Save, no Publish.
+  await admin.getByTestId('template-up-to-date').waitFor()
+  await admin.getByRole('dialog').waitFor({ state: 'detached' })
+  expect(await admin.getByRole('button', { name: /^(Save|Publish v\d)$/ }).count()).toBe(0)
+
+  // An edit to the paper offers Publish v2; saving it marks the template as changed.
+  await admin.getByRole('tab', { name: 'Design' }).click()
+  await paste.fill(source.replace('y="100"', 'y="104"'))
+  await admin.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect.poll(() => admin.getByTestId('template-status').textContent()).toContain('v1 · Unpublished changes')
+  await admin.getByRole('button', { name: 'Publish v2', exact: true }).waitFor()
 
   const templateId = new URL(admin.url()).pathname.split('/').at(-1)!
   const shops = await admin.evaluate(async () => (await fetch('/api/platform/shops?pageSize=100')).json() as Promise<Page<PlatformShop>>)
   const shop = shops.items.find(item => item.name === accounts.pilotOwner.shop)!
   const template = await admin.evaluate(async id => (await fetch('/api/platform/slip-templates/' + id)).json() as Promise<SvgTemplateDetail>, templateId)
   await admin.goto(host + '/platform/shops/' + shop.id)
-  await admin.getByTestId('published-slip-template').click()
-  await admin.getByRole('option', { name: template.name + ' · v1' }).click()
-  await admin.getByRole('button', { name: 'Activate template' }).click()
+  // The shop's paper slip sheet (D52): template, then version, then Activate.
+  await admin.getByTestId('change-slip-template').click()
+  await admin.getByTestId('shop-template-select').click()
+  await admin.getByRole('option', { name: template.name }).click()
+  await admin.getByTestId('shop-version-1').click()
+  await admin.getByTestId('shop-activate').click()
   await expect.poll(() => admin.getByTestId('active-slip-template').textContent()).toContain(template.name)
 
   const owner = await newDevice(browser)
@@ -110,4 +157,30 @@ it('creates a standalone template, corrects the SVG, activates it, and saves a p
     return { type: receipt.headers.get('content-type'), signature: [...new Uint8Array((await receipt.arrayBuffer()).slice(0, 4))], values: detail.values, version: detail.templateVersionNumber }
   })
   expect(result).toEqual({ type: 'image/png', signature: [137, 80, 78, 71], values: { customer_name: 'សុភា' }, version: 1 })
+
+  // Publishing v2 leaves the shop on v1 (D52): the dialog names it, Versions shows it, Move moves it.
+  await admin.goto(host + '/platform/slip-template/' + templateId)
+  await admin.getByRole('button', { name: 'Publish v2', exact: true }).click()
+  await admin.getByRole('dialog').getByText(accounts.pilotOwner.shop).waitFor()
+  await admin.getByTestId('confirm-publish').click()
+  await expect.poll(() => admin.getByTestId('template-status').textContent()).toContain('Published v2')
+  await admin.getByRole('tab', { name: 'Versions' }).click()
+  await admin.getByTestId('svg-version-1').getByText(accounts.pilotOwner.shop).waitFor()
+  await admin.getByTestId('svg-version-move-1').click()
+  await admin.getByTestId('confirm-move').click()
+  await admin.getByTestId('svg-version-2').getByText(accounts.pilotOwner.shop).waitFor()
+
+  // Rollback from the shop's page; the card then offers the newer v2 again.
+  await admin.goto(host + '/platform/shops/' + shop.id)
+  await expect.poll(() => admin.getByTestId('active-slip-template').textContent()).toContain('Version 2')
+  await admin.getByTestId('change-slip-template').click()
+  await admin.getByTestId('shop-version-1').click()
+  await admin.getByText('goes back to v1', { exact: false }).waitFor()
+  await admin.getByTestId('shop-activate').click()
+  await expect.poll(() => admin.getByTestId('active-slip-template').textContent()).toContain('Version 1')
+  await admin.getByTestId('newer-slip-template').waitFor()
+
+  // The Shops list says the same.
+  await admin.goto(host + '/platform/shops')
+  await expect.poll(() => admin.getByTestId('shop-slip-' + shop.id).textContent()).toContain('v2 available')
 })

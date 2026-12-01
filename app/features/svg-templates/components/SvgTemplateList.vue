@@ -11,11 +11,14 @@ const templates = useApiQuery('svg-templates:list', () => apiFetch<Page<SvgTempl
 <template>
   <UDashboardPanel id="svg-template-list">
     <template #header>
-      <UDashboardNavbar :title="t('platform.nav.slipTemplate')">
+      <UDashboardNavbar
+        :toggle="false"
+        :title="t('platform.nav.templates')"
+      >
         <template #right>
           <UButton
             v-if="can('template:write')"
-            :label="t('svgTemplates.create')"
+            :label="t('common.actions.create')"
             icon="i-lucide-plus"
             to="/platform/slip-template/new"
           />
@@ -23,7 +26,7 @@ const templates = useApiQuery('svg-templates:list', () => apiFetch<Page<SvgTempl
       </UDashboardNavbar>
     </template>
     <template #body>
-      <div class="mx-auto w-full max-w-4xl space-y-4">
+      <div class="space-y-4">
         <PageLoadError
           v-if="templates.error.value"
           :error="templates.error.value"
@@ -40,7 +43,7 @@ const templates = useApiQuery('svg-templates:list', () => apiFetch<Page<SvgTempl
           :description="t('svgTemplates.emptyHint')"
         />
         <template v-else>
-          <ul class="divide-y divide-default rounded-lg border border-default">
+          <ul class="divide-y divide-default overflow-hidden rounded-lg border border-default">
             <li
               v-for="item in templates.data.value.items"
               :key="item.id"
@@ -51,9 +54,25 @@ const templates = useApiQuery('svg-templates:list', () => apiFetch<Page<SvgTempl
               >
                 <span class="break-words font-medium">{{ item.name }}</span>
                 <UBadge
+                  v-if="!item.published"
                   color="neutral"
                   variant="subtle"
-                  :label="item.published ? t('svgTemplates.publishedVersion', { version: item.published.number }) : t('svgTemplates.draft')"
+                  icon="i-lucide-file-pen"
+                  :label="t('svgTemplates.draft')"
+                />
+                <UBadge
+                  v-else-if="item.unpublishedChanges"
+                  color="warning"
+                  variant="subtle"
+                  icon="i-lucide-circle-dot"
+                  :label="t('svgTemplates.unpublished', { version: item.published.number })"
+                />
+                <UBadge
+                  v-else
+                  color="success"
+                  variant="subtle"
+                  icon="i-lucide-circle-check"
+                  :label="t('svgTemplates.publishedVersion', { version: item.published.number })"
                 />
               </NuxtLink>
             </li>

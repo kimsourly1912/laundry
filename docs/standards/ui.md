@@ -22,7 +22,7 @@ The main device is **a phone at the shop counter** ([responsive-layout](./respon
 
 ## 2. Color tokens
 
-The palette is set once in `app.config.ts` (`primary`, `neutral`). Laundry's colors are not chosen yet; changing them is a one-line change there. Use **semantic** colors only.
+The palette is set once in `app.config.ts` (`primary`, `neutral`). Laundry uses `blue` primary and `slate` neutral; `tailwind.css` sets the light shades (primary and info 600, success and warning 800, error 700; dark keeps 400), each measured at 4.5:1 or better against its text and surfaces. Use **semantic** colors only.
 
 | Role | Use |
 |---|---|
@@ -45,7 +45,7 @@ Surfaces: `bg-default` for the page, cards and overlays; `bg-elevated` (`/25`–
 - **A role keeps its meaning app-wide.** A screen never uses `warning` for decoration or `primary` for emphasis.
 - **Color is never the only signal.** Status also has text (§10).
 - **Light and dark mode both work.** Everything uses semantic tokens. Light by default; the user can switch.
-- **Contrast is measured** when the palette is chosen: light-mode text shades of each semantic color may need a darker `--ui-<color>` in `tailwind.css` to reach 4.5:1 (NUK needed this for amber, warning, success, error and info).
+- **Contrast is measured** whenever the palette changes, for every pairing Nuxt UI makes (solid, text on surfaces, subtle tint). The current shades and ratios are in `app/assets/css/tailwind.css`.
 
 ## 3. Spacing
 
@@ -87,12 +87,12 @@ Use Nuxt UI's `--ui-radius`. Don't set `rounded-*` on Nuxt UI components. Plain 
 - **Make a target large by its content:** a record's row is one link holding its name and meta line, which is naturally 44px or taller ([page-patterns → Row composition](./page-patterns.md#row-composition)).
 - **A choice among a few options** (service type, paid / not paid) is a `variant="card"` `URadioGroup`: the whole row is the target.
 - Adjacent targets keep at least `gap-2` between them.
-- **Quantities and weights** use a control that opens the right keyboard (`inputmode="decimal"` for kg, a stepper for pieces). Decided with the first order form (M2.3).
+- **Quantities and weights** use a stepper (− / +) with `inputmode="none"`, so tapping the box on a phone does not open the keyboard; a physical keyboard can still type. Piece counts and kg (0.5 steps) both use it.
 
 ## 7. Icons
 
 - **Lucide only**, bundled at build time (`icon.provider: 'none'`). Write names as literal strings (`'i-lucide-plus'`) so the bundler finds them.
-- `size-4` inline with text, `size-5` alone. Icon-only buttons need an `aria-label` (and a tooltip on wide screens).
+- `size-4` inline with text, `size-5` alone. Icon-only buttons need an `aria-label`; a tooltip may repeat it, never replace it (touch has no hover).
 - **One icon per concept**, app-wide:
 
 | Concept | Icon | Concept | Icon |
@@ -105,8 +105,10 @@ Use Nuxt UI's `--ui-radius`. Don't set `rounded-*` on Nuxt UI components. Plain 
 | Payment | `i-lucide-banknote` | Ready | `i-lucide-check` |
 | Error | `i-lucide-circle-alert` | Info | `i-lucide-info` |
 | Busy | `i-lucide-loader-circle` (spinning) | Time | `i-lucide-clock` |
+| More | `i-lucide-menu` | Account | `i-lucide-circle-user` |
+| Appearance | `i-lucide-sun-moon` | Sign out | `i-lucide-log-out` |
 
-A feature's own icon is the one in its `navigation.ts`.
+A feature's own icon is the one in its `navigation.ts`, and its tab uses it.
 
 ## 8. Surfaces
 
@@ -123,15 +125,15 @@ From the page outwards:
 
 | Level | Style | Rule |
 |---|---|---|
-| Primary | `UButton` solid, `color="primary"` | **One per page** (the navbar's right, or the bottom bar on a phone), at most one per card or overlay footer |
+| Primary | `UButton` solid, `color="primary"` | **One per page**: the app bar's right to create a record, or the action bar to finish a task ([responsive-layout §5](./responsive-layout.md#5-page-anatomy)); at most one per card or overlay footer |
 | Secondary | `color="neutral" variant="outline"` | Cancel, View, Print |
 | Tertiary | `variant="ghost"` or `variant="link"` | Inline, low-emphasis actions |
 | Destructive trigger | `color="error" variant="soft"` | Archive template, Suspend shop |
 | Destructive confirm | The confirm dialog's error button | Only inside a confirm dialog |
-| Overflow | `⋮` `UDropdownMenu` (a bottom sheet on a phone) | Everything beyond the one or two visible actions |
+| Overflow | `⋮` `UDropdownMenu` or a bottom sheet | Everything beyond the one or two visible actions |
 
 - A destructive action is never the primary button, never the only visible action, and always confirms with its effect in words ("Archive this template? Existing slips will still open.").
-- A disabled action stays visible with its reason (tooltip on wide screens, description in menus and sheets).
+- A disabled action stays visible with its reason in words: a muted line next to it, or its description in a menu or sheet. A tooltip alone is not enough on touch.
 - Labels are verb + object. Icons don't replace labels on primary and secondary actions.
 ## 10. Status and badges
 
@@ -173,7 +175,7 @@ A switch that saves at once (a shop setting toggle) **never blocks the others**:
 - **Contrast:** text 4.5:1 (3:1 for large text and UI boundaries), in light and dark mode. Fix a failing shade with one theme variable, never per page.
 - **Focus:** never remove focus outlines. After an action, focus goes somewhere sensible: the next row after a removal, the trigger after a dialog closes, the first error after a failed submit.
 - **Names:** every control has a visible label or `aria-label`; row actions name their record ("Actions for order #61").
-- **Structure:** landmarks from the dashboard shell, headings in order, lists as `ul`/`ol`, tables with headers.
+- **Structure:** landmarks from the shell (the tab bar is a labelled `nav`, the current tab has `aria-current="page"`), headings in order, lists as `ul`/`ol`.
 - **Announcements:** async results reach screen readers (toasts, inline alerts, `role="status"` for "Saving… / Saved"). A loading skeleton is `role="status"` with `aria-busy="true"` and an `aria-label`.
 - **Input:** everything works by keyboard; nothing is hover-only; gestures have button alternatives.
 - **Reflow and zoom:** works at 320 CSS px wide and 200% text zoom without two-dimensional scrolling.

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { OrderListItem } from '#shared/contracts/orders'
-import { formatPhone } from '#shared/contracts/phone'
 
 defineProps<{ orders: OrderListItem[] }>()
 
@@ -40,7 +39,7 @@ const { t } = useI18n()
             v-if="order.phone || order.amount !== null"
             class="text-sm break-words text-muted"
           >
-            <template v-if="order.phone">{{ formatPhone(order.phone) }}</template><template v-if="order.phone && order.amount !== null"> · </template><span
+            <template v-if="order.phone">{{ order.phone }}</template><template v-if="order.phone && order.amount !== null"> · </template><span
               v-if="order.amount !== null"
               class="tabular-nums"
             >{{ formatMoney(order.amount, order.currency) }}</span>

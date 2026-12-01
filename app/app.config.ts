@@ -1,12 +1,19 @@
 /**
  * Nuxt UI's global configuration: the one place component styling changes (spec §11, ui.md).
- * Pages never override color, size, radius or shadow. Laundry's palette is chosen later.
+ * Pages never override color, size, radius or shadow.
  */
 export default defineAppConfig({
   ui: {
     colors: {
-      primary: 'sky',
+      primary: 'blue',
       neutral: 'slate',
+    },
+    // AppShell sizes the panel to the space above its bars. Nuxt UI's min-h-svh would push the
+    // panel's bottom, and the end of its scrollbar, under the tab bar.
+    dashboardPanel: {
+      slots: {
+        root: 'min-h-0',
+      },
     },
     // Overlay headers size to their content: no fixed min height, and the close button
     // sits in the flex row beside the title instead of absolutely over it.

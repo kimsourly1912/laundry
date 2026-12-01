@@ -1,139 +1,170 @@
 <script setup lang="ts">
-import { safeParse } from 'valibot'
-import { createSvgTemplateSchema, SVG_SOURCE_MAX, SVG_SYSTEM_FIELDS } from '#shared/contracts/svg-slip-template'
-import type { SvgTemplateDetail, SvgTemplateDraft } from '#shared/contracts/svg-slip-template'
+/**
+ * The slip template editor (D49, D51, D52): Fields · Design · Try it edit the working copy; Versions
+ * shows what was published and which shops use it. One view at a time (D50), in the URL.
+ * The header says where the template stands (Draft, Published vN, Unpublished changes); the action
+ * bar offers only what applies: Save while there are unsaved edits, Publish while the saved draft
+ * differs from the last version, and the reason when Publish can't run yet.
+ */
+import { getDotPath, safeParse } from 'valibot'
+import { createSvgTemplateSchema } from '#shared/contracts/svg-slip-template'
+import type { SvgTemplateDetail, SvgTemplateDraft, SvgTemplateVersionDetail, SvgTemplateVersionItem } from '#shared/contracts/svg-slip-template'
 import { drawNativeSvg, inspectNativeSvg } from '#shared/slip/native-svg'
+import type { SlipFill } from '#shared/slip/values'
 import { svgTemplateDesign } from '#shared/slip/svg-template-design'
-import { emptyFill, fillData, fillSteps, useSlipText } from '~/features/slip-fill'
-import { SlipFieldEditor } from '~/features/orders'
-import { SVG_GENERATION_LAYOUT, SVG_PROMPT_RULES } from '../svg-prompt'
+import { emptyFill, fillData, useSlipText } from '~/features/slip-fill'
+import { sampleFill } from '../template-fields'
+import SvgTemplateDesign from './SvgTemplateDesign.vue'
 import SvgTemplateFields from './SvgTemplateFields.vue'
+import SvgTemplateTry from './SvgTemplateTry.vue'
+import SvgTemplateVersions from './SvgTemplateVersions.vue'
 
 const props = defineProps<{ id?: string }>()
 const { t, te } = useI18n()
 const { can } = useSession()
 const route = useRoute()
+const router = useRouter()
 const toast = useToast()
 const editable = computed(() => can('template:write'))
+
+type View = 'fields' | 'design' | 'try' | 'versions'
+const VIEWS: View[] = ['fields', 'design', 'try', 'versions']
+const view = ref<View>(VIEWS.find(item => item === route.query.view) ?? 'fields')
+watch(view, (next) => {
+  router.replace({ query: { ...route.query, view: next === 'fields' ? undefined : next } })
+})
+
 const draft = ref<SvgTemplateDraft>({ name: '', fields: [], svg: '' })
-const stage = ref<'fields' | 'design'>(route.query.design === '1' ? 'design' : 'fields')
 const existing = ref<SvgTemplateDetail>()
 const baseline = ref(JSON.stringify(draft.value))
 const pending = ref(false)
-const failure = ref('')
-const message = ref('')
-const instructions = ref('')
-const sample = ref(emptyFill())
+const failure = ref<{ message: string, conflict: boolean }>()
+/** Field problems show after the first Save or Publish, then follow every edit. */
+const showProblems = ref(false)
+const confirming = ref(false)
+const confirmVersion = ref(1)
+const sample = ref<SlipFill>(emptyFill())
 const sampleCurrency = ref<'KHR' | 'USD'>('KHR')
-const picture = ref<string>()
-const text = useSlipText(() => stage.value === 'design')
 const request = useApiQuery('svg-templates:draft:' + (props.id ?? 'new'), () => props.id ? apiFetch<SvgTemplateDetail>('/platform/slip-templates/' + props.id) : Promise.resolve(null))
 
 function load(saved: SvgTemplateDetail) {
   existing.value = saved
-  draft.value = { name: saved.name, fields: saved.fields.map(field => ({ ...field })), svg: saved.svg }
-  baseline.value = JSON.stringify(draft.value)
+  // A checkbox saved as required before D51 is optional now.
+  draft.value = { name: saved.name, fields: saved.fields.map(field => ({ ...field, required: field.type !== 'checkbox' && field.required })), svg: saved.svg }
+  baseline.value = JSON.stringify({ name: saved.name, fields: saved.fields, svg: saved.svg })
 }
 watch(request.data, saved => saved && load(saved), { immediate: true })
-useUnsavedChanges(() => !pending.value && baseline.value !== JSON.stringify(draft.value))
+const versions = useApiQuery('svg-templates:versions:' + (props.id ?? 'new'), () => props.id ? apiFetch<{ items: SvgTemplateVersionItem[] }>(`/platform/slip-templates/${props.id}/versions`) : Promise.resolve(null))
+/** Every shop on a version of this template, with its version: all of them are behind a new one. */
+const shopsOnVersions = computed(() => (versions.data.value?.items ?? []).flatMap(version => version.shops.map(shop => ({ ...shop, number: version.number }))))
+
+const changed = computed(() => baseline.value !== JSON.stringify(draft.value))
+useUnsavedChanges(() => changed.value && !pending.value)
+
+// --- Checks ---
 
 const checked = computed(() => safeParse(createSvgTemplateSchema, draft.value))
+const problems = computed(() => {
+  const byField: Record<number, string> = {}
+  let name: string | undefined
+  let list: string | undefined
+  if (!checked.value.success) {
+    for (const issue of checked.value.issues) {
+      const [root, index] = (getDotPath(issue) ?? '').split('.')
+      if (root === 'name') name ??= issue.message
+      else if (root === 'fields' && index !== undefined) byField[Number(index)] ??= issue.message
+      else if (root === 'fields') list ??= issue.message
+    }
+  }
+  return { name, byField, list, count: Object.keys(byField).length + (name ? 1 : 0) + (list ? 1 : 0) }
+})
 const inspection = computed(() => inspectNativeSvg(draft.value.svg, draft.value.fields))
-const canPublish = computed(() => checked.value.success && draft.value.fields.length && Boolean(inspection.value.drawing) && !inspection.value.issues.length)
-const design = computed(() => svgTemplateDesign(draft.value, inspection.value.drawing))
-const sampleSteps = computed(() => checked.value.success ? fillSteps(design.value) : [])
-const preview = computed(() => {
-  const drawing = inspection.value.drawing
-  if (stage.value !== 'design' || !drawing || !text.text.value || !checked.value.success) return undefined
-  const data = fillData(sample.value, {
-    number: 42,
-    date: '2026-11-30',
-    shop: { name: draft.value.name, currency: sampleCurrency.value, phone: null, address: null, logoImageId: null },
-  })
-  return drawNativeSvg({ drawing, fields: draft.value.fields, data, text: text.text.value })
+const svgIssues = computed(() => draft.value.svg.trim()
+  ? inspection.value.issues.map(issue => t(`svgTemplates.issues.${issue.kind}`, { key: issue.key ?? '' }))
+  : [])
+/** Why Publish can't run yet, and the tab that fixes it. */
+const blocked = computed((): { reason: string, view: View } | undefined => {
+  if (!checked.value.success) return { reason: t('svgTemplates.blocked.fields'), view: 'fields' }
+  if (!draft.value.fields.length) return { reason: t('svgTemplates.blocked.noFields'), view: 'fields' }
+  if (!draft.value.svg.trim()) return { reason: t('svgTemplates.blocked.noSvg'), view: 'design' }
+  if (!inspection.value.drawing || inspection.value.issues.length) return { reason: t('svgTemplates.blocked.svg'), view: 'design' }
+  return undefined
 })
 
-watch(preview, (value, _, onCleanup) => {
+// --- Publish state ---
+
+/** What a version freezes: the fields and the SVG, not the name. */
+function publishedPart(value: { fields: unknown, svg: string }) {
+  return JSON.stringify({ fields: value.fields, svg: value.svg })
+}
+const nextVersion = computed(() => (existing.value?.published?.number ?? 0) + 1)
+const needsPublish = computed(() => !existing.value?.published
+  || existing.value.unpublishedChanges
+  || publishedPart(draft.value) !== publishedPart(existing.value))
+const status = computed(() => {
+  const published = existing.value?.published
+  if (!published) return { label: t('svgTemplates.draft'), color: 'neutral' as const, icon: 'i-lucide-file-pen' }
+  if (existing.value?.unpublishedChanges) return { label: t('svgTemplates.unpublished', { version: published.number }), color: 'warning' as const, icon: 'i-lucide-circle-dot' }
+  return { label: t('svgTemplates.publishedVersion', { version: published.number }), color: 'success' as const, icon: 'i-lucide-circle-check' }
+})
+
+// --- Previews ---
+
+const text = useSlipText(() => view.value !== 'fields')
+const design = computed(() => svgTemplateDesign(draft.value, inspection.value.drawing))
+const ready = computed(() => checked.value.success && Boolean(inspection.value.drawing))
+function paper(fill: SlipFill, currency: 'KHR' | 'USD') {
+  const drawing = inspection.value.drawing
+  if (!drawing || !text.text.value || !checked.value.success) return undefined
+  const data = fillData(fill, {
+    number: 42,
+    date: '2026-11-30',
+    shop: { name: draft.value.name || t('svgTemplates.sampleShop'), currency, phone: null, address: null, logoImageId: null },
+  })
+  return drawNativeSvg({ drawing, fields: draft.value.fields, data, text: text.text.value })
+}
+const markup = computed(() => {
+  if (view.value === 'design') return paper(sampleFill(draft.value.fields, t('svgTemplates.sampleText')), 'KHR')
+  if (view.value === 'try') return paper(sample.value, sampleCurrency.value)
+  return undefined
+})
+const picture = ref<string>()
+watch(markup, (value, _, onCleanup) => {
   picture.value = undefined
   if (!value || !import.meta.client) return
   const url = URL.createObjectURL(new Blob([value], { type: 'image/svg+xml' }))
   picture.value = url
   onCleanup(() => URL.revokeObjectURL(url))
+}, { immediate: true })
+
+const tabs = computed(() => [
+  { label: t('svgTemplates.fields'), value: 'fields', icon: 'i-lucide-list', alert: showProblems.value && problems.value.count > 0 },
+  { label: t('svgTemplates.design'), value: 'design', icon: 'i-lucide-pen-tool', alert: svgIssues.value.length > 0 },
+  { label: t('svgTemplates.tryIt'), value: 'try', icon: 'i-lucide-smartphone', alert: false },
+  ...(props.id ? [{ label: t('svgTemplates.versions.tab'), value: 'versions', icon: 'i-lucide-history', alert: false }] : []),
+])
+const selectedView = computed({
+  get: () => view.value,
+  set: (next: string | number) => {
+    view.value = VIEWS.find(item => item === next) ?? 'fields'
+  },
 })
-watch(sampleCurrency, () => {
-  sample.value = { ...sample.value, amount: null }
-})
-watch(stage, () => {
-  failure.value = ''
-  message.value = ''
-})
 
-function setKey(field: SvgTemplateDraft['fields'][number]) {
-  if (field.key || !field.label.trim()) return
-  const label = field.label.normalize('NFKD').toLowerCase()
-  const base = label.replace(/^[^a-z]+/, '').replace(/[^a-z0-9]+/g, '_').replace(/_+$/, '').slice(0, 32) || 'field'
-  const reserved = new Set([...SVG_SYSTEM_FIELDS, 'paid', 'constructor', 'prototype', ...draft.value.fields.map(item => item.key)])
-  let key = base
-  let suffix = 2
-  while (reserved.has(key)) key = base + '_' + suffix++
-  field.key = key
-}
-
-function fillMissingKeys() {
-  for (const field of draft.value.fields) setKey(field)
-}
-
-function openDesign() {
-  fillMissingKeys()
-  if (!checked.value.success) {
-    failure.value = checked.value.issues[0]?.message ?? t('svgTemplates.invalidFields')
-    return
-  }
-  if (!draft.value.fields.length) {
-    failure.value = t('svgTemplates.needField')
-    return
-  }
-  stage.value = 'design'
-}
-
-function issueText(issue: (typeof inspection.value.issues)[number]) {
-  return t(`svgTemplates.issues.${issue.kind}`, { key: issue.key ?? '' })
-}
-
-async function copyPrompt(revise: boolean) {
-  failure.value = ''
-  message.value = ''
-  const prompt = [
-    revise ? t('svgTemplates.revisionPrompt') : t('svgTemplates.prompt'),
-    SVG_PROMPT_RULES,
-    ...(!revise ? [SVG_GENERATION_LAYOUT] : []),
-    JSON.stringify({ name: draft.value.name, fields: draft.value.fields }, null, 2),
-    ...(revise ? [instructions.value.trim(), ...inspection.value.issues.map(issueText), draft.value.svg] : []),
-  ].join('\n\n')
-  try {
-    await navigator.clipboard.writeText(prompt)
-    message.value = t('svgTemplates.copied')
-  }
-  catch {
-    fallbackPrompt.value = prompt
-  }
-}
-const fallbackPrompt = ref('')
+// --- Save and publish ---
 
 async function persist(publish: boolean) {
-  if (!editable.value || pending.value || (publish && !canPublish.value)) return
-  fillMissingKeys()
+  if (!editable.value || pending.value) return
+  failure.value = undefined
   const current = checked.value
-  failure.value = ''
-  message.value = ''
   if (!current.success) {
-    failure.value = current.issues[0]?.message ?? t('svgTemplates.invalidFields')
+    showProblems.value = true
+    view.value = 'fields'
     return
   }
   pending.value = true
   try {
     let saved = existing.value
-    if (!saved || baseline.value !== JSON.stringify(draft.value)) {
+    if (!saved || changed.value) {
       saved = saved
         ? await apiFetch<SvgTemplateDetail>('/platform/slip-templates/' + saved.id, { method: 'PATCH', body: { ...current.output, version: saved.version } })
         : await apiFetch<SvgTemplateDetail>('/platform/slip-templates', { method: 'POST', body: current.output })
@@ -143,26 +174,55 @@ async function persist(publish: boolean) {
       saved = await apiFetch<SvgTemplateDetail>('/platform/slip-templates/' + saved.id + '/publish', { method: 'POST', body: { version: saved.version } })
       load(saved)
     }
+    confirming.value = false
     await invalidate('svg-templates')
+    const behind = publish ? shopsOnVersions.value.filter(shop => shop.number < (saved?.published?.number ?? 0)).length : 0
+    toast.add({
+      title: publish ? t('svgTemplates.published', { version: saved.published?.number ?? 1 }) : t('svgTemplates.saved'),
+      description: behind ? t('svgTemplates.versions.behind', { count: behind }, behind) : undefined,
+      color: 'success',
+      actions: behind && props.id ? [{ label: t('svgTemplates.versions.show'), color: 'neutral', variant: 'outline', onClick: () => { view.value = 'versions' } }] : undefined,
+    })
     if (!props.id) {
-      await navigateTo({ path: '/platform/slip-template/' + saved.id, query: { design: stage.value === 'design' ? '1' : undefined } }, { replace: true })
+      await navigateTo({ path: '/platform/slip-template/' + saved.id, query: { view: view.value === 'fields' ? undefined : view.value } }, { replace: true })
     }
-    message.value = t(publish ? 'svgTemplates.published' : 'svgTemplates.saved')
-    toast.add({ title: message.value, color: 'success' })
   }
   catch (error) {
-    failure.value = errorText(error, t, te)
+    confirming.value = false
+    failure.value = { message: errorText(error, t, te), conflict: ApiError.from(error).code === 'VERSION_CONFLICT' }
   }
   finally {
     pending.value = false
   }
+}
+
+/** Design's Remove field: the slip doesn't need a field the SVG has no place for. */
+function removeField(key: string) {
+  const field = draft.value.fields.find(item => item.key === key)
+  draft.value.fields = draft.value.fields.filter(item => item.key !== key)
+  if (field) toast.add({ title: t('svgTemplates.problems.removed', { label: field.label }), color: 'success' })
+}
+
+/** Copy to editor (D52): an earlier version's fields and SVG become the working copy, unsaved. */
+function copyVersion(version: SvgTemplateVersionDetail) {
+  draft.value = { name: draft.value.name, fields: version.fields.map(field => ({ ...field })), svg: version.svg }
+  view.value = 'design'
+  toast.add({ title: t('svgTemplates.versions.copied', { version: version.number }), color: 'success' })
+}
+
+async function reload() {
+  failure.value = undefined
+  await request.refresh()
 }
 </script>
 
 <template>
   <UDashboardPanel id="svg-template-editor">
     <template #header>
-      <UDashboardNavbar :title="t(id ? 'svgTemplates.edit' : 'svgTemplates.create')">
+      <UDashboardNavbar
+        :toggle="false"
+        :title="t(id ? 'svgTemplates.edit' : 'svgTemplates.create')"
+      >
         <template #leading>
           <UButton
             icon="i-lucide-arrow-left"
@@ -174,16 +234,18 @@ async function persist(publish: boolean) {
         </template>
         <template #right>
           <UBadge
-            v-if="existing?.published"
-            color="neutral"
+            v-if="!id || existing"
+            :color="status.color"
+            :icon="status.icon"
             variant="subtle"
-            :label="t('svgTemplates.publishedVersion', { version: existing.published.number })"
+            :label="status.label"
+            data-testid="template-status"
           />
         </template>
       </UDashboardNavbar>
     </template>
     <template #body>
-      <div class="mx-auto w-full max-w-6xl space-y-5">
+      <div class="space-y-5">
         <PageLoadError
           v-if="request.error.value"
           :error="request.error.value"
@@ -194,193 +256,192 @@ async function persist(publish: boolean) {
           class="h-40 w-full"
         />
         <template v-else>
-          <div class="flex flex-wrap gap-2">
-            <UButton
-              :label="t('svgTemplates.fields')"
-              color="neutral"
-              :variant="stage === 'fields' ? 'soft' : 'ghost'"
-              :aria-pressed="stage === 'fields'"
-              @click="stage = 'fields'"
-            />
-            <UButton
-              v-if="stage === 'design' || draft.fields.length"
-              :label="t('svgTemplates.design')"
-              color="neutral"
-              :variant="stage === 'design' ? 'soft' : 'ghost'"
-              :aria-pressed="stage === 'design'"
-              @click="openDesign"
-            />
-          </div>
+          <UTabs
+            v-model="selectedView"
+            :items="tabs"
+            :content="false"
+            class="w-full"
+            :ui="{
+              trigger: 'min-w-0 flex-col gap-1 px-1 text-xs sm:flex-row sm:gap-1.5 sm:px-3 sm:text-sm',
+              leadingIcon: 'size-5 sm:size-4',
+              label: 'w-full overflow-visible text-clip sm:w-auto',
+            }"
+          >
+            <!-- A tab with problems gets a dot, not a count: the count is in the tab's own content. -->
+            <template #trailing="{ item }">
+              <span
+                v-if="item.alert"
+                class="size-2 shrink-0 rounded-full bg-error ring-2 ring-default"
+                :data-testid="'tab-alert-' + item.value"
+              >
+                <span class="sr-only">{{ t('svgTemplates.tabHasProblems') }}</span>
+              </span>
+            </template>
+          </UTabs>
+          <UAlert
+            v-if="!editable"
+            color="neutral"
+            variant="subtle"
+            icon="i-lucide-eye"
+            :title="t('svgTemplates.readOnly')"
+          />
           <UAlert
             v-if="failure"
             color="error"
-            :title="failure"
+            variant="subtle"
+            icon="i-lucide-circle-alert"
+            :title="failure.message"
+            :actions="failure.conflict ? [{ label: t('common.actions.reload'), color: 'neutral', variant: 'outline', onClick: reload }] : undefined"
           />
-          <p
-            v-if="message"
-            class="text-sm text-muted"
-            role="status"
-          >
-            {{ message }}
-          </p>
           <div
-            v-if="stage === 'fields'"
-            :inert="pending || !editable"
-            class="max-w-3xl space-y-5"
+            v-if="view === 'fields'"
+            :inert="pending"
+            class="space-y-5"
           >
             <UFormField
               :label="t('svgTemplates.name')"
+              :error="showProblems ? problems.name : undefined"
               required
             >
               <UInput
                 v-model="draft.name"
                 :maxlength="80"
+                :disabled="!editable"
                 class="w-full"
               />
             </UFormField>
-            <SvgTemplateFields v-model="draft.fields" />
+            <SvgTemplateFields
+              v-model="draft.fields"
+              :problems="showProblems ? problems.byField : {}"
+              :list-problem="showProblems ? problems.list : undefined"
+              :readonly="!editable"
+            />
           </div>
-          <div
-            v-else
+          <SvgTemplateDesign
+            v-else-if="view === 'design'"
+            v-model:svg="draft.svg"
             :inert="pending"
-            class="grid items-start gap-5 lg:grid-cols-2"
-          >
-            <section class="min-w-0 space-y-4">
-              <UButton
-                :label="t('svgTemplates.copyPrompt')"
-                icon="i-lucide-copy"
-                color="neutral"
-                variant="outline"
-                @click="copyPrompt(false)"
+            :name="draft.name"
+            :fields="draft.fields"
+            :issues="svgIssues"
+            :problems="draft.svg.trim() ? inspection.issues : []"
+            :picture="picture"
+            :preview-failed="text.failed.value"
+            :readonly="!editable"
+            @reload-preview="text.reload"
+            @open-fields="view = 'fields'"
+            @remove-field="removeField"
+          />
+          <SvgTemplateVersions
+            v-else-if="view === 'versions' && id"
+            :template-id="id"
+            :versions="versions.data.value?.items"
+            :editable="editable"
+            @copy="copyVersion"
+            @changed="versions.refresh()"
+          />
+          <SvgTemplateTry
+            v-else
+            v-model:sample="sample"
+            v-model:currency="sampleCurrency"
+            :design="design"
+            :fields="draft.fields"
+            :ready="ready"
+            :picture="picture"
+            :preview-failed="text.failed.value"
+            @reload-preview="text.reload"
+            @open-design="view = 'design'"
+          />
+        </template>
+      </div>
+    </template>
+    <template #footer>
+      <BottomBar v-if="editable && !request.error.value && !(id && !existing)">
+        <UButton
+          v-if="needsPublish && blocked"
+          :label="blocked.reason"
+          color="neutral"
+          variant="link"
+          class="mr-auto min-w-0 px-0 text-left whitespace-normal"
+          :disabled="view === blocked.view"
+          data-testid="publish-blocked"
+          @click="view = blocked.view"
+        />
+        <p
+          v-else-if="!needsPublish && !changed"
+          class="mr-auto flex items-center gap-1.5 text-sm text-muted"
+          data-testid="template-up-to-date"
+        >
+          <UIcon
+            name="i-lucide-circle-check"
+            class="size-4 text-success"
+          />
+          {{ t('svgTemplates.upToDate', { version: existing?.published?.number ?? 1 }) }}
+        </p>
+        <UButton
+          v-if="changed || !existing"
+          :label="t('svgTemplates.save')"
+          :color="needsPublish ? 'neutral' : 'primary'"
+          :variant="needsPublish ? 'outline' : 'solid'"
+          :loading="pending && !confirming"
+          :disabled="pending"
+          @click="persist(false)"
+        />
+        <UButton
+          v-if="needsPublish"
+          :label="t('svgTemplates.publish', { version: nextVersion })"
+          :disabled="Boolean(blocked) || pending"
+          @click="confirmVersion = nextVersion; confirming = true"
+        />
+      </BottomBar>
+      <!-- The number is fixed on open: the dialog says the same while it fades after Publish. -->
+      <UModal
+        :open="confirming"
+        :title="t('svgTemplates.publishTitle', { version: confirmVersion })"
+        :description="confirmVersion === 1 ? t('svgTemplates.publishFirstHint') : t('svgTemplates.publishNextHint', { previous: confirmVersion - 1, version: confirmVersion })"
+        :dismissible="!pending"
+        @update:open="open => { if (!open) confirming = false }"
+      >
+        <template
+          v-if="shopsOnVersions.length"
+          #body
+        >
+          <p class="text-sm text-muted">
+            {{ t('svgTemplates.versions.stayHint') }}
+          </p>
+          <ul class="mt-2 space-y-1 text-sm">
+            <li
+              v-for="shop in shopsOnVersions"
+              :key="shop.id"
+              class="flex items-center gap-2"
+            >
+              <UIcon
+                name="i-lucide-store"
+                class="size-4 text-muted"
               />
-              <UFormField :label="t('svgTemplates.svgCode')">
-                <UTextarea
-                  v-model="draft.svg"
-                  :readonly="!editable"
-                  :maxlength="SVG_SOURCE_MAX"
-                  :rows="12"
-                  autocapitalize="off"
-                  :spellcheck="false"
-                  class="w-full font-mono"
-                  placeholder="<svg …>"
-                />
-              </UFormField>
-              <ul
-                v-if="draft.svg && inspection.issues.length"
-                class="space-y-1 text-sm text-error"
-                aria-live="polite"
-              >
-                <li
-                  v-for="issue in inspection.issues"
-                  :key="issueText(issue)"
-                >
-                  {{ issueText(issue) }}
-                </li>
-              </ul>
-              <UFormField
-                v-if="draft.svg"
-                :label="t('svgTemplates.instructions')"
-              >
-                <UTextarea
-                  v-model="instructions"
-                  :maxlength="1000"
-                  :rows="2"
-                  class="w-full"
-                />
-              </UFormField>
-              <UButton
-                v-if="draft.svg"
-                :label="t('svgTemplates.copyRevision')"
-                icon="i-lucide-copy"
-                color="neutral"
-                variant="outline"
-                @click="copyPrompt(true)"
-              />
-              <UFormField
-                v-if="fallbackPrompt"
-                :label="t('svgTemplates.manualCopy')"
-              >
-                <UTextarea
-                  :model-value="fallbackPrompt"
-                  :rows="8"
-                  readonly
-                  class="w-full font-mono"
-                />
-              </UFormField>
-            </section>
-            <section class="min-w-0 space-y-4">
-              <h2 class="text-base font-semibold text-highlighted">
-                {{ t('svgTemplates.paperPreview') }}
-              </h2>
-              <img
-                v-if="picture"
-                :src="picture"
-                :alt="t('svgTemplates.paperPreview')"
-                class="max-h-[55vh] w-full rounded-lg border border-default bg-white object-contain"
-                data-testid="svg-paper-preview"
-              >
-              <UAlert
-                v-else-if="text.failed.value"
-                color="error"
-                :title="t('orders.preview.failed')"
-                :actions="[{ label: t('common.actions.retry'), onClick: text.reload }]"
-              />
-              <UEmpty
-                v-else
-                icon="i-lucide-receipt-text"
-                :title="t('svgTemplates.previewEmpty')"
-              />
-              <h2 class="text-base font-semibold text-highlighted">
-                {{ t('svgTemplates.ownerForm') }}
-              </h2>
-              <UFormField :label="t('svgTemplates.sampleCurrency')">
-                <USelect
-                  v-model="sampleCurrency"
-                  :items="['KHR', 'USD']"
-                />
-              </UFormField>
-              <div class="space-y-3">
-                <SlipFieldEditor
-                  v-for="step in sampleSteps"
-                  :key="step.key"
-                  v-model="sample"
-                  :selected-key="step.key"
-                  :design="design"
-                  :currency="sampleCurrency"
-                  :problems="{}"
-                  :server-errors="{}"
-                  plain
-                />
-              </div>
-            </section>
-          </div>
-          <div
-            v-if="editable"
-            class="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-default bg-default py-3"
-          >
+              <span class="text-highlighted">{{ shop.name }}</span>
+              <span class="text-muted">v{{ shop.number }}</span>
+            </li>
+          </ul>
+        </template>
+        <template #footer>
+          <div class="flex w-full justify-end gap-2">
             <UButton
-              :label="t('svgTemplates.saveDraft')"
+              :label="t('common.actions.cancel')"
               color="neutral"
-              variant="outline"
+              variant="ghost"
               :disabled="pending"
-              @click="persist(false)"
+              @click="confirming = false"
             />
             <UButton
-              v-if="stage === 'fields'"
-              :label="t('svgTemplates.design')"
-              :disabled="pending"
-              @click="openDesign"
-            />
-            <UButton
-              v-else
-              :label="t('svgTemplates.publish')"
-              :disabled="!canPublish || pending"
+              :label="t('svgTemplates.publish', { version: confirmVersion })"
               :loading="pending"
+              data-testid="confirm-publish"
               @click="persist(true)"
             />
           </div>
         </template>
-      </div>
+      </UModal>
     </template>
   </UDashboardPanel>
 </template>

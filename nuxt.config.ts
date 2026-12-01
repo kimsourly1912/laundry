@@ -67,7 +67,7 @@ const RATE_LIMITS = [
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
-  modules: ['@nuxt/eslint', '@nuxt/ui', '@nuxt/test-utils/module', '@nuxthub/core', '@nuxtjs/better-auth', '@nuxt/a11y', '@nuxtjs/i18n'],
+  modules: ['@nuxt/eslint', '@vueuse/nuxt', '@nuxt/ui', '@nuxt/test-utils/module', '@nuxthub/core', '@nuxtjs/better-auth', '@nuxt/a11y', '@nuxtjs/i18n'],
   $env: {
     // `--envName staging` replaces `$production` (one environment block applies), so the security
     // headers are repeated here. The production block is named `prod`, never `production`: without
@@ -219,8 +219,6 @@ export default defineNuxtConfig({
     defaults: { weights: [400, 500, 600, 700], subsets: ['latin', 'latin-ext'] },
     families: [
       { name: 'Noto Sans Khmer', provider: 'google', subsets: ['khmer'], weights: [400, 500, 600, 700], global: true },
-      // The HTML studio's code editor (HtmlCodeEditor).
-      { name: 'JetBrains Mono', provider: 'google', weights: [400, 700], styles: ['normal', 'italic'], global: true },
     ],
   },
   i18n: {

@@ -2,7 +2,7 @@
 
 ← [Reference](./README.md) · Rules: [responsive-layout](../standards/responsive-layout.md), [i18n](../standards/i18n.md), [forms](../standards/forms.md)
 
-Source: `app/composables/useSession.ts`, `app/utils/route-access.ts`, `app/middleware/auth.global.ts`, `app/layouts/`, `app/components/AppShell.vue`, `app/features/account/`, `app/utils/form.ts`, `app/composables/useFormErrorRecheck.ts`.
+Source: `app/composables/useSession.ts`, `app/utils/route-access.ts`, `app/middleware/auth.global.ts`, `app/layouts/`, `app/components/AppShell.vue`, `app/components/MorePage.vue`, `app/components/BottomBar.vue`, `app/features/account/`, `app/utils/form.ts`, `app/composables/useFormErrorRecheck.ts`.
 
 ## The session
 
@@ -40,16 +40,38 @@ The server refuses on its own; these rules only keep people on pages that work f
 
 ## Layouts and navigation
 
-`auth` (one card, the language), `platform` (`AppShell`: sidebar, drawer below `lg`, account menu) and `shop` (`ShopShell`: a 768px column, bottom tabs on Fill slip, Saved slips and More, no sidebar). Each feature's `navigation.ts` (`ShellLink[]`: label key, icon, path) is exported by its `index.ts` and listed by the layout. `/account` renders inside the session's own layout.
-
-**Bottom bar** ([responsive-layout → Page anatomy](../standards/responsive-layout.md#5-page-anatomy)): a page's primary actions in thumb reach. Below `lg` it's fixed to the bottom with the safe-area inset; from `lg` it's a row at the end of the content. One per page; put `<BottomBarSpacer />` last in the body so nothing hides behind it.
+`auth` (one card) and `shop` and `platform`, which are the same `AppShell` ([D50](../decisions.md#d50-one-mobile-shell-for-both-areas)) with a different tab list. `AppShell` centres the app bar, toolbar and body in the `max-w-page` column (640px) and shows the bottom tab bar on the pages its links name (level 1); other pages (level 2) show Back in their navbar. `/account` renders inside the session's own layout, with Back to that area's More.
 
 ```vue
-<BottomBar>
-  <UButton :label="t('common.actions.back')" color="neutral" variant="ghost" @click="back" />
-  <UButton type="submit" :label="t('orders.order.nextSlip')" />
-</BottomBar>
-<BottomBarSpacer />
+<script setup lang="ts">
+import type { ShellLink } from '~/components/AppShell.vue'
+
+const links: ShellLink[] = [
+  { label: 'platform.nav.shops', icon: 'i-lucide-store', to: '/platform/shops' },
+  { label: 'more.nav', icon: 'i-lucide-menu', to: '/platform/more' },
+]
+</script>
+
+<template>
+  <AppShell :links="links">
+    <slot />
+  </AppShell>
+</template>
+```
+
+`ShellLink` is a label key, an icon and a path. A feature's links come from its `navigation.ts`, exported by its `index.ts` (`platformNavigation`, `paperSlipsNavigation`). Every page's `UDashboardNavbar` sets `:toggle="false"`: there is no sidebar.
+
+**More** (`<MorePage>`): the area's other pages (`links`) and Account as one list, Appearance (`UColorModeSelect`), the default slot for the area's own sections, and Sign out last. `pages/more.vue` passes Paper slips and the support card; `pages/platform/more.vue` passes nothing.
+
+**Action bar** (`<BottomBar>`, [responsive-layout → Page anatomy](../standards/responsive-layout.md#5-page-anatomy)): a page's primary action in thumb reach. Put it in the `UDashboardPanel`'s `#footer` slot: it sits in the page's flow below the scrolling body, so on a level-1 page it is directly above the tab bar and on a level-2 page at the bottom of the screen, and the body always ends above it with no spacer. `AppShell` stacks the page, the tab bar and the safe-area inset in one screen-high column; nothing is fixed over the page. One per page.
+
+```vue
+<template #footer>
+  <BottomBar>
+    <UButton :label="t('common.actions.back')" color="neutral" variant="ghost" @click="back" />
+    <UButton type="submit" :label="t('orders.order.nextSlip')" />
+  </BottomBar>
+</template>
 ```
 
 ## Language
@@ -94,4 +116,4 @@ The only place in `app/` that may call `Intl` (ESLint).
 
 ## Tests
 
-`test/unit/route-access.test.ts` (every rule, `safeRedirect`), `test/unit/locales.test.ts`, feature form tests, and `test/e2e/app-shell.test.ts`: sign in → forced change → shop home; platform admin → shops list; a session revoked on another device → sign-in.
+`test/unit/route-access.test.ts` (every rule, `safeRedirect`), `test/unit/locales.test.ts`, feature form tests, and `test/e2e/app-shell.test.ts`: sign in → forced change → shop home; platform admin at phone width → shops list, the tabs, More → Account and Back, no sideways scroll; a session revoked on another device → sign-in.

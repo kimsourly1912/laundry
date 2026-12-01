@@ -80,7 +80,7 @@ const design: SlipDesign = {
 
 const data = (extra: Partial<SlipData['order']> = {}, values: SlipData['values'] = {}): SlipData => ({
   values,
-  order: { number: 2139, date: '2026-11-18', phone: '+85512345678', amount: 7000, paid: false, customerName: 'Dara', dueDate: '2026-11-20', ...extra },
+  order: { number: 2139, date: '2026-11-18', phone: '012345678', amount: 7000, paid: false, customerName: 'Dara', dueDate: '2026-11-20', ...extra },
   shop: { name: 'Linda Laundry', phone: '012 345 678', address: null, logoImageId: null, currency: 'KHR' },
 })
 

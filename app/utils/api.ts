@@ -25,7 +25,7 @@ export function apiFetch<T>(path: string, options?: ApiFetchOptions): Promise<T>
  * the session boundary are `apiFetch`'s.
  *
  * @example
- * const png = await apiBlob(`/platform/templates/${id}/preview`, { method: 'POST', body: { design } })
+ * const png = await apiBlob(`/shop/orders/${id}/slip`)
  */
 export function apiBlob(path: string, options?: ApiFetchOptions): Promise<Blob> {
   return apiFetch<Blob>(path, { ...options, responseType: 'blob' })

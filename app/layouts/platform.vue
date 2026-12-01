@@ -3,10 +3,7 @@ import { platformNavigation } from '~/features/platform'
 </script>
 
 <template>
-  <AppShell
-    :links="platformNavigation"
-    home="/platform/shops"
-  >
+  <AppShell :links="platformNavigation">
     <slot />
   </AppShell>
 </template>

@@ -59,7 +59,7 @@ Before writing code for a new feature, write a short plan in the PR description 
 ```text
 server/features/<f>/               app/features/<f>/
   index.ts        public API         index.ts         public API: building blocks only
-  <f>.schema.ts   tables             navigation.ts    sidebar entries
+  <f>.schema.ts   tables             navigation.ts    tab entries    
   <f>.types.ts                       components/      <F>ListPage.vue, <F>FormModal.vue (private)
   <f>.repository.ts                  composables/     use<F>s.ts (private), use<F>Options.ts (public)
   <f>.service.ts                     schemas/         <f>-form.ts (pure)
@@ -79,7 +79,7 @@ server/features/<f>/               app/features/<f>/
 - Reads use `useApiQuery` / `usePaginatedQuery` ([api-client](../reference/api-client.md)), never hand-made loading or error state. Query keys are namespaced (`orders:list`).
 - Search, filters, status tab and page are in the URL.
 - Server-side pagination: `{ items, page, pageSize, total }`. The default sort is stated in the plan.
-- All [states](./page-patterns.md#7-states) that apply: loading, empty, filtered empty, error with Retry.
+- All [states](./page-patterns.md#8-states) that apply: loading, empty, filtered empty, error with Retry.
 
 ## 5. Forms and mutations
 

@@ -56,7 +56,7 @@ async function choose(templateId: string) {
     </template>
 
     <template #body>
-      <div class="mx-auto w-full max-w-page space-y-4">
+      <div class="space-y-4">
         <p class="text-sm text-muted">
           {{ t('orders.slips.intro') }}
         </p>

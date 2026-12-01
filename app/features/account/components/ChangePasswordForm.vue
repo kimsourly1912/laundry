@@ -65,9 +65,8 @@ async function onSubmit(event: FormSubmitEvent<ChangePasswordForm>) {
       name="currentPassword"
       required
     >
-      <UInput
+      <PasswordInput
         v-model="state.currentPassword"
-        type="password"
         autocomplete="current-password"
         class="w-full"
       />
@@ -78,9 +77,8 @@ async function onSubmit(event: FormSubmitEvent<ChangePasswordForm>) {
       name="newPassword"
       required
     >
-      <UInput
+      <PasswordInput
         v-model="state.newPassword"
-        type="password"
         autocomplete="new-password"
         class="w-full"
       />
@@ -90,9 +88,8 @@ async function onSubmit(event: FormSubmitEvent<ChangePasswordForm>) {
       name="confirmPassword"
       required
     >
-      <UInput
+      <PasswordInput
         v-model="state.confirmPassword"
-        type="password"
         autocomplete="new-password"
         class="w-full"
       />

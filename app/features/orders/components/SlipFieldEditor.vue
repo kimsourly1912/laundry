@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { digitsOnly } from '#shared/contracts/phone'
 import type { SlipDesign, SlipElement, SlipShop } from '#shared/contracts/slip-design'
 import type { FillProblems, SlipFill } from '#shared/slip/values'
 import { fillSteps, problemKey, problemMessage, SlipCountInput } from '~/features/slip-fill'
@@ -8,6 +9,11 @@ const props = defineProps<{
   design: SlipDesign
   selectedKey: string
   plain?: boolean
+  /**
+   * How the form shows this field (D53): a row (label and control), a tile in a count grid, or a
+   * chip among the services. Rows are the default.
+   */
+  layout?: 'row' | 'tile' | 'chip'
   currency: SlipShop['currency']
   /** Problems to show (empty until the owner tries to save). */
   problems: FillProblems
@@ -88,20 +94,44 @@ defineExpose({ focusField })
 <template>
   <div
     ref="fields"
-    :class="plain ? undefined : 'scroll-mb-16 rounded-lg border border-default bg-default p-4'"
+    :class="plain ? undefined : 'scroll-mb-20 px-4 py-3'"
   >
     <div
       v-for="step in steps.filter(item => item.key === selectedKey)"
       :key="step.key"
       :data-field="step.key"
     >
+      <div
+        v-if="layout === 'tile' && step.kind === 'number' && step.element.type === 'number'"
+        class="rounded-xl border p-3 transition-colors"
+        :class="errorOf(step) ? 'border-error bg-error/5' : countOf(step.key) !== undefined ? 'border-primary bg-primary/5' : 'border-default bg-elevated/30'"
+      >
+        <UFormField
+          :label="labelOf(step)"
+          :required="isRequired(step)"
+          :error="errorOf(step)"
+          :ui="{ label: 'font-medium wrap-anywhere', container: 'mt-1.5', error: 'text-xs' }"
+        >
+          <SlipCountInput
+            :model-value="countOf(step.key)"
+            :range="step.element"
+            :label="labelOf(step)"
+            :required="isRequired(step)"
+            :test-id="`field-${step.key}`"
+            block
+            :ui="{ base: 'text-sm font-medium tabular-nums' }"
+            @update:model-value="setValue(step.key, $event)"
+          />
+        </UFormField>
+      </div>
+
       <UFormField
-        v-if="step.kind === 'number' && step.element.type === 'number'"
+        v-else-if="step.kind === 'number' && step.element.type === 'number'"
         :label="labelOf(step)"
         :required="isRequired(step)"
         :error="errorOf(step)"
         orientation="horizontal"
-        class="flex-wrap items-center justify-between gap-3 rounded-lg bg-elevated/50 p-3 wrap-anywhere"
+        class="flex-wrap items-center justify-between gap-3 wrap-anywhere"
       >
         <SlipCountInput
           :model-value="countOf(step.key)"
@@ -109,9 +139,29 @@ defineExpose({ focusField })
           :label="labelOf(step)"
           :required="isRequired(step)"
           :test-id="`field-${step.key}`"
+          :step="step.element.unit === 'kg' ? 0.5 : 1"
           @update:model-value="setValue(step.key, $event)"
         />
       </UFormField>
+
+      <template v-else-if="layout === 'chip' && step.kind === 'checkbox'">
+        <UButton
+          :label="labelOf(step)"
+          :icon="fill.values[step.key] === true ? 'i-lucide-check' : 'i-lucide-plus'"
+          :color="errorOf(step) ? 'error' : fill.values[step.key] === true ? 'primary' : 'neutral'"
+          :variant="fill.values[step.key] === true ? 'solid' : 'outline'"
+          :aria-pressed="fill.values[step.key] === true"
+          class="rounded-full"
+          :data-testid="`field-${step.key}`"
+          @click="setValue(step.key, fill.values[step.key] !== true)"
+        />
+        <p
+          v-if="errorOf(step)"
+          class="mt-1 text-xs text-error"
+        >
+          {{ errorOf(step) }}
+        </p>
+      </template>
 
       <UFormField
         v-else-if="step.kind === 'textField'"
@@ -176,13 +226,13 @@ defineExpose({ focusField })
         <UInput
           :model-value="fill.phone"
           type="tel"
-          inputmode="tel"
+          inputmode="numeric"
           maxlength="30"
           autocomplete="off"
           class="w-full"
           :placeholder="t('orders.new.phoneExample')"
           data-testid="field-phone"
-          @update:model-value="fill = { ...fill, phone: String($event) }"
+          @update:model-value="fill = { ...fill, phone: digitsOnly(String($event)) }"
         />
       </UFormField>
 

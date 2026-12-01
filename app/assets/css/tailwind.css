@@ -7,21 +7,32 @@
    * → Khmer type). Both self-hosted by @nuxt/fonts (CSP font-src 'self').
    */
   --font-sans: 'Inter', 'Noto Sans Khmer', ui-sans-serif, system-ui, sans-serif;
-  /* The shop app's content column (mobile first, 768px at most): `max-w-page`. */
-  --container-page: 48rem;
+  /* The app's one column (D50: mobile first, 640px at most): `max-w-page`. */
+  --container-page: 40rem;
 }
 
 /*
- * Primary at a shade that passes WCAG AA (4.5:1) both ways: white text on a primary button, and
- * primary text and links on white (docs/standards/ui.md → Accessibility). Nuxt UI's default (500)
- * gives sky about 2.8:1.
+ * Semantic colors at shades that pass WCAG AA (4.5:1) in every pairing Nuxt UI makes: white text on a
+ * solid button or alert, the color as text on white and on bg-elevated, and a subtle badge or alert
+ * (text on its own 10% tint). docs/standards/ui.md → Accessibility. Nuxt UI's light default (500)
+ * fails: blue 3.8:1, green 2.2:1, yellow 1.9:1, red 3.8:1. Light, worst pairing: primary and info
+ * (blue-600) 4.6:1, success (green-800) 6.1:1, warning (yellow-800) 5.9:1, error (red-700) 5.3:1.
+ * Dark keeps Nuxt UI's 400 for all of them: 5.1:1 or better against slate-900 and slate-800.
  */
 :root {
-  --ui-primary: var(--ui-color-primary-700);
+  --ui-primary: var(--ui-color-primary-600);
+  --ui-info: var(--ui-color-info-600);
+  --ui-success: var(--ui-color-success-800);
+  --ui-warning: var(--ui-color-warning-800);
+  --ui-error: var(--ui-color-error-700);
 }
 
 .dark {
   --ui-primary: var(--ui-color-primary-400);
+  --ui-info: var(--ui-color-info-400);
+  --ui-success: var(--ui-color-success-400);
+  --ui-warning: var(--ui-color-warning-400);
+  --ui-error: var(--ui-color-error-400);
 }
 
 /*
@@ -97,27 +108,22 @@
 }
 
 /*
- * The owner's shell scrolls at the window's edge and centres its content in the `max-w-page`
- * column: the app bar lines up with the body by taking this horizontal padding (set by ShopShell;
- * the platform's navbar keeps its own).
+ * The one shell (AppShell, D50) centres everything in the `max-w-page` column: the app bar, the
+ * toolbar, the body and the action bar take this horizontal padding. --shell-pad is the body's own
+ * side padding (Nuxt UI: p-4, sm:p-6), the least anything keeps from the edge.
  */
-[data-shell-gutter] [data-slot='root'].border-b.border-default {
+[data-shell] [data-slot='root'].border-b.border-default,
+[data-shell] [data-slot='body'],
+[data-shell] [data-bottom-bar] {
   padding-inline: max(var(--shell-pad), calc((100% - var(--container-page)) / 2));
 }
 
-/* With the tab bar showing, the scrolling body ends above it, so the last row can be reached. */
-[data-shell-gutter][data-tabs] [data-slot='body'] {
-  padding-bottom: calc(3.75rem + 1rem + env(safe-area-inset-bottom));
-  scroll-padding-bottom: calc(3.75rem + env(safe-area-inset-bottom));
-}
-
-/* The body's own side padding (Nuxt UI: p-4, sm:p-6), the least the app bar keeps from the edge. */
-[data-shell-gutter] {
+[data-shell] {
   --shell-pad: 1rem;
 }
 
 @media (min-width: 40rem) {
-  [data-shell-gutter] {
+  [data-shell] {
     --shell-pad: 1.5rem;
   }
 }

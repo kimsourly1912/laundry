@@ -1,7 +1,6 @@
 import { renderSVG } from 'uqr'
 import type { SlipData, SlipDesign } from '#shared/contracts/slip-design'
 import { formatMoney } from '#shared/format'
-import { formatPhone } from '#shared/contracts/phone'
 import { formatSlipDate, valueText } from '#shared/slip/fields'
 import { BLOCK_PLACEHOLDERS, FIELD_PREFIX, PLACEHOLDER } from './catalog'
 import { svgDocument } from './parse'
@@ -32,7 +31,7 @@ export function placeholderText(name: string, design: SlipDesign, data: SlipData
     case 'order.dueDate': return order.dueDate ? formatSlipDate(order.dueDate) : ''
     case 'order.total': return order.amount === null ? '' : formatMoney(order.amount, shop.currency)
     case 'order.paymentStatus': return order.paid === null ? '' : order.paid ? 'Paid' : 'Not paid'
-    case 'order.phone': return order.phone ? formatPhone(order.phone) : ''
+    case 'order.phone': return order.phone ?? ''
     case 'customer.name': return order.customerName ?? ''
   }
   if (!name.startsWith(FIELD_PREFIX)) return ''

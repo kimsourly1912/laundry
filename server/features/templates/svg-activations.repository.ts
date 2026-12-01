@@ -1,8 +1,15 @@
-import { and, eq } from 'drizzle-orm'
+import { and, asc, eq, inArray } from 'drizzle-orm'
+import { organization } from '#server/db/tables'
 import type { Db } from '#server/utils/batch'
-import { requireCount } from '#server/utils/batch'
+import { readInChunks, requireCount } from '#server/utils/batch'
 import { firstRow } from '#server/utils/query'
 import { slipTemplateActivations, templates, templateVersions } from './templates.schema'
+
+/**
+ * Which version each shop uses (data-model → slip_template_activations): shop-owned rows the
+ * platform sets. These reads give the platform its own setting back (a shop's name and version),
+ * never the shop's slips (D52).
+ */
 
 export function findActiveSvg(db: Db, shopId: string) {
   return firstRow(db.select({
@@ -30,4 +37,27 @@ export function activateSvgStatement(db: Db, options: { shopId: string, versionI
     target: slipTemplateActivations.shopId,
     set: { versionId: options.versionId },
   })
+}
+
+/** The shops on each of these versions, by shop name. */
+export function shopsOnVersions(db: Db, versionIds: readonly string[]) {
+  return readInChunks(versionIds, ids => db.select({ versionId: slipTemplateActivations.versionId, id: organization.id, name: organization.name })
+    .from(slipTemplateActivations)
+    .innerJoin(organization, eq(organization.id, slipTemplateActivations.shopId))
+    .where(inArray(slipTemplateActivations.versionId, ids))
+    .orderBy(asc(organization.name)))
+}
+
+/** The active version of each of these shops; a shop without one is missing. */
+export function activationsOfShops(db: Db, shopIds: readonly string[]) {
+  return readInChunks(shopIds, ids => db.select({
+    shopId: slipTemplateActivations.shopId,
+    id: templateVersions.id,
+    templateId: templates.id,
+    name: templates.name,
+    number: templateVersions.number,
+  }).from(slipTemplateActivations)
+    .innerJoin(templateVersions, eq(templateVersions.id, slipTemplateActivations.versionId))
+    .innerJoin(templates, eq(templates.id, templateVersions.templateId))
+    .where(inArray(slipTemplateActivations.shopId, ids)))
 }

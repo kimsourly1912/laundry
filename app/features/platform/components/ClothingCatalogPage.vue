@@ -4,31 +4,41 @@ import { intakeFieldId, INTAKE_GROUPS, INTAKE_ITEMS } from '#shared/html-slip/it
 const { t } = useI18n()
 const search = ref('')
 const group = ref('all')
-const binding = (id: string) => 'data-field="' + id + '"'
+const copiedId = ref('')
+async function copy(id: string) {
+  await navigator.clipboard.writeText('data-field="' + id + '"')
+  copiedId.value = id
+  setTimeout(() => {
+    if (copiedId.value === id) copiedId.value = ''
+  }, 1500)
+}
 const groups = computed(() => [
   { value: 'all', label: t('platform.clothingCatalog.allGroups') },
-  ...INTAKE_GROUPS.map(value => ({ value, label: t(`studio.html.itemList.groups.${value}`) })),
+  ...INTAKE_GROUPS.map(value => ({ value, label: t(`platform.clothingCatalog.groups.${value}`) })),
 ])
-const entries = computed(() => {
-  const needle = search.value.trim().toLowerCase()
-  return INTAKE_ITEMS.filter(item => (group.value === 'all' || item.group === group.value)
+const sections = computed(() => {
+  const needle = search.value.toLowerCase()
+  const matches = INTAKE_ITEMS.filter(item => (group.value === 'all' || item.group === group.value)
     && [item.label, item.key, intakeFieldId(item)].some(text => text.toLowerCase().includes(needle)))
+  return INTAKE_GROUPS
+    .map(value => ({ value, label: t(`platform.clothingCatalog.groups.${value}`), items: matches.filter(item => item.group === value) }))
+    .filter(section => section.items.length)
 })
 </script>
 
 <template>
   <UDashboardPanel id="platform-clothing-catalog">
     <template #header>
-      <UDashboardNavbar :title="t('platform.nav.clothingCatalog')" />
+      <UDashboardNavbar
+        :toggle="false"
+        :title="t('platform.nav.catalog')"
+      />
     </template>
     <template #body>
       <div class="space-y-4">
         <div class="flex flex-wrap gap-3">
-          <UInput
+          <SearchInput
             v-model="search"
-            type="search"
-            icon="i-lucide-search"
-            :aria-label="t('platform.clothingCatalog.search')"
             :placeholder="t('platform.clothingCatalog.search')"
             class="min-w-48 flex-1 sm:flex-none"
           />
@@ -40,35 +50,59 @@ const entries = computed(() => {
           />
         </div>
         <UEmpty
-          v-if="!entries.length"
+          v-if="!sections.length"
           icon="i-lucide-search-x"
           :title="t('platform.clothingCatalog.noMatch')"
         />
-        <ul
-          v-else
-          class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+        <section
+          v-for="section in sections"
+          :key="section.value"
+          class="space-y-2 not-first:mt-8"
+          :aria-labelledby="'catalog-group-' + section.value"
         >
-          <li
-            v-for="item in entries"
-            :key="item.key"
-            class="min-w-0 space-y-2 rounded-lg border border-default p-4"
+          <h2
+            :id="'catalog-group-' + section.value"
+            class="flex items-center gap-2 text-sm font-medium text-highlighted"
           >
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h2 class="font-medium text-highlighted">
-                {{ item.label }}
-              </h2>
-              <UBadge
-                :label="t(`platform.clothingCatalog.kinds.${item.kind}`)"
-                color="neutral"
-                variant="subtle"
-              />
-            </div>
-            <p class="text-sm text-muted">
-              {{ t(`studio.html.itemList.groups.${item.group}`) }}
-            </p>
-            <code class="block text-sm wrap-anywhere text-muted">{{ binding(intakeFieldId(item)) }}</code>
-          </li>
-        </ul>
+            {{ section.label }}
+            <UBadge
+              :label="String(section.items.length)"
+              color="neutral"
+              variant="subtle"
+              size="sm"
+            />
+          </h2>
+          <ul class="grid grid-cols-2 gap-3">
+            <li
+              v-for="item in section.items"
+              :key="item.key"
+              class="flex min-w-0 flex-col gap-3 rounded-lg border border-default p-3"
+            >
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="min-w-0 truncate font-medium text-highlighted">
+                  {{ item.label }}
+                </h3>
+                <UBadge
+                  :label="t(`platform.clothingCatalog.kinds.${item.kind}`)"
+                  color="neutral"
+                  variant="subtle"
+                  class="shrink-0"
+                />
+              </div>
+              <div class="mt-auto flex items-center justify-between gap-2 rounded-md bg-elevated/50 py-1 pr-1 pl-2">
+                <code class="min-w-0 truncate text-xs text-muted">{{ intakeFieldId(item) }}</code>
+                <UButton
+                  :icon="copiedId === intakeFieldId(item) ? 'i-lucide-check' : 'i-lucide-copy'"
+                  :aria-label="t('platform.clothingCatalog.copy', { id: intakeFieldId(item) })"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  @click="copy(intakeFieldId(item))"
+                />
+              </div>
+            </li>
+          </ul>
+        </section>
       </div>
     </template>
   </UDashboardPanel>

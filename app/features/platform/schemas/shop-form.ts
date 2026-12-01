@@ -65,7 +65,7 @@ export interface ShopDetailsForm {
 export function shopDetailsFormSchema(t: Translate) {
   return v.object({
     name: shopNameFormSchema(t),
-    phone: v.pipe(v.string(), v.maxLength(30, t('validation.maxLength', { max: 30 })), v.regex(/^[\d\s+\-()]*$/, t('validation.phone'))),
+    phone: v.pipe(v.string(), v.maxLength(30, t('validation.maxLength', { max: 30 })), v.regex(/^\d*$/, t('validation.phone'))),
     address: v.pipe(v.string(), v.maxLength(200, t('validation.maxLength', { max: 200 }))),
     currency: v.picklist(CURRENCIES),
   })

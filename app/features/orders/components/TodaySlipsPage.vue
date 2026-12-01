@@ -12,17 +12,13 @@ const today = useApiQuery('orders:today', () => apiFetch<TodaySlips>('/shop/orde
       <UDashboardNavbar
         :toggle="false"
         :title="t('orders.today.title')"
-      >
-        <template #right>
-          <UColorModeButton />
-        </template>
-      </UDashboardNavbar>
+      />
     </template>
     <template #body>
-      <div class="mx-auto w-full max-w-page space-y-4">
+      <div class="space-y-4">
         <UButton
           v-if="can('order:create')"
-          :label="t('orders.new.title')"
+          :label="t('common.actions.create')"
           icon="i-lucide-plus"
           to="/"
           block

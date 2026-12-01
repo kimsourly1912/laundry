@@ -1,6 +1,5 @@
 import type { ElementOf, SlipData, SlipDesign, SlipElement, SlipShop } from '#shared/contracts/slip-design'
 import { PAID_KEY } from '#shared/contracts/slip-design'
-import { formatPhone } from '#shared/contracts/phone'
 import { formatMoney } from '#shared/format'
 
 /**
@@ -68,7 +67,7 @@ export function valueText(element: SlipElement, data: SlipData): string {
     case 'date':
       return order.date === null ? '' : formatSlipDate(order.date)
     case 'phone':
-      return order.phone === null ? '' : formatPhone(order.phone)
+      return order.phone ?? ''
     case 'amount':
       return order.amount === null ? '' : formatMoney(order.amount, shop.currency)
     default:
@@ -87,7 +86,7 @@ export function isMarked(element: SlipElement, data: SlipData): boolean {
 /** A sample shop for the studio and Try it: its currency and language draw the amount. */
 export const SAMPLE_SHOP: SlipShop = {
   name: 'ហាងបោកអ៊ុត Sample Laundry',
-  phone: '012 345 678',
+  phone: '012345678',
   address: 'Street 271, Phnom Penh',
   logoImageId: null,
   currency: 'KHR',
@@ -106,5 +105,5 @@ export function sampleData(design: SlipDesign, options: { shop?: SlipShop, date:
     else if (element.type === 'checkbox') values[element.id] = true
     else if (element.type === 'option' && !(element.group in values)) values[element.group] = element.id
   }
-  return { values, order: { number: 1024, date, phone: '+85512345678', amount: 12000, paid: true }, shop }
+  return { values, order: { number: 1024, date, phone: '012345678', amount: 12000, paid: true }, shop }
 }

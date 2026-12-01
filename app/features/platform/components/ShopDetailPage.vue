@@ -8,11 +8,13 @@
 import type { FormSubmitEvent } from '@nuxt/ui'
 import type { PlatformShopDetail } from '#shared/contracts/platform-shops'
 import { MIN_PASSWORD_LENGTH } from '#shared/contracts/identity'
+import { digitsOnly } from '#shared/contracts/phone'
 import * as v from 'valibot'
 import { CURRENCIES } from '#shared/contracts/shop-settings'
 import type { ShopDetailsForm } from '../schemas/shop-form'
 import { shopDetailsFormSchema, temporaryPasswordFormSchema, toShopDetailsForm, toShopDetailsRequest } from '../schemas/shop-form'
 import ActiveSlipTemplateCard from './ActiveSlipTemplateCard.vue'
+import ShopSection from './ShopSection.vue'
 
 const props = defineProps<{ id: string }>()
 const { t } = useI18n()
@@ -83,7 +85,10 @@ const conflict = computed(() => [saveDetails.error.value, setStatus.error.value]
 <template>
   <UDashboardPanel id="platform-shop">
     <template #header>
-      <UDashboardNavbar :title="current?.name ?? t('platform.shop.title')">
+      <UDashboardNavbar
+        :toggle="false"
+        :title="current?.name ?? t('platform.shop.title')"
+      >
         <template #leading>
           <UButton
             icon="i-lucide-arrow-left"
@@ -97,7 +102,7 @@ const conflict = computed(() => [saveDetails.error.value, setStatus.error.value]
     </template>
 
     <template #body>
-      <div class="mx-auto w-full max-w-2xl space-y-6">
+      <div class="space-y-6">
         <UEmpty
           v-if="missing"
           icon="i-lucide-store"
@@ -129,38 +134,29 @@ const conflict = computed(() => [saveDetails.error.value, setStatus.error.value]
             :actions="[{ label: t('common.actions.reload'), color: 'neutral', variant: 'outline', onClick: () => shop.refresh() }]"
           />
 
-          <UPageCard
-            :title="t('platform.shop.profile')"
-            variant="subtle"
-          >
-            <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-              <dt class="text-muted">
-                {{ t('platform.shop.slug') }}
-              </dt>
-              <dd class="break-words">
-                {{ current.slug }}
-              </dd>
-              <dt class="text-muted">
-                {{ t('platform.shop.createdAt') }}
-              </dt>
-              <dd>{{ formatDate(current.createdAt) }}</dd>
-              <dt class="text-muted">
-                {{ t('platform.shop.status') }}
-              </dt>
-              <dd>
-                <UBadge
-                  :label="t(`platform.status.${current.status}`)"
-                  :color="current.status === 'active' ? 'success' : 'warning'"
-                  variant="subtle"
-                />
-              </dd>
-            </dl>
-          </UPageCard>
+          <div class="flex items-center gap-3 rounded-lg border border-default p-4">
+            <UAvatar
+              icon="i-lucide-store"
+              size="lg"
+            />
+            <div class="min-w-0 flex-1">
+              <h2 class="truncate text-base font-semibold text-highlighted">
+                {{ current.name }}
+              </h2>
+              <p class="truncate text-sm text-muted">
+                {{ current.slug }} · {{ t('platform.shops.created', { date: formatDate(current.createdAt) }) }}
+              </p>
+            </div>
+            <UBadge
+              :label="t(`platform.status.${current.status}`)"
+              :color="current.status === 'active' ? 'success' : 'warning'"
+              variant="subtle"
+            />
+          </div>
 
-          <UPageCard
+          <ShopSection
             :title="t('platform.shop.details.title')"
             :description="t('platform.shop.details.description')"
-            variant="subtle"
           >
             <UForm
               ref="detailsForm"
@@ -183,17 +179,31 @@ const conflict = computed(() => [saveDetails.error.value, setStatus.error.value]
                   class="w-full"
                 />
               </UFormField>
-              <UFormField
-                :label="t('platform.shop.details.phone')"
-                name="phone"
-              >
-                <UInput
-                  v-model="detailsState.phone"
-                  type="tel"
-                  inputmode="tel"
-                  class="w-full"
-                />
-              </UFormField>
+              <div class="grid gap-4 sm:grid-cols-2">
+                <UFormField
+                  :label="t('platform.shop.details.phone')"
+                  name="phone"
+                >
+                  <UInput
+                    :model-value="detailsState.phone"
+                    type="tel"
+                    inputmode="numeric"
+                    class="w-full"
+                    @update:model-value="detailsState.phone = digitsOnly(String($event))"
+                  />
+                </UFormField>
+                <UFormField
+                  :label="t('platform.shop.details.currency')"
+                  :help="t('platform.shop.details.currencyHelp')"
+                  name="currency"
+                >
+                  <USelect
+                    v-model="detailsState.currency"
+                    :items="currencies"
+                    class="w-full"
+                  />
+                </UFormField>
+              </div>
               <UFormField
                 :label="t('platform.shop.details.address')"
                 name="address"
@@ -201,17 +211,6 @@ const conflict = computed(() => [saveDetails.error.value, setStatus.error.value]
                 <UInput
                   v-model="detailsState.address"
                   class="w-full"
-                />
-              </UFormField>
-              <UFormField
-                :label="t('platform.shop.details.currency')"
-                :help="t('platform.shop.details.currencyHelp')"
-                name="currency"
-              >
-                <USelect
-                  v-model="detailsState.currency"
-                  :items="currencies"
-                  class="w-full sm:w-56"
                 />
               </UFormField>
               <div
@@ -223,48 +222,60 @@ const conflict = computed(() => [saveDetails.error.value, setStatus.error.value]
                   :label="t('common.actions.save')"
                   :loading="saveDetails.pending.value"
                   :disabled="!detailsDirty"
+                  class="w-full justify-center sm:w-auto"
                 />
               </div>
             </UForm>
-          </UPageCard>
+          </ShopSection>
 
-          <UPageCard
-            :title="t('platform.shop.owner')"
-            variant="subtle"
-          >
-            <dl
+          <ShopSection :title="t('platform.shop.owner')">
+            <div
               v-if="current.owner"
-              class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm"
+              class="flex items-center gap-3"
             >
-              <dt class="text-muted">
-                {{ t('platform.shop.ownerName') }}
-              </dt>
-              <dd class="break-words">
-                {{ current.owner.name }}
-              </dd>
-              <dt class="text-muted">
-                {{ t('platform.shop.username') }}
-              </dt>
-              <dd class="break-words">
-                {{ current.owner.username }}
-                <UBadge
-                  v-if="current.owner.mustChangePassword"
-                  :label="t('platform.shop.temporaryPassword')"
-                  color="neutral"
-                  variant="subtle"
-                  class="ms-2"
-                />
-              </dd>
-            </dl>
+              <UAvatar
+                icon="i-lucide-user-round"
+                size="lg"
+              />
+              <div class="min-w-0 flex-1">
+                <p class="truncate font-medium text-highlighted">
+                  {{ current.owner.name }}
+                </p>
+                <p class="truncate text-sm text-muted">
+                  {{ current.owner.username }}
+                </p>
+              </div>
+              <UBadge
+                v-if="current.owner.mustChangePassword"
+                :label="t('platform.shop.temporaryPassword')"
+                color="neutral"
+                variant="subtle"
+              />
+            </div>
             <p
               v-else
               class="text-sm text-muted"
             >
               {{ t('platform.shops.noOwner') }}
             </p>
+          </ShopSection>
 
-            <template v-if="current.owner && can('owner:reset-password')">
-              <USeparator />
+          <ActiveSlipTemplateCard
+            v-if="can('template:read')"
+            :shop-id="current.id"
+            :shop-name="current.name"
+          />
+
+          <ShopSection
+            v-if="(current.owner && (can('owner:reset-password') || can('owner:revoke-sessions'))) || can('shop:suspend')"
+            :title="t('platform.shop.access')"
+            :description="t('platform.shop.accessDescription')"
+            danger
+          >
+            <div
+              v-if="current.owner && can('owner:reset-password')"
+              class="space-y-3"
+            >
               <p class="text-sm text-muted">
                 {{ t('platform.shop.resetPasswordDescription') }}
               </p>
@@ -284,11 +295,8 @@ const conflict = computed(() => [saveDetails.error.value, setStatus.error.value]
                   name="password"
                   class="flex-1"
                 >
-                  <UInput
+                  <TemporaryPasswordInput
                     v-model="resetState.password"
-                    autocomplete="new-password"
-                    autocapitalize="none"
-                    spellcheck="false"
                     class="w-full"
                   />
                 </UFormField>
@@ -298,13 +306,15 @@ const conflict = computed(() => [saveDetails.error.value, setStatus.error.value]
                   :loading="reset.pending.value"
                   color="neutral"
                   variant="outline"
-                  class="sm:mt-6"
+                  class="justify-center sm:mt-6"
                 />
               </UForm>
-            </template>
+            </div>
 
-            <template v-if="current.owner && can('owner:revoke-sessions')">
-              <USeparator />
+            <div
+              v-if="current.owner && can('owner:revoke-sessions')"
+              class="flex flex-col gap-3 border-default not-first:border-t not-first:pt-4 sm:flex-row sm:items-center sm:justify-between"
+            >
               <p class="text-sm text-muted">
                 {{ t('platform.shop.revokeSessionsDescription') }}
               </p>
@@ -313,43 +323,37 @@ const conflict = computed(() => [saveDetails.error.value, setStatus.error.value]
                 icon="i-lucide-log-out"
                 color="neutral"
                 variant="outline"
-                class="self-start"
+                class="shrink-0 justify-center"
                 @click="confirming = 'revoke'"
               />
-            </template>
-          </UPageCard>
+            </div>
 
-          <ActiveSlipTemplateCard
-            v-if="can('template:read')"
-            :shop-id="current.id"
-          />
-
-          <UPageCard
-            v-if="can('shop:suspend')"
-            :title="t('platform.shop.status')"
-            variant="subtle"
-          >
-            <p class="text-sm text-muted">
-              {{ current.status === 'active' ? t('platform.shop.suspendDescription') : t('platform.shop.resumeDescription') }}
-            </p>
-            <UButton
-              v-if="current.status === 'active'"
-              :label="t('platform.shop.suspend')"
-              icon="i-lucide-pause"
-              color="error"
-              variant="outline"
-              class="self-start"
-              @click="confirming = 'suspend'"
-            />
-            <UButton
-              v-else
-              :label="t('platform.shop.resume')"
-              icon="i-lucide-play"
-              :loading="setStatus.pending.value"
-              class="self-start"
-              @click="setStatus.execute('resume')"
-            />
-          </UPageCard>
+            <div
+              v-if="can('shop:suspend')"
+              class="flex flex-col gap-3 border-default not-first:border-t not-first:pt-4 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <p class="text-sm text-muted">
+                {{ current.status === 'active' ? t('platform.shop.suspendDescription') : t('platform.shop.resumeDescription') }}
+              </p>
+              <UButton
+                v-if="current.status === 'active'"
+                :label="t('platform.shop.suspend')"
+                icon="i-lucide-pause"
+                color="error"
+                variant="outline"
+                class="shrink-0 justify-center"
+                @click="confirming = 'suspend'"
+              />
+              <UButton
+                v-else
+                :label="t('platform.shop.resume')"
+                icon="i-lucide-play"
+                :loading="setStatus.pending.value"
+                class="shrink-0 justify-center"
+                @click="setStatus.execute('resume')"
+              />
+            </div>
+          </ShopSection>
         </template>
       </div>
 

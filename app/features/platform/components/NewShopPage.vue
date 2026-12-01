@@ -43,7 +43,10 @@ async function onSubmit(event: FormSubmitEvent<NewShopForm>) {
 <template>
   <UDashboardPanel id="platform-new-shop">
     <template #header>
-      <UDashboardNavbar :title="t('platform.newShop.title')">
+      <UDashboardNavbar
+        :toggle="false"
+        :title="t('platform.newShop.title')"
+      >
         <template #leading>
           <UButton
             icon="i-lucide-arrow-left"
@@ -63,7 +66,7 @@ async function onSubmit(event: FormSubmitEvent<NewShopForm>) {
         :state="state"
         :validate-on="['input', 'change']"
         :disabled="create.pending.value"
-        class="mx-auto w-full max-w-xl space-y-6"
+        class="space-y-6"
         @submit="onSubmit"
         @error="focusFirstError"
       >
@@ -142,11 +145,8 @@ async function onSubmit(event: FormSubmitEvent<NewShopForm>) {
             name="owner.password"
             required
           >
-            <UInput
+            <TemporaryPasswordInput
               v-model="state.owner.password"
-              autocomplete="new-password"
-              autocapitalize="none"
-              spellcheck="false"
               class="w-full"
             />
           </UFormField>

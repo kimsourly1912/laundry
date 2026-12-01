@@ -6,13 +6,17 @@ export const SVG_SYSTEM_FIELDS = ['shop_name', 'slip_number', 'slip_date'] as co
 export const SVG_SOURCE_MAX = 64 * 1024
 
 const fieldKey = v.pipe(v.string(), v.regex(/^[a-z][a-z0-9_]{0,39}$/, 'Use a letter followed by letters, numbers or underscores'))
-const field = v.strictObject({
-  key: fieldKey,
-  label: nameSchema(60, 'Field label'),
-  type: v.picklist(SVG_FIELD_TYPES),
-  required: v.boolean(),
-  catalogKey: v.optional(fieldKey),
-})
+const field = v.pipe(
+  v.strictObject({
+    key: fieldKey,
+    label: nameSchema(60, 'Field label'),
+    type: v.picklist(SVG_FIELD_TYPES),
+    required: v.boolean(),
+    catalogKey: v.optional(fieldKey),
+  }),
+  // A required checkbox would have to be ticked on every slip (D51).
+  v.check(item => !(item.type === 'checkbox' && item.required), 'A checkbox can’t be required'),
+)
 export type SvgSlipField = v.InferOutput<typeof field>
 
 export function fieldSchemaProblem(fields: readonly SvgSlipField[]) {
@@ -31,6 +35,22 @@ export const updateSvgTemplateSchema = v.strictObject({ ...entries, version: ver
 export const publishSvgTemplateSchema = v.strictObject({ version: versionSchema })
 export const svgTemplateListQuerySchema = v.object(pageQuerySchema)
 export const activateSvgTemplateSchema = v.strictObject({ versionId: idSchema, activeVersionId: v.nullable(idSchema) })
+/**
+ * Moves shops to one version in one write (D52). Each shop says the version it was read on: a shop
+ * changed meanwhile stops the whole move (409).
+ */
+export const moveShopsSchema = v.strictObject({
+  shops: v.pipe(
+    v.array(v.strictObject({ shopId: idSchema, activeVersionId: idSchema })),
+    v.minLength(1),
+    v.maxLength(100),
+    v.check(items => new Set(items.map(item => item.shopId)).size === items.length, 'List each shop once.'),
+  ),
+})
+/** `?shopIds=a,b`: the slip template of each listed shop (the Shops list's page). */
+export const shopSlipStatusQuerySchema = v.object({
+  shopIds: v.pipe(v.string(), v.transform(text => text.split(',').filter(Boolean)), v.array(idSchema), v.maxLength(100)),
+})
 
 export type SvgTemplateDraft = v.InferOutput<typeof createSvgTemplateSchema>
 export interface SvgTemplateVersion {
@@ -41,10 +61,35 @@ export interface SvgTemplateListItem {
   id: string
   name: string
   published: SvgTemplateVersion | null
+  /** The saved fields or SVG differ from the latest published version (always true before the first). */
+  unpublishedChanges: boolean
 }
 export interface SvgTemplateDetail extends SvgTemplateListItem, SvgTemplateDraft {
   version: number
 }
+/** A shop's active version, and its template's latest (a newer one is ready to activate). */
 export interface ActiveSvgTemplate extends SvgTemplateVersion {
+  templateId: string
   name: string
+  latest: SvgTemplateVersion
+}
+export interface SvgVersionShop {
+  id: string
+  name: string
+}
+/** One published version of a template and the shops that use it (D52). */
+export interface SvgTemplateVersionItem extends SvgTemplateVersion {
+  /** ISO 8601. */
+  publishedAt: string
+  shops: SvgVersionShop[]
+}
+/** What a version froze: its fields and SVG, read-only. */
+export interface SvgTemplateVersionDetail extends SvgTemplateVersion {
+  templateId: string
+  publishedAt: string
+  fields: SvgSlipField[]
+  svg: string
+}
+export interface ShopSlipStatus extends ActiveSvgTemplate {
+  shopId: string
 }

@@ -29,7 +29,7 @@ const order = useApiQuery(() => `orders:order:${props.orderId}`, () => apiFetch<
     </template>
 
     <template #body>
-      <div class="mx-auto w-full max-w-page space-y-4">
+      <div class="space-y-4">
         <UEmpty
           v-if="order.error.value?.kind === 'not_found'"
           icon="i-lucide-search-x"
@@ -82,18 +82,19 @@ const order = useApiQuery(() => `orders:order:${props.orderId}`, () => apiFetch<
             color="neutral"
             variant="outline"
           />
-          <BottomBarSpacer v-if="can('order:create')" />
-          <BottomBar v-if="can('order:create')">
-            <UButton
-              :label="t('orders.order.nextSlip')"
-              icon="i-lucide-plus"
-              to="/"
-              block
-              data-testid="next-slip"
-            />
-          </BottomBar>
         </template>
       </div>
+    </template>
+
+    <template #footer>
+      <BottomBar v-if="can('order:create') && order.data.value">
+        <UButton
+          :label="t('common.actions.create')"
+          icon="i-lucide-plus"
+          to="/"
+          data-testid="next-slip"
+        />
+      </BottomBar>
     </template>
   </UDashboardPanel>
 </template>
