@@ -68,12 +68,16 @@ it('creates a standalone template, corrects the SVG, activates it, and saves a p
   expect(revisionPrompt).toContain(invalidSource)
   expect(revisionPrompt).not.toContain('Without a reference')
   await paste.fill(source)
+  // One view at a time (D50): the paper preview and the owner form are the Preview tab.
+  expect(await admin.getByTestId('svg-paper-preview').count()).toBe(0)
+  await admin.getByRole('tab', { name: 'Preview' }).click()
+  await admin.waitForURL(/[?&]view=preview$/)
   await expect.poll(() => admin.locator('[data-field]').evaluateAll(elements => elements.map(element => element.getAttribute('data-field')))).toEqual(['customer_name'])
   await admin.getByTestId('field-customer_name').fill('សុភា')
   const preview = admin.getByTestId('svg-paper-preview')
   await expect.poll(() => preview.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(800)
   await publish.click()
-  await admin.waitForURL(/\/platform\/slip-template\/[\da-f-]{36}\?design=1$/)
+  await admin.waitForURL(/\/platform\/slip-template\/[\da-f-]{36}\?view=preview$/)
   await admin.getByText('Published v1', { exact: true }).waitFor()
 
   const templateId = new URL(admin.url()).pathname.split('/').at(-1)!

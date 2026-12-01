@@ -13,10 +13,16 @@ const props = defineProps<{ id?: string }>()
 const { t, te } = useI18n()
 const { can } = useSession()
 const route = useRoute()
+const router = useRouter()
 const toast = useToast()
 const editable = computed(() => can('template:write'))
 const draft = ref<SvgTemplateDraft>({ name: '', fields: [], svg: '' })
-const stage = ref<'fields' | 'design'>(route.query.design === '1' ? 'design' : 'fields')
+/** One view at a time (responsive-layout §2, D50), kept in the URL: Fields, Code, Preview. */
+type View = 'fields' | 'code' | 'preview'
+const VIEWS: View[] = ['fields', 'code', 'preview']
+const view = ref<View>(VIEWS.find(item => item === route.query.view) ?? 'fields')
+/** Code and Preview both work on the drawing. */
+const designing = computed(() => view.value !== 'fields')
 const existing = ref<SvgTemplateDetail>()
 const baseline = ref(JSON.stringify(draft.value))
 const pending = ref(false)
@@ -26,7 +32,7 @@ const instructions = ref('')
 const sample = ref(emptyFill())
 const sampleCurrency = ref<'KHR' | 'USD'>('KHR')
 const picture = ref<string>()
-const text = useSlipText(() => stage.value === 'design')
+const text = useSlipText(() => designing.value)
 const request = useApiQuery('svg-templates:draft:' + (props.id ?? 'new'), () => props.id ? apiFetch<SvgTemplateDetail>('/platform/slip-templates/' + props.id) : Promise.resolve(null))
 
 function load(saved: SvgTemplateDetail) {
@@ -44,7 +50,7 @@ const design = computed(() => svgTemplateDesign(draft.value, inspection.value.dr
 const sampleSteps = computed(() => checked.value.success ? fillSteps(design.value) : [])
 const preview = computed(() => {
   const drawing = inspection.value.drawing
-  if (stage.value !== 'design' || !drawing || !text.text.value || !checked.value.success) return undefined
+  if (!designing.value || !drawing || !text.text.value || !checked.value.success) return undefined
   const data = fillData(sample.value, {
     number: 42,
     date: '2026-11-30',
@@ -63,9 +69,23 @@ watch(preview, (value, _, onCleanup) => {
 watch(sampleCurrency, () => {
   sample.value = { ...sample.value, amount: null }
 })
-watch(stage, () => {
+watch(view, (next) => {
   failure.value = ''
   message.value = ''
+  router.replace({ query: { ...route.query, view: next === 'fields' ? undefined : next } })
+})
+const viewTabs = computed(() => [
+  { label: t('svgTemplates.fields'), value: 'fields', icon: 'i-lucide-list' },
+  { label: t('svgTemplates.code'), value: 'code', icon: 'i-lucide-code', disabled: !draft.value.fields.length },
+  { label: t('svgTemplates.preview'), value: 'preview', icon: 'i-lucide-eye', disabled: !draft.value.fields.length },
+])
+/** The tabs' model: Code and Preview open only once the fields are valid. */
+const selectedView = computed({
+  get: () => view.value,
+  set: (next: string | number) => {
+    if (next === 'fields') view.value = 'fields'
+    else openDesign(next === 'preview' ? 'preview' : 'code')
+  },
 })
 
 function setKey(field: SvgTemplateDraft['fields'][number]) {
@@ -83,7 +103,7 @@ function fillMissingKeys() {
   for (const field of draft.value.fields) setKey(field)
 }
 
-function openDesign() {
+function openDesign(next: Exclude<View, 'fields'> = 'code') {
   fillMissingKeys()
   if (!checked.value.success) {
     failure.value = checked.value.issues[0]?.message ?? t('svgTemplates.invalidFields')
@@ -93,7 +113,7 @@ function openDesign() {
     failure.value = t('svgTemplates.needField')
     return
   }
-  stage.value = 'design'
+  view.value = next
 }
 
 function issueText(issue: (typeof inspection.value.issues)[number]) {
@@ -145,7 +165,7 @@ async function persist(publish: boolean) {
     }
     await invalidate('svg-templates')
     if (!props.id) {
-      await navigateTo({ path: '/platform/slip-template/' + saved.id, query: { design: stage.value === 'design' ? '1' : undefined } }, { replace: true })
+      await navigateTo({ path: '/platform/slip-template/' + saved.id, query: { view: designing.value ? view.value : undefined } }, { replace: true })
     }
     message.value = t(publish ? 'svgTemplates.published' : 'svgTemplates.saved')
     toast.add({ title: message.value, color: 'success' })
@@ -197,23 +217,12 @@ async function persist(publish: boolean) {
           class="h-40 w-full"
         />
         <template v-else>
-          <div class="flex flex-wrap gap-2">
-            <UButton
-              :label="t('svgTemplates.fields')"
-              color="neutral"
-              :variant="stage === 'fields' ? 'soft' : 'ghost'"
-              :aria-pressed="stage === 'fields'"
-              @click="stage = 'fields'"
-            />
-            <UButton
-              v-if="stage === 'design' || draft.fields.length"
-              :label="t('svgTemplates.design')"
-              color="neutral"
-              :variant="stage === 'design' ? 'soft' : 'ghost'"
-              :aria-pressed="stage === 'design'"
-              @click="openDesign"
-            />
-          </div>
+          <UTabs
+            v-model="selectedView"
+            :items="viewTabs"
+            :content="false"
+            class="w-full"
+          />
           <UAlert
             v-if="failure"
             color="error"
@@ -227,9 +236,9 @@ async function persist(publish: boolean) {
             {{ message }}
           </p>
           <div
-            v-if="stage === 'fields'"
+            v-if="view === 'fields'"
             :inert="pending || !editable"
-            class="max-w-3xl space-y-5"
+            class="space-y-5"
           >
             <UFormField
               :label="t('svgTemplates.name')"
@@ -243,124 +252,123 @@ async function persist(publish: boolean) {
             </UFormField>
             <SvgTemplateFields v-model="draft.fields" />
           </div>
-          <div
+          <section
+            v-else-if="view === 'code'"
+            :inert="pending"
+            class="min-w-0 space-y-4"
+          >
+            <UButton
+              :label="t('svgTemplates.copyPrompt')"
+              icon="i-lucide-copy"
+              color="neutral"
+              variant="outline"
+              @click="copyPrompt(false)"
+            />
+            <UFormField :label="t('svgTemplates.svgCode')">
+              <UTextarea
+                v-model="draft.svg"
+                :readonly="!editable"
+                :maxlength="SVG_SOURCE_MAX"
+                :rows="12"
+                autocapitalize="off"
+                :spellcheck="false"
+                class="w-full font-mono"
+                placeholder="<svg …>"
+              />
+            </UFormField>
+            <ul
+              v-if="draft.svg && inspection.issues.length"
+              class="space-y-1 text-sm text-error"
+              aria-live="polite"
+            >
+              <li
+                v-for="issue in inspection.issues"
+                :key="issueText(issue)"
+              >
+                {{ issueText(issue) }}
+              </li>
+            </ul>
+            <UFormField
+              v-if="draft.svg"
+              :label="t('svgTemplates.instructions')"
+            >
+              <UTextarea
+                v-model="instructions"
+                :maxlength="1000"
+                :rows="2"
+                class="w-full"
+              />
+            </UFormField>
+            <UButton
+              v-if="draft.svg"
+              :label="t('svgTemplates.copyRevision')"
+              icon="i-lucide-copy"
+              color="neutral"
+              variant="outline"
+              @click="copyPrompt(true)"
+            />
+            <UFormField
+              v-if="fallbackPrompt"
+              :label="t('svgTemplates.manualCopy')"
+            >
+              <UTextarea
+                :model-value="fallbackPrompt"
+                :rows="8"
+                readonly
+                class="w-full font-mono"
+              />
+            </UFormField>
+          </section>
+          <section
             v-else
             :inert="pending"
-            class="grid items-start gap-5 lg:grid-cols-2"
+            class="min-w-0 space-y-4"
           >
-            <section class="min-w-0 space-y-4">
-              <UButton
-                :label="t('svgTemplates.copyPrompt')"
-                icon="i-lucide-copy"
-                color="neutral"
-                variant="outline"
-                @click="copyPrompt(false)"
+            <h2 class="text-base font-semibold text-highlighted">
+              {{ t('svgTemplates.paperPreview') }}
+            </h2>
+            <img
+              v-if="picture"
+              :src="picture"
+              :alt="t('svgTemplates.paperPreview')"
+              class="max-h-[55vh] w-full rounded-lg border border-default bg-white object-contain"
+              data-testid="svg-paper-preview"
+            >
+            <UAlert
+              v-else-if="text.failed.value"
+              color="error"
+              :title="t('orders.preview.failed')"
+              :actions="[{ label: t('common.actions.retry'), onClick: text.reload }]"
+            />
+            <UEmpty
+              v-else
+              icon="i-lucide-receipt-text"
+              :title="t('svgTemplates.previewEmpty')"
+            />
+            <h2 class="text-base font-semibold text-highlighted">
+              {{ t('svgTemplates.ownerForm') }}
+            </h2>
+            <UFormField :label="t('svgTemplates.sampleCurrency')">
+              <USelect
+                v-model="sampleCurrency"
+                :items="['KHR', 'USD']"
               />
-              <UFormField :label="t('svgTemplates.svgCode')">
-                <UTextarea
-                  v-model="draft.svg"
-                  :readonly="!editable"
-                  :maxlength="SVG_SOURCE_MAX"
-                  :rows="12"
-                  autocapitalize="off"
-                  :spellcheck="false"
-                  class="w-full font-mono"
-                  placeholder="<svg …>"
-                />
-              </UFormField>
-              <ul
-                v-if="draft.svg && inspection.issues.length"
-                class="space-y-1 text-sm text-error"
-                aria-live="polite"
-              >
-                <li
-                  v-for="issue in inspection.issues"
-                  :key="issueText(issue)"
-                >
-                  {{ issueText(issue) }}
-                </li>
-              </ul>
-              <UFormField
-                v-if="draft.svg"
-                :label="t('svgTemplates.instructions')"
-              >
-                <UTextarea
-                  v-model="instructions"
-                  :maxlength="1000"
-                  :rows="2"
-                  class="w-full"
-                />
-              </UFormField>
-              <UButton
-                v-if="draft.svg"
-                :label="t('svgTemplates.copyRevision')"
-                icon="i-lucide-copy"
-                color="neutral"
-                variant="outline"
-                @click="copyPrompt(true)"
+            </UFormField>
+            <div class="space-y-3">
+              <SlipFieldEditor
+                v-for="step in sampleSteps"
+                :key="step.key"
+                v-model="sample"
+                :selected-key="step.key"
+                :design="design"
+                :currency="sampleCurrency"
+                :problems="{}"
+                :server-errors="{}"
+                plain
               />
-              <UFormField
-                v-if="fallbackPrompt"
-                :label="t('svgTemplates.manualCopy')"
-              >
-                <UTextarea
-                  :model-value="fallbackPrompt"
-                  :rows="8"
-                  readonly
-                  class="w-full font-mono"
-                />
-              </UFormField>
-            </section>
-            <section class="min-w-0 space-y-4">
-              <h2 class="text-base font-semibold text-highlighted">
-                {{ t('svgTemplates.paperPreview') }}
-              </h2>
-              <img
-                v-if="picture"
-                :src="picture"
-                :alt="t('svgTemplates.paperPreview')"
-                class="max-h-[55vh] w-full rounded-lg border border-default bg-white object-contain"
-                data-testid="svg-paper-preview"
-              >
-              <UAlert
-                v-else-if="text.failed.value"
-                color="error"
-                :title="t('orders.preview.failed')"
-                :actions="[{ label: t('common.actions.retry'), onClick: text.reload }]"
-              />
-              <UEmpty
-                v-else
-                icon="i-lucide-receipt-text"
-                :title="t('svgTemplates.previewEmpty')"
-              />
-              <h2 class="text-base font-semibold text-highlighted">
-                {{ t('svgTemplates.ownerForm') }}
-              </h2>
-              <UFormField :label="t('svgTemplates.sampleCurrency')">
-                <USelect
-                  v-model="sampleCurrency"
-                  :items="['KHR', 'USD']"
-                />
-              </UFormField>
-              <div class="space-y-3">
-                <SlipFieldEditor
-                  v-for="step in sampleSteps"
-                  :key="step.key"
-                  v-model="sample"
-                  :selected-key="step.key"
-                  :design="design"
-                  :currency="sampleCurrency"
-                  :problems="{}"
-                  :server-errors="{}"
-                  plain
-                />
-              </div>
-            </section>
-          </div>
-          <div
-            v-if="editable"
-            class="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-default bg-default py-3"
-          >
+            </div>
+          </section>
+          <BottomBar v-if="editable">
             <UButton
               :label="t('svgTemplates.saveDraft')"
               color="neutral"
@@ -369,10 +377,10 @@ async function persist(publish: boolean) {
               @click="persist(false)"
             />
             <UButton
-              v-if="stage === 'fields'"
+              v-if="view === 'fields'"
               :label="t('svgTemplates.design')"
               :disabled="pending"
-              @click="openDesign"
+              @click="openDesign()"
             />
             <UButton
               v-else
@@ -381,7 +389,8 @@ async function persist(publish: boolean) {
               :loading="pending"
               @click="persist(true)"
             />
-          </div>
+          </BottomBar>
+          <BottomBarSpacer v-if="editable" />
         </template>
       </div>
     </template>
