@@ -2,102 +2,121 @@
 
 ← [Docs](../README.md) · Visual rules: [ui.md](./ui.md) · Patterns: [page-patterns.md](./page-patterns.md) · Review: [ui-review-checklist.md](./ui-review-checklist.md)
 
-How screens adapt to width. **Compact first:** the main device is a phone at the shop counter, held in one hand, often by someone in a hurry. Wider screens (a tablet, the platform admin's laptop) get the same product with more room.
+How screens are laid out. **One phone-sized app at every width** ([D50](../decisions.md#d50-one-mobile-shell-for-both-areas)): the main device is a phone at the shop counter, held in one hand, often by someone in a hurry. The platform admin uses the same shell, the same column and the same bottom tabs on a laptop.
 
 ---
 
-## 1. Width classes
+## 1. One column, every width
 
-| Class | Viewport width | Tailwind variant | Typical use |
-|---|---|---|---|
-| **Compact** | < 640px | unprefixed (mobile first), `max-sm:` | Phones: every shop screen is designed here first |
-| **Medium** | 640–1023px | `sm:` … `max-lg:` | Tablets, small laptop windows |
-| **Expanded** | ≥ 1024px | `lg:` | Laptops: the platform console mostly |
-
-- **Width-based, never device-based.** Decide with `sm` and `lg`. Never use the user agent, `pointer`/`hover` media queries or "is mobile" checks to change layout or capability.
-- **These are the only layout breakpoints.** `md:`/`xl:` may tune spacing or columns inside a class, never what the user can do. No arbitrary breakpoints.
-- **Why 1024px:** `UDashboardSidebar` becomes persistent at `lg`; the shell and page layouts switch together.
-- **Same product at every width.** Capabilities, permissions, data, validation and URLs are identical. A phone may move an action into a menu or sheet, never remove it.
-
-### Constrained surfaces: container queries
-
-A slideover or a narrow column is narrower than the viewport. Its **contents** follow the surface's width: put `@container` on the surface's body, write the content mobile first, and add wider layouts with Tailwind's default container variants (`@md:`, `@lg:`). No arbitrary `@[500px]:` values.
-
-A choice made in JavaScript (a dropdown vs a bottom sheet, `fullscreen` on a modal) comes from the viewport through **one shared composable**, built with the first screen that needs one (no screen does yet). Components never call `useMediaQuery` themselves or measure their own width.
+- **The app is one column, 640px wide at most** (`max-w-page`, the theme token `--container-page: 40rem`), centred on wider screens. The app bar, the body, the action bar and the tab bar all use it.
+- **Designed once, for a phone.** A page has one layout. It doesn't add columns, a sidebar or a second pane on a laptop: a wider window only shows more space around the column.
+- **No viewport breakpoints for layout.** `sm:` may tune the gutter (Nuxt UI's `p-4 sm:p-6`) and nothing else. Content that must adapt to the room it has (a row of tiles, a two-up grid of numbers) follows the **column's** width with container queries: the shell's body is the `@container`; use Tailwind's default variants (`@sm:`, `@md:`). No arbitrary `@[500px]:` values.
+- **Overlays follow the viewport**, because they cover it: a short form's `UModal` is full screen below `sm`, centred from `sm` (§6). This is the only layout choice made from the viewport, through **one shared composable** built with the first overlay that needs it. Components never call `useMediaQuery` or measure their own width.
+- **Width-based, never device-based.** Never use the user agent, `pointer`/`hover` media queries or "is mobile" checks.
+- **Same product at every width.** Capabilities, permissions, data, validation and URLs are identical.
 
 ## 2. Compact is designed, not shrunk
 
-A compact screen is a focused touch workflow: one task per screen, the main content first, actions in thumb reach. Stacking the desktop layout in one column is not a compact design. Before building a compact screen, answer:
+A screen is a focused touch workflow: one task per screen, the main content first, actions in thumb reach. Before building a screen, answer:
 
-1. What is the one thing the owner does here, standing at the counter? Put it first.
-2. Which parts become separate steps or screens rather than stacked sections?
+1. What is the one thing the user does here? Put it first.
+2. Which parts become separate steps, tabs or screens rather than stacked sections?
 3. Which controls move into a sheet (filters, row actions), so the list stays visible?
-4. Where is the primary action: the navbar, or a bottom bar in thumb reach?
+4. Where is the primary action: the app bar (create a record) or the action bar (finish a task)?
 
 Counter realities to design for: one hand busy (holding clothes or cash), a customer waiting, bright light, a cheap Android phone, a slow connection.
 
+**A screen that needs more than one view** (the slip template editor: code, fields, preview) shows one view at a time behind a `UTabs` segmented control at the top of the body, never side by side. The tab is kept in the URL (`?view=`), so a reload or Back keeps it.
+
 ## 3. Application shell
 
-Nuxt UI's dashboard: `UDashboardGroup` → `UDashboardSidebar` + one `UDashboardPanel` per page. Three layouts: **auth** (sign-in, change password, the "unavailable" notice), **shop**, **platform**, the last two around `components/AppShell.vue` ([app-shell](../reference/app-shell.md)).
+Three layouts: **auth** (sign-in, change password, the "unavailable" notice: one centred card) and **shop** and **platform**, which are the same `components/AppShell.vue` ([app-shell](../reference/app-shell.md#layouts-and-navigation)) with a different tab list. There is no sidebar and no drawer menu.
 
-| | Compact | Medium | Expanded |
-|---|---|---|---|
-| Navigation (shop) | Bottom tabs on the top-level pages | Same | Same, in the centred column |
-| Sidebar (platform) | Drawer, opened from the navbar's menu button | Drawer | Persistent, collapsible |
-| Page | Full width | Full width | Beside the sidebar |
-| Shop content | Full width | Up to 768px, centred (`max-w-page`) | Up to 768px, centred |
+```
+┌──────────────────────────────┐
+│ ←  Title            [Action] │  app bar: sticky top
+├──────────────────────────────┤
+│                              │
+│   body (scrolls)             │  max-w-page, centred
+│                              │
+├──────────────────────────────┤
+│ [        action bar        ] │  optional
+│  ▣ Tab   ▣ Tab   ▣ Tab  ☰ More │  tab bar: level-1 pages only
+└──────────────────────────────┘
+```
 
-**Shop screens are mobile first and 768px wide at most** (owner's layout revision, 2026-11-20; D25 had 640px): the shop is a phone-sized app at every width, `components/ShopShell.vue`, with no sidebar. The shell and the body's content column are `max-w-page` (a theme token, `--container-page: 48rem`), and so is the bottom bar. The shop's destinations are a **bottom tab bar** shown only on the top-level pages (Fill slip, Saved slips, More); a page one level down hides it, shows Back, and may use `<BottomBar>` (one bottom bar at a time). The platform's editors (the studio, desktop only, plan §5) use the full width.
+Pages are built with Nuxt UI's dashboard parts: `UDashboardGroup` (from the shell) → one `UDashboardPanel` per page, its `UDashboardNavbar` with `:toggle="false"`. `UDashboardSidebar` isn't used.
 
 ## 4. Navigation
 
-- **Compact and medium:** `UDashboardNavbar` is the app bar (menu button, page title, the page's one primary action). The drawer holds the full navigation.
-- **The shop's destinations:** **Fill slip**, **Saved slips**, and **More** for templates, account and support.
-- **One source for navigation:** each feature's `navigation.ts`, collected by the layout, so every width has the same destinations in the same order.
-- **Detail routes** show a Back button to their index. Back returns to the index in history when the user came from it (filters in the URL survive), otherwise to the index route.
+### Page levels
+
+| | Level 1: a destination | Level 2: one level down |
+|---|---|---|
+| Examples | Today, New slip, Saved slips, More; Shops, Templates, Catalog, More | A saved slip, a shop, New shop, the template editor, Paper slips, Account |
+| App bar | Title; right: at most one action | Back + title; right: at most one action or `⋮` |
+| Tab bar | Shown | Hidden |
+| Action bar | Optional, docked above the tab bar | Optional, at the bottom of the screen |
+
+A level-2 page never shows the tabs: leaving it is Back. Back returns to the page it came from in history when it came from there (filters in the URL survive), otherwise to its parent route. There is no level 3; a deeper step is an overlay or a tab inside the page.
+
+### The tab bar
+
+- **Fixed to the bottom**, inside the column, with `env(safe-area-inset-bottom)` padding. Each tab has an icon **and** a label; the current one is `primary` with `aria-current="page"`.
+- **3–5 tabs.** The last is always **More**.
+- **The tabs per area**, each from its feature's `navigation.ts`, collected by the layout:
+
+| Area | Tabs |
+|---|---|
+| Shop | Today · New slip · Saved slips · More |
+| Platform | Shops · Templates · Catalog · More |
+
+### More
+
+**More** holds everything that isn't daily work, as one list of links, the same way in both areas: the area's other pages (the shop's Paper slips), Account, Appearance (light / dark), support (shop only), and **Sign out** last. App bars don't carry the colour mode, the account or sign-out.
 
 ## 5. Page anatomy
 
 ```
 UDashboardPanel
 ├─ #header
-│  ├─ UDashboardNavbar      title · menu button · right: the ONE primary action
+│  ├─ UDashboardNavbar      Back (level 2) · title · right: the ONE app-bar action
 │  └─ UDashboardToolbar     optional: search · filters
-├─ #body                     status tabs · alerts for the whole page · content
-└─ bottom bar                optional, compact/medium: the step's or draft's primary action
+├─ #body                     view tabs · status tabs · page-wide alerts · content
+└─ <BottomBar>               optional: the task's primary action
 ```
 
-- **Navbar primary action:** labelled at every width. Icon-only (with `aria-label`) only when the label can't fit at 320px.
-- **Toolbars never scroll sideways.** On a phone, search takes its own full line; filters wrap below. More than two filters → one **Filters** button (with the active count) opening a bottom sheet with Clear and Apply, writing the same URL query.
-- **Body order:** tabs → page-wide alerts (suspended, conflict) → content. An alert about one row sits on that row.
-- **One bottom bar at a time.** Below `lg` it's fixed to the bottom, full width, with `env(safe-area-inset-bottom)` padding, and the page body gets matching bottom padding. It holds ordinary Nuxt UI buttons. Overlays use their own footer, not this bar. The shared component is `<BottomBar>` with `<BottomBarSpacer />` ([reference → app shell](../reference/app-shell.md#layouts-and-navigation)): the saved slip's New slip action. The Fill slip page keeps Save above the navigation.
+- **Where the primary action goes.** Creating a record from an index ("New shop") is the app bar's right action, labelled. Finishing a task on the page (Preview slip, Save slip, Save changes) is the **action bar**, full width, in thumb reach. A page has one primary action, in one of the two places.
+- **App bar action:** labelled. Icon-only (with `aria-label`) only when the label can't fit at 320px.
+- **Toolbars never scroll sideways.** Search takes its own full line; filters wrap below. More than two filters → one **Filters** button (with the active count) opening a bottom sheet with Clear and Apply, writing the same URL query.
+- **Body order:** view tabs → status tabs → page-wide alerts (suspended, conflict) → content. An alert about one row sits on that row.
+- **One action bar at a time**: `<BottomBar>` with `<BottomBarSpacer />` last in the body ([reference → app shell](../reference/app-shell.md#layouts-and-navigation)). On a level-1 page it sits directly above the tab bar; on a level-2 page, at the bottom of the screen. It holds ordinary Nuxt UI buttons. Overlays use their own footer, not this bar.
 
 ## 6. Sticky and fixed elements
 
 Sticky or fixed controls never cover the focused field or the last content:
-- The panel body has bottom padding equal to the bar while a bar shows.
-- The scroll container has matching `scroll-pb-*`, so keyboard focus is never hidden behind a bar (WCAG 2.4.11).
-- **The on-screen keyboard:** a task flow's primary action stays above the keyboard. In full-screen overlays, Save sits in the overlay footer.
-- Only the navbar and toolbar stick to the top.
+- Only the app bar and toolbar stick to the top; only the action bar and the tab bar to the bottom.
+- The body has bottom padding equal to whatever is fixed at the bottom (tab bar, action bar, both), and the scroll container has matching `scroll-padding-bottom`, so keyboard focus is never hidden behind a bar (WCAG 2.4.11). The shell and `<BottomBarSpacer />` own this; pages don't add their own.
+- **The on-screen keyboard:** the page shrinks above it (`interactive-widget=resizes-content`), so the action bar stays in reach while typing. In full-screen overlays, Save sits in the overlay footer.
 
-## 7. Responsive behavior matrix
+## 7. Patterns at a glance
 
-| Element | Expanded ≥1024 | Medium 640–1023 | Compact <640 |
-|---|---|---|---|
-| Navigation | Persistent sidebar | Drawer | Drawer |
-| Detail navigation | Breadcrumb or Back | Back + title | Back + title |
-| Primary action | Navbar, labelled | Navbar, labelled | Navbar or bottom bar |
-| Search | Toolbar, fixed width | Toolbar | Toolbar, full line |
-| Filters (>2) | Toolbar | Toolbar | Filters button → bottom sheet |
-| Comparable columns | `UTable` | `UTable` if it fits, else rows | **Rows; never a sideways-scrolling table** |
-| Row actions | `⋮` dropdown | `⋮` dropdown | `⋮` dropdown or bottom sheet |
-| Short form | `UModal` | `UModal` | Full-screen `UModal` |
-| Task flow | Centered card | Centered card | Full screen, action at the bottom |
-| Settings | Sections, one Save | Same | Same sections, one Save in a bottom bar |
-| Confirmation | Centered dialog | Centered dialog | Centered dialog |
+| Element | Rule |
+|---|---|
+| Navigation | Bottom tab bar on level-1 pages; Back on level-2 pages |
+| Primary action | App bar (create) or action bar (finish the task), never both |
+| Several views of one record | `UTabs` at the top of the body, one view at a time |
+| Search | Toolbar, its own full line |
+| Filters (>2) | Filters button → bottom sheet |
+| Comparable records | Rows ([row composition](./page-patterns.md#row-composition)); **never a table** |
+| Row actions | `⋮` dropdown or bottom sheet |
+| Short form | `UModal`, full screen below `sm` |
+| Task flow | Full height of the column, primary action in the action bar |
+| Settings | Sections, one Save in the action bar while dirty |
+| Confirmation | Centred dialog |
 
 ## 8. Reflow, zoom and orientation
 
 - Content reflows to 320 CSS px (WCAG 1.4.10): no two-dimensional scrolling.
 - 200% text zoom stays readable; text containers have no fixed heights. Khmer text is taller than Latin text: leave room ([i18n §3](./i18n.md#3-khmer-type)).
-- A landscape phone under 640px wide is compact; wider is medium.
+- A landscape phone gets the same column; the tab bar and action bar stay, so keep task screens short.

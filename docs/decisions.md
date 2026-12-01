@@ -799,3 +799,23 @@ Today totals group stored charges by currency and use the shop's local day. Corr
 ## D49. A standalone SVG slip template
 
 The platform defines the owner fields, asks AI to draw SVG with those field keys, and pastes it into Slip Template for review. Draft setup is independent of a shop. A published version freezes the field schema and SVG, and a separate shop activation pins that version. The same SVG renderer produces the paper preview and the saved artwork using bundled Khmer fonts. Private PNG snapshots are reused for saved history and Telegram.
+
+## D50. One mobile shell for both areas
+
+**Owner, 2026-12-01.** The owner and the platform admin had two shells: the owner a 768px column with bottom tabs (`ShopShell`), the admin Nuxt UI's sidebar dashboard with a drawer below 1024px (`AppShell`). The owner wants one mobile-first app: the same container and the same bottom navigation for both. **This replaces the shell parts of D20 and D25** (the 640px shop column and the platform editors at full width) and the 768px column of the 2026-11-20 layout revision.
+
+**Decision.**
+- **One shell, `AppShell`,** for the shop and platform layouts. They differ only in their tab list. No `UDashboardSidebar`, no drawer menu.
+- **One column, 640px wide at most** (`--container-page: 40rem`, `max-w-page`), centred on wider screens, for every page, the admin's included. Pages have one layout; viewport breakpoints don't change it. Content that must adapt uses container queries on the column.
+- **Bottom tabs on level-1 pages; Back on level-2 pages.** Shop: Today · New slip · Saved slips · More. Platform: Shops · Templates · Catalog · More.
+- **More in both areas** holds the area's other pages, Account, Appearance, support (shop) and Sign out. The app bar no longer carries the colour mode or the account menu.
+- **The slip template editor shows its views in tabs** (Code · Fields · Preview), one at a time, instead of two columns.
+- **A task's primary action is in the action bar** (`<BottomBar>`), docked above the tab bar on a level-1 page. Creating a record from an index stays the app bar's action.
+- **Layout and UX only:** the palette stays a placeholder (D7).
+
+**Alternatives.**
+- **Keep the sidebar from 1024px for the admin:** two navigation models to build, test and document, for one person on a laptop.
+- **Keep 768px:** on a laptop it reads as a stretched phone; 640px keeps line lengths and rows short and stays phone-like.
+- **The editor side by side on wide screens:** brings back a second layout and a breakpoint for one screen.
+
+**Consequences.** The standards in `responsive-layout.md`, `page-patterns.md`, `ui.md` and the review checklist describe the one shell. The platform gets a `/platform/more` page. `ShopShell` merges into `AppShell`. The e2e shell tests check both areas' tabs at phone width.

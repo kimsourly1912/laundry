@@ -6,18 +6,28 @@ Run this before merging any UI change. Each line checks one rule. A "no" is fixe
 
 ## Verification widths
 
-Check every changed screen at **320, 390, 768, 1024 and 1440 px**, plus one landscape phone (844×390). Screenshots at 390 and 1440 go in the PR.
+Check every changed screen at **320, 390 and 1440 px**, plus one landscape phone (844×390). At 1440 the page is the same 640px column, centred. Screenshots at 390 and 1440 go in the PR.
+
+## Shell and navigation
+
+- [ ] The page uses the one shell ([responsive-layout §3](./responsive-layout.md#3-application-shell)): no sidebar, no drawer menu, nothing wider than `max-w-page`.
+- [ ] The page is level 1 (tab bar, no Back) or level 2 (Back, no tab bar) ([Page levels](./responsive-layout.md#page-levels)); Back returns where the user came from.
+- [ ] The tab bar has 3–5 tabs with icon and label, More last; the current tab is marked.
+- [ ] Account, appearance and sign-out are in More, not in the app bar.
+- [ ] One primary action: the app bar (create) or the action bar (finish the task), not both.
+- [ ] Several views of one record are `UTabs` at the top of the body, the view in the URL, never side by side.
+- [ ] The last content and the focused field are visible above the tab bar and the action bar together.
 
 ## Pattern and composition
 
 - [ ] The page follows one [pattern](./page-patterns.md#1-choose-the-pattern); a deviation is written down with its reason.
 - [ ] The compact layout was designed (the four questions in [responsive-layout §2](./responsive-layout.md#2-compact-is-designed-not-shrunk)), not the desktop stacked.
 - [ ] Capabilities, permissions, URLs and validation are the same at every width.
-- [ ] Layout switches only at `sm` and `lg`; no device detection, no arbitrary breakpoints.
+- [ ] No viewport breakpoints for layout (`sm:` tunes the gutter only); content adapts with container queries on the column; no device detection, no arbitrary values.
 - [ ] Record rows follow the [row composition](./page-patterns.md#row-composition): one record target, a sibling actions trigger, nothing nested.
 - [ ] A task flow has one primary action per step, in thumb reach, above the keyboard.
-- [ ] No sideways-scrolling table on compact; no two-dimensional scrolling at 320px.
-- [ ] Only one bottom bar is visible.
+- [ ] No tables; no two-dimensional scrolling at 320px.
+- [ ] At most one action bar is visible.
 
 ## Visual
 
@@ -46,7 +56,7 @@ Check every changed screen at **320, 390, 768, 1024 and 1440 px**, plus one land
 
 ## States
 
-For each screen and overlay, show and test the applicable [states](./page-patterns.md#7-states):
+For each screen and overlay, show and test the applicable [states](./page-patterns.md#8-states):
 
 - [ ] First load (skeleton, no empty-state flash); refresh keeps content.
 - [ ] Nothing shown is later removed or switched on a slow network.
@@ -70,5 +80,5 @@ For each screen and overlay, show and test the applicable [states](./page-patter
 
 ## Tests
 
-- [ ] e2e covers the compact layout where it differs (a phone-width test: no horizontal overflow, the primary action reachable) and one keyboard path.
+- [ ] e2e runs at phone width (390px): no horizontal overflow, the primary action and the tabs reachable; plus one keyboard path.
 - [ ] Each new guard (a hidden action, a read-only state, a conflict path) fails its test when removed.

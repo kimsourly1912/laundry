@@ -1,6 +1,6 @@
 # API client
 
-← [Reference](./README.md) · Rules: [feature-standard → App](../standards/feature-standard.md), [page-patterns → States](../standards/page-patterns.md#7-states)
+← [Reference](./README.md) · Rules: [feature-standard → App](../standards/feature-standard.md), [page-patterns → States](../standards/page-patterns.md#8-states)
 
 Source: `app/utils/api.ts`, `api-fetch.ts`, `api-error.ts`, `invalidate.ts`; `app/composables/useApiQuery.ts`, `useMutation.ts`, `usePaginatedQuery.ts`; `app/plugins/api.client.ts`.
 

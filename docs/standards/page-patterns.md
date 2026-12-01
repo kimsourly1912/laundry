@@ -2,7 +2,7 @@
 
 ← [Docs](../README.md) · Visual rules: [ui.md](./ui.md) · Widths and shell: [responsive-layout.md](./responsive-layout.md) · Review: [ui-review-checklist.md](./ui-review-checklist.md)
 
-Blueprints for the five kinds of page, and the states every page handles. Every blueprint is built from Nuxt UI components and Tailwind tokens ([ui.md](./ui.md)). Drawings show the **compact** (phone) layout first, because a phone at the counter is the main device.
+Blueprints for the five kinds of page, and the states every page handles. Every blueprint is built from Nuxt UI components and Tailwind tokens ([ui.md](./ui.md)). Drawings show the one layout every page has: the 640px column of the [shell](./responsive-layout.md#3-application-shell), the same on a phone and a laptop.
 
 ---
 
@@ -10,17 +10,20 @@ Blueprints for the five kinds of page, and the states every page handles. Every 
 
 | The user is… | Pattern | Screens (spec §4) |
 |---|---|---|
-| Doing one focused job, often in steps | [Task flow](#2-task-flow) | Sign in, change password, **Create order**, new shop |
-| Finding, scanning or acting on many records | [Resource index](#3-resource-index) | Orders, shops, templates |
-| Seeing or changing one record | [Detail / editor](#4-detail--editor) | Order page; the studio is its own desktop editor (plan §5) |
+| Doing one focused job, often in steps | [Task flow](#2-task-flow) | Sign in, change password, **New slip**, new shop |
+| Finding, scanning or acting on many records | [Resource index](#3-resource-index) | Saved slips, shops, slip templates |
+| Seeing or changing one record | [Detail / editor](#4-detail--editor) | A saved slip; the slip template editor (views in tabs) |
 | Changing configuration | [Settings](#5-settings) | Account, platform shop detail |
-| Seeing what needs attention now | [Dashboard](#6-dashboard) | Overview: today's orders and Create order (plan §3) |
+| Seeing what needs attention now | [Dashboard](#6-dashboard) | Today |
+| Reaching everything else | [More](#7-more) | More (both areas) |
 
-**The task flow is the primary pattern** in this product: Create order is what the owner does all day.
+**The task flow is the primary pattern** in this product: New slip is what the owner does all day.
+
+Every page is also **level 1** (a tab: tab bar shown) or **level 2** (Back, no tab bar): [responsive-layout → Page levels](./responsive-layout.md#page-levels).
 
 ## 2. Task flow
 
-Put the work above the primary action. **Fill slip** is the owner home. It shows the assigned slip with editable fields. It keeps input after a save failure and focuses the first invalid field. It sends one idempotency key for the save and any retry of the same draft.
+Put the work above the primary action, which is in the action bar. **New slip** is the owner home (level 1, so its action bar docks above the tab bar). It shows the assigned slip with editable fields. It keeps input after a save failure and focuses the first invalid field. It sends one idempotency key for the save and any retry of the same draft.
 
 After saving, show the read-only slip and its Telegram QR. **New slip** starts a blank copy. The saved-slip list is the resource index. See the [counter flow](../plan.md#3-counter-and-customer-flow).
 
@@ -29,21 +32,20 @@ After saving, show the read-only slip and its Telegram QR. **New slip** starts a
 **Purpose:** find records, see their state, open one.
 
 ```
-Compact                                    Expanded
-[≡]  Orders                  [+ Create]    Navbar:  Orders                      [+ Create order]
-[Search number, phone, name…      ]        Toolbar: [Search…] [Paid ▾]
-[Paid ▾]                                   Body:    Received 4 · In progress 2 · Ready 5 …
-Received 4 · In progress 2 · Ready 5 …              table or rows
-┌────────────────────────────┬───┐                  pagination
-│ #61  Sokha        Ready    │ ⋮ │
-│ 13,500 ៛ · Unpaid · 2 h ago│   │
-└────────────────────────────┴───┘
+Shops                      [+ New shop]   app bar: title, the create action
+[Search name or short name          ]     toolbar: search on its own line
+All · Active · Suspended                  status tabs
+┌──────────────────────────────┬───┐
+│ Kimsour Laundry      Active  │ ⋮ │      rows, divide-y
+│ kimsour-laundry · 20 Nov 2026│   │
+└──────────────────────────────┴───┘
 [pagination]
+ ▣ Shops   ▣ Templates   ▣ Catalog   ☰ More   tab bar
 ```
 
 - **Status tabs** for the main state (order status, shop active / suspended), kept in the URL.
 - **Search and filters are in the URL**, so a reload or Back keeps them.
-- **No sideways-scrolling table on a phone.** Tables become rows: each row keeps the values that identify and distinguish the record (number, name, status, total, one meta line). The rest is on the detail page.
+- **No tables.** Records are rows: each row keeps the values that identify and distinguish the record (number, name, status, total, one meta line). The rest is on the detail page.
 - **Lists are paginated** by the server (`{ items, page, pageSize, total }`).
 - Opening a record: the row's main text is the link. The `⋮` actions trigger is a **sibling**, never inside the link.
 
@@ -75,17 +77,22 @@ This is a composition of Nuxt UI components with Tailwind layout classes, **not 
 **Purpose:** see or change one record, and act on it.
 
 ```
-Compact
-[←]  Order #61                       [⋮]
-#61  Ready · Unpaid
-Sokha · 012 345 678 · Telegram linked
+[←]  Slip #61                        [⋮]   level 2: Back, no tab bar
+#61  Saved · 16 Nov 2026, 14:05
 ──────────────────────────
-Lines (read-only once ready)
-  Wash + iron · Shirt ×3   6,000 ៛
-Total                      13,500 ៛
+[ paper slip image ]
 ──────────────────────────
-History: received 09:12 · ready 15:40 …
-[ Record payment ]  [ Collect ]   ← bottom bar
+Telegram QR
+[         New slip          ]   ← action bar
+```
+
+**An editor with several views** (the slip template editor) puts a `UTabs` segmented control at the top of the body, one view at a time, the view in the URL:
+
+```
+[←]  Template name                   [⋮]
+[  Code  |  Fields  |  Preview  ]
+… the chosen view …
+[        Save draft         ]   ← action bar
 ```
 
 - **Heading block:** record title (`h2`), status badges, one summary line.
@@ -94,7 +101,7 @@ History: received 09:12 · ready 15:40 …
 
 | Surface | Use when | Example |
 |---|---|---|
-| `UModal` (full screen on a phone) | A short form (≤ ~6 fields), one topic | Reset an owner's password, cancel an order |
+| `UModal` (full screen below `sm`) | A short form (≤ ~6 fields), one topic | Reset an owner's password, cancel an order |
 | Route | A record with sections or sub-collections, a long form, a URL worth sharing | Order page, platform shop detail |
 
 - **Save models:** **Draft + Save** for fields that belong together (one request, `version` sent, unsaved-changes guard). **Action buttons** for state changes (one `POST` each, no draft). Don't mix the two on the same fields.
@@ -106,8 +113,8 @@ History: received 09:12 · ready 15:40 …
 **Purpose:** change configuration that isn't a list of records.
 
 - Sections with a heading and a one-line description; fields below.
-- **One draft per page**, one **Save changes** (navbar on wide screens, bottom bar on a phone while the draft is dirty). Save sends the whole draft in one request with its `version`.
-- **The save model is the same at every width.** A phone never splits the page into sections that save separately.
+- **One draft per page**, one **Save changes** in the action bar while the draft is dirty. Save sends the whole draft in one request with its `version`.
+- **One save model.** The page never splits into sections that save separately.
 - The unsaved-changes warning appears only when leaving the page.
 - Instant toggles are allowed only where the change is harmless and reversible ([ui → Controls that save when changed](./ui.md#controls-that-save-when-changed)).
 - **Dangerous actions** on a settings page (suspend shop, reset password, sign out everywhere) sit in their own section at the bottom, each with a confirm that says the effect.
@@ -117,7 +124,6 @@ History: received 09:12 · ready 15:40 …
 **Purpose:** "what needs me now?" The owner opens the app and sees today.
 
 ```
-Compact
 Today · Mon 16 Nov
 ┌ Received 4 ┐ ┌ In progress 2 ┐
 ┌ Ready 5    ┐ ┌ Unpaid 3      ┐
@@ -134,7 +140,26 @@ Unpaid
 - Each section loads in its own place with its own skeleton; a slow section never holds back the others.
 - No charts in Phase 1.
 
-## 7. States
+## 7. More
+
+**Purpose:** reach everything that isn't daily work. The last tab in both areas ([responsive-layout → More](./responsive-layout.md#more)).
+
+```
+More
+┌──────────────────────────────┐
+│ ▣ Paper slips              › │   the area's other pages (shop)
+│ ◯ Account                  › │
+└──────────────────────────────┘
+Appearance        [ Light | Dark ]
+Support           [ Contact support ]   (shop)
+[          Sign out          ]
+```
+
+- One `divide-y` list of links (icon, label, chevron); each opens a level-2 page.
+- Settings that apply at once (appearance) are rows below the list, not app-bar buttons.
+- **Sign out** is last, `color="neutral" variant="outline"`, full width.
+
+## 8. States
 
 Every page and overlay handles the states that can occur for it.
 
