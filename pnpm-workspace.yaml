@@ -5,8 +5,15 @@ allowBuilds:
   workerd: true
 # tinypool (oxfmt, used by lint only): forced to a patched version for GHSA-5gmw-xhrv-c9v3 and
 # GHSA-85c8-ppgw-ccpr (critical), which its parent pins. Remove once oxfmt ships a patched tinypool.
+# ws (GHSA-37g9-w4hg-h9qr, high): miniflare pins ws 8.21.0 exactly; forced to the patched 8.23 line.
+# miniflare runs only in local dev and tests (wrangler). Remove once wrangler ships a patched miniflare.
+# tar (GHSA-25mm-r35j-6hgm and related, high): only @mapbox/node-pre-gyp (via @vercel/nft) asks for tar 7,
+# and only its install/package commands use it; nft only locates binaries. Forced to the patched tar 8
+# line, which keeps the CommonJS extract/create API. Remove once node-pre-gyp accepts tar 8.
 overrides:
   tinypool@2: ^2.1.2
+  ws@8: ^8.23.0
+  tar@7: ^8.0.2
 # Newer than pnpm's minimum release age when installed (as in the starter); remove on the next upgrade.
 minimumReleaseAgeExclude:
   - '@nuxtjs/better-auth@0.3.17'
