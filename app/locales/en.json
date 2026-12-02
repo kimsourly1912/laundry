@@ -259,7 +259,7 @@
       "slipUpdated": "The template changed. Review the slip and save again.",
       "noSlipTitle": "No paper slip yet",
       "noSlipDescription": "Your shop’s paper slip is being set up. Contact support for help.",
-      "save": "Save slip",
+      "save": "Save",
       "quantityWithUnit": "{label} ({unit})",
       "phoneExample": "012345678",
       "amountExampleKhr": "e.g. 7,000",
@@ -298,15 +298,14 @@
       "changeDescription": "To change a price, add an item or move a box on your slip, message us on Telegram. We update the slip for you."
     },
     "telegram": {
-      "title": "Send this slip to Telegram",
-      "hint": "Scan this QR with your phone and tap Start in Telegram to get a copy of this slip.",
+      "hint": "Scan to get this slip on Telegram.",
       "qrLabel": "QR code for the customer's Telegram",
       "refresh": "New QR code"
     },
     "preview": {
-      "title": "Preview slip",
+      "title": "Preview",
       "description": "Check the paper slip before saving. The slip number and Telegram QR appear after Save.",
-      "edit": "Edit details",
+      "edit": "Back",
       "failed": "The slip preview could not load.",
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",
@@ -314,8 +313,9 @@
     },
     "today": {
       "title": "Today",
-      "slips": "Slips saved",
-      "charged": "Total charged",
+      "slips": "Orders",
+      "charged": "Sales",
+      "recent": "Recent orders",
       "noCharges": "No amounts entered"
     },
     "correction": {

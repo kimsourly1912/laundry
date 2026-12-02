@@ -28,17 +28,12 @@ const qr = computed(() => {
     aria-labelledby="telegram-title"
     data-testid="telegram-card"
   >
-    <div class="space-y-1">
-      <h2
-        id="telegram-title"
-        class="font-semibold text-highlighted"
-      >
-        {{ t('orders.telegram.title') }}
-      </h2>
-      <p class="text-sm text-muted">
-        {{ t('orders.telegram.hint') }}
-      </p>
-    </div>
+    <p
+      id="telegram-title"
+      class="text-center text-sm text-muted"
+    >
+      {{ t('orders.telegram.hint') }}
+    </p>
     <PageLoadError
       v-if="telegram.error.value"
       :error="telegram.error.value"

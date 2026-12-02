@@ -190,7 +190,24 @@ function retryLoad() {
       <UDashboardNavbar
         :toggle="false"
         :title="t(previewing ? 'orders.preview.title' : replacementId ? 'orders.correction.action' : 'orders.new.title')"
-      />
+      >
+        <template #leading>
+          <!-- In the preview, Back returns to the form, not the page. -->
+          <UButton
+            v-if="previewing"
+            icon="i-lucide-arrow-left"
+            color="neutral"
+            variant="ghost"
+            :aria-label="t('common.actions.back')"
+            :disabled="save.pending.value"
+            @click="clearPreview"
+          />
+          <BackButton
+            v-else
+            fallback="/today"
+          />
+        </template>
+      </UDashboardNavbar>
     </template>
 
     <template #body>

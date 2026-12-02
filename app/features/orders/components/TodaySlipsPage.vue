@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import type { TodaySlips } from '#shared/contracts/orders'
+import type { Page } from '#shared/contracts/common'
+import type { OrderListItem, TodaySlips } from '#shared/contracts/orders'
+import OrderRows from './OrderRows.vue'
 
 const { t } = useI18n()
 const { can } = useSession()
 const today = useApiQuery('orders:today', () => apiFetch<TodaySlips>('/shop/orders/today'))
+const recent = useApiQuery('orders:recent', () => apiFetch<Page<OrderListItem>>('/shop/orders', { query: { pageSize: 5 } }))
 </script>
 
 <template>
@@ -36,45 +39,55 @@ const today = useApiQuery('orders:today', () => apiFetch<TodaySlips>('/shop/orde
           v-else
           class="space-y-3"
         >
-          <p class="text-sm text-muted">
+          <h2 class="text-lg font-semibold text-highlighted">
             {{ formatDate(today.data.value.date) }}
-          </p>
+          </h2>
           <dl class="grid grid-cols-2 gap-3">
-            <div class="rounded-lg border border-default p-4">
-              <dt class="text-sm text-muted">
+            <div class="rounded-lg bg-elevated/50 p-4 ring ring-default">
+              <div class="flex items-center gap-2 text-sm text-muted">
+                <UIcon
+                  name="i-lucide-receipt"
+                  class="size-4 text-primary"
+                />
                 {{ t('orders.today.slips') }}
-              </dt>
-              <dd class="mt-1 text-xl font-semibold tabular-nums">
+              </div>
+              <dd class="mt-2 text-2xl font-semibold tabular-nums text-highlighted">
                 {{ today.data.value.count }}
               </dd>
             </div>
-            <div class="rounded-lg border border-default p-4">
-              <dt class="text-sm text-muted">
+            <div class="rounded-lg bg-elevated/50 p-4 ring ring-default">
+              <div class="flex items-center gap-2 text-sm text-muted">
+                <UIcon
+                  name="i-lucide-banknote"
+                  class="size-4 text-primary"
+                />
                 {{ t('orders.today.charged') }}
-              </dt>
+              </div>
               <dd
                 v-for="charge in today.data.value.charges"
                 :key="charge.currency"
-                class="mt-1 text-xl font-semibold tabular-nums"
+                class="mt-2 text-2xl font-semibold tabular-nums text-highlighted"
               >
                 {{ formatMoney(charge.amount, charge.currency) }}
               </dd>
               <dd
                 v-if="!today.data.value.charges.length"
-                class="mt-1 text-sm text-muted"
+                class="mt-2 text-sm text-muted"
               >
                 {{ t('orders.today.noCharges') }}
               </dd>
             </div>
           </dl>
-          <UButton
-            :label="t('orders.list.title')"
-            icon="i-lucide-arrow-right"
-            trailing
-            to="/orders"
-            color="neutral"
-            variant="outline"
-          />
+        </section>
+
+        <section
+          v-if="today.data.value && recent.data.value?.items.length"
+          class="space-y-3"
+        >
+          <h2 class="font-semibold text-highlighted">
+            {{ t('orders.today.recent') }}
+          </h2>
+          <OrderRows :orders="recent.data.value.items" />
         </section>
       </div>
     </template>

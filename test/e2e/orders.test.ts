@@ -124,8 +124,7 @@ it('fills the slip from home, saves once through a lost response, and reopens th
   const original = await artwork()
 
   await republishTemplate(admin, { id: template.id, svg: lindaSvg(40), shopName: accounts.counterOwner.shop })
-  await page.getByTestId('next-slip').click()
-  await page.waitForURL(`${host}/`)
+  await page.goto(`${host}/`)
   await shirt.waitFor()
   expect(await shirt.inputValue()).toBe('')
   await page.getByRole('link', { name: 'Saved slips' }).click()

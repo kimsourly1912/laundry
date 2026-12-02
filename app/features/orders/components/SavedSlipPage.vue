@@ -17,13 +17,7 @@ const order = useApiQuery(() => `orders:order:${props.orderId}`, () => apiFetch<
         :title="t('orders.order.loadingTitle')"
       >
         <template #leading>
-          <UButton
-            icon="i-lucide-arrow-left"
-            color="neutral"
-            variant="ghost"
-            to="/orders"
-            :aria-label="t('orders.list.title')"
-          />
+          <BackButton fallback="/orders" />
         </template>
       </UDashboardNavbar>
     </template>
@@ -54,7 +48,7 @@ const order = useApiQuery(() => `orders:order:${props.orderId}`, () => apiFetch<
               {{ t('orders.order.title', { number: order.data.value.number }) }}
             </h1>
             <p class="text-sm text-muted">
-              {{ formatDate(order.data.value.date) }}
+              {{ formatDateTime(order.data.value.createdAt) }}
             </p>
           </div>
           <div class="rounded-sm bg-white shadow-sm ring-1 ring-default">
@@ -74,27 +68,8 @@ const order = useApiQuery(() => `orders:order:${props.orderId}`, () => apiFetch<
             v-if="can('order:share') && order.data.value.status !== 'cancelled'"
             :order-id="orderId"
           />
-          <UButton
-            v-if="can('order:create') && order.data.value.status !== 'cancelled'"
-            :label="t('orders.correction.action')"
-            icon="i-lucide-pencil"
-            :to="{ path: '/', query: { replace: orderId, template: order.data.value.templateId } }"
-            color="neutral"
-            variant="outline"
-          />
         </template>
       </div>
-    </template>
-
-    <template #footer>
-      <BottomBar v-if="can('order:create') && order.data.value">
-        <UButton
-          :label="t('common.actions.create')"
-          icon="i-lucide-plus"
-          to="/"
-          data-testid="next-slip"
-        />
-      </BottomBar>
     </template>
   </UDashboardPanel>
 </template>
