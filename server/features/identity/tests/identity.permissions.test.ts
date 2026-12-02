@@ -3,11 +3,11 @@ import { ASSIGNABLE_SHOP_ROLES, grantedPlatformStatements, grantedShopStatements
 
 describe('shop roles (spec §5)', () => {
   it('give the owner the shop\'s profile (D56), its templates and its saved slips', () => {
-    expect(grantedShopStatements('owner').sort()).toEqual(['order:create', 'order:read', 'order:share', 'shop:read', 'shop:update', 'template:read', 'template:set-default'])
+    expect(grantedShopStatements('owner').sort()).toEqual(['order:create', 'order:read', 'order:share', 'price:read', 'price:write', 'shop:read', 'shop:update', 'template:read', 'template:set-default'])
   })
 
   it('give staff slip access; the profile and template defaults stay the owner\'s', () => {
-    expect(grantedShopStatements('staff').sort()).toEqual(['order:create', 'order:read', 'order:share', 'shop:read', 'template:read'])
+    expect(grantedShopStatements('staff').sort()).toEqual(['order:create', 'order:read', 'order:share', 'price:read', 'shop:read', 'template:read'])
   })
 
   it('never grant Better Auth\'s own organization statements', () => {

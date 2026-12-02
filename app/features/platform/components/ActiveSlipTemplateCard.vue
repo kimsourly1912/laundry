@@ -2,8 +2,10 @@
 /**
  * The shop's paper slip (D52): the template and version the owner fills, a newer version when one
  * is published, and Change template or version (also a rollback). Every change goes through the
- * sheet, which says what happens before it activates.
+ * sheet, which says what happens before it activates. How many of its items the owner has priced
+ * (D56): a count, never the amounts.
  */
+import type { PriceProgress } from '#shared/contracts/prices'
 import type { ActiveSvgTemplate } from '#shared/contracts/svg-slip-template'
 import { SvgShopTemplateSheet } from '~/features/svg-templates'
 import ShopSection from './ShopSection.vue'
@@ -12,6 +14,7 @@ const props = defineProps<{ shopId: string, shopName: string }>()
 const { t } = useI18n()
 const { can } = useSession()
 const active = useApiQuery(() => 'platform:active-slip-template:' + props.shopId, () => apiFetch<{ active: ActiveSvgTemplate | null }>('/platform/shops/' + props.shopId + '/slip-template'))
+const prices = useApiQuery(() => 'platform:shop-prices:' + props.shopId, () => apiFetch<PriceProgress>('/platform/shops/' + props.shopId + '/prices'))
 const canChange = computed(() => can('template:write') && can('shop:update'))
 const current = computed(() => active.data.value?.active ?? null)
 const newer = computed(() => current.value && current.value.latest.number > current.value.number ? current.value.latest : undefined)
@@ -25,6 +28,8 @@ function openSheet(versionId?: string) {
 
 function onActivated(next: ActiveSvgTemplate) {
   if (active.data.value) active.data.value = { active: next }
+  // Another version can price other items.
+  void prices.refresh()
 }
 </script>
 
@@ -61,6 +66,9 @@ function onActivated(next: ActiveSvgTemplate) {
             </ULink>
             <p class="text-sm text-muted">
               {{ t('svgTemplates.versionLabel', { version: current.number }) }}
+              <template v-if="prices.data.value?.needed">
+                · <span data-testid="price-progress">{{ t('svgTemplates.shop.pricesSet', { set: prices.data.value.set, needed: prices.data.value.needed }) }}</span>
+              </template>
             </p>
           </template>
           <template v-else>

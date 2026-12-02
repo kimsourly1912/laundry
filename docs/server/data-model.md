@@ -95,6 +95,21 @@ The platform stores drafts and immutable published versions; each shop's activat
 
 Migration `0007_drop_prices_requests` drops them (`order_items` first: it pointed at `price_items`). Redesign requests (D39), the owner's prices (D39, D43) and calculated order lines are gone: the owner types every total, and asks the platform for changes on Telegram ([D44](../decisions.md#d44-the-owner-fills-the-slip-the-platform-owns-everything-else)). Only test data was in them.
 
+## `shop_prices` (owner: `prices`)
+
+**Status:** built ([D56](../decisions.md#d56-the-owner-keeps-the-shop-profile-and-prices-the-total-is-calculated), migration `0011`). The owner's price for each item a slip can price. Shop-owned; never deleted (a cleared price keeps its row with no amount).
+
+| Column | Type | Notes |
+|---|---|---|
+| `shop_id`, `key` | text | Primary key `(shop_id, key)`. `key` is the field's catalog key (`shirt`, `wash_kg`), or a custom field's own key, so a price outlives the template it was set on |
+| `unit` | text | `piece` | `kg` | `flat` (a ticked service, per slip), from the field's type when last saved |
+| `amount` | integer null | Minor units of `currency`, ≥ 0; `null` once cleared |
+| `currency` | text | `KHR` | `USD`: the shop's main currency when saved. A price in another currency than the shop's counts as unset |
+| `version`, `created_at`, `updated_at` | | A first price is version 1 (insert, nothing on conflict, then `requireOneChange`); a change is conditional on `version` |
+
+- Read whole (a shop has at most one row per catalog item and custom field): the Prices page lists the active version's priced items with their rows. Several rows save in one batch with one `price.set` audit row.
+- The platform reads only how many of the active version's items have a price (`{ needed, set }`), never amounts.
+
 ## `order_counters`, `orders` (owner: `orders`)
 
 These tables store saved slips. The owner creates, reads and shares them. Retired workflow fields remain in the database for historical records (D47); a new slip stores no customer, due day or payment (`customer_id`, `customer_name`, `due_date` null, `paid` false, D54).

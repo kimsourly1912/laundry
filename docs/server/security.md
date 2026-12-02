@@ -42,6 +42,8 @@ Defined **once** in `server/features/identity/identity.permissions.ts` with `cre
 | template | read the shop's slip template (its activated version, D52) | ✓ | ✓ |
 | template | set-default: no route checks it since cutover (open question) | ✓ | |
 | order | create, read and share saved slips | ✓ | ✓ |
+| price | read: the shop's prices, for the counter's total (D56) | ✓ | ✓ |
+| price | write: set them (`PUT /api/shop/prices`) | ✓ | |
 
 Shop records are always scoped to the active session. Staff remains a reserved role.
 

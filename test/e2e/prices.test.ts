@@ -1,0 +1,72 @@
+import { afterAll, beforeAll, expect, inject, it, onTestFailed } from 'vitest'
+import type { Browser } from 'playwright-core'
+import type { SvgSlipField } from '#shared/contracts/svg-slip-template'
+import { createCounterTemplate } from './support/templates'
+import { launchBrowser, newDevice, screenshotOnFailure, signIn } from './support/browser'
+
+// The owner's prices (D56): set from More → Prices for what the active slip can price; the platform
+// sees how many are set, never the amounts.
+
+const host = inject('e2eHost')
+const accounts = inject('e2eAccounts')
+let browser: Browser
+
+const fields: SvgSlipField[] = [
+  { key: 'wash_kg', label: 'Wash & fold', type: 'weight', required: false, catalogKey: 'wash_kg' },
+  { key: 'shirt_count', label: 'Shirt', type: 'whole_number', required: false, catalogKey: 'shirt' },
+  { key: 'express', label: 'Express', type: 'checkbox', required: false, catalogKey: 'express' },
+  { key: 'total', label: 'Total', type: 'money', required: false },
+]
+const svg = [
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400">',
+  ...fields.map((field, i) => `<text x="40" y="${60 + i * 60}" font-size="24">${field.label}</text><text x="400" y="${60 + i * 60}" font-size="24" data-field="${field.key}"></text>`),
+  '</svg>',
+].join('')
+
+beforeAll(async () => {
+  browser = await launchBrowser()
+})
+
+afterAll(async () => {
+  await browser?.close()
+})
+
+it('the owner prices the slip\'s items; blank is no price; the platform sees the count only', async () => {
+  const admin = await newDevice(browser, { width: 1280, height: 800 })
+  const owner = await newDevice(browser)
+  onTestFailed(screenshotOnFailure('prices', [owner, admin]))
+  await admin.goto(`${host}/sign-in`)
+  await signIn(admin, accounts.admin.username, accounts.admin.password)
+  await admin.waitForURL(`${host}/platform/shops`)
+  await createCounterTemplate(admin, { name: 'Priced slip', fields, svg: svg.replace(/&/g, '&amp;'), shopNames: [accounts.pricesOwner.shop] })
+
+  await owner.goto(`${host}/sign-in`)
+  await signIn(owner, accounts.pricesOwner.username, accounts.pricesOwner.password)
+  await owner.waitForURL(`${host}/`)
+  await owner.goto(`${host}/more`)
+  await owner.getByRole('link', { name: 'Prices' }).click()
+  await owner.waitForURL(`${host}/prices`)
+  const prices = owner.getByTestId('prices')
+  await expect.poll(() => prices.getByText('3 items have no price yet').count()).toBe(1)
+
+  // A riel price takes whole riel only: Save says so, and the fix clears it as it's typed.
+  await prices.getByLabel('Wash & fold').fill('1500.5')
+  await owner.getByRole('button', { name: 'Save changes' }).click()
+  await expect.poll(() => prices.getByText('Whole riel only, like 1500').count()).toBe(1)
+  await prices.getByLabel('Wash & fold').fill('1,500')
+  await expect.poll(() => prices.getByText('Whole riel only, like 1500').count()).toBe(0)
+  await prices.getByLabel('Shirt').fill('2000')
+  await owner.getByRole('button', { name: 'Save changes' }).click()
+  await expect.poll(() => owner.getByText('Prices saved.').count()).toBeGreaterThan(0)
+  await expect.poll(() => prices.getByText('1 item has no price yet').count()).toBe(1)
+  const list = await (await owner.request.get(`${host}/api/shop/prices`)).json()
+  expect(list.items.map((item: { key: string, amount: number | null }) => [item.key, item.amount])).toEqual([['wash_kg', 1500], ['shirt', 2000], ['express', null]])
+
+  // The platform: a count on the shop's page, and no amounts from its API.
+  await admin.getByRole('link', { name: accounts.pricesOwner.shop }).click()
+  await admin.waitForURL(/\/platform\/shops\/[^/]+$/)
+  await expect.poll(() => admin.getByTestId('price-progress').textContent()).toBe('Prices: 2 of 3 set')
+  const shopId = admin.url().split('/').at(-1)
+  expect(await (await admin.request.get(`${host}/api/platform/shops/${shopId}/prices`)).json()).toEqual({ needed: 3, set: 2 })
+  expect((await admin.request.get(`${host}/api/shop/prices`)).status()).toBe(403)
+})

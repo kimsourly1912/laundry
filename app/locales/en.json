@@ -222,6 +222,22 @@
       "USD": "US dollar ($)"
     }
   },
+  "prices": {
+    "title": "Prices",
+    "description": "New slips add these up into the total. You can still change a slip's total by hand.",
+    "missing": "1 item has no price yet: it's left out of the total. | {count} items have no price yet: they're left out of the total.",
+    "saved": "Prices saved.",
+    "none": "No price",
+    "invalidKhr": "Whole riel only, like 1500",
+    "invalidUsd": "An amount like 1.50",
+    "noSlip": "No slip yet",
+    "noSlipDescription": "Prices are set for the items on your slip. Ask us to set up your slip first.",
+    "units": {
+      "piece": "Each piece",
+      "kg": "Per kg",
+      "flat": "Per slip, when ticked"
+    }
+  },
   "slipFill": {
     "untitled": "(no label)",
     "pieces": "1 pc | {count} pcs",
@@ -492,6 +508,9 @@
     "paperPreview": "Paper preview",
     "sampleNote": "Filled with sample values. Try your own in Try it.",
     "sampleShop": "Sample shop",
+    "sampleAddress": "St 271, Phnom Penh",
+    "sampleContact": "{'@'}sampleshop",
+    "sampleFooter": "We keep clothes for 30 days.",
     "sampleText": "Sample",
     "previewEmpty": "Paste SVG to see the paper design.",
     "tryNeedsDesign": "Paste a working SVG in Design to try the owner's form.",
@@ -557,6 +576,7 @@
       "activateNote": "New slips at {shop} will use v{version}. Saved slips keep their own version.",
       "rollbackNote": "{shop} goes back to v{version} for new slips. Saved slips keep their own version.",
       "activateVersion": "Activate v{version}",
+      "pricesSet": "Prices: {set} of {needed} set",
       "pickVersion": "Choose a version",
       "newer": "v{version} is available",
       "newerHint": "This shop stays on its version until you activate the new one.",

@@ -54,7 +54,8 @@ const copiedOriginal = ref(false)
 
 const shop = computed(() => {
   const value = settings.data.value
-  return value && { name: value.name, phone: value.phone, address: value.address, logoImageId: null, currency: value.currency }
+  // The whole profile (D56), as the saved slip's copy will have it.
+  return value && { name: value.name, phone: value.phone, phone2: value.phone2, address: value.address, contact: value.contact, note: value.note, logoImageId: null, currency: value.currency }
 })
 const draft = computed(() => shop.value && fillData(fill.value, { shop: shop.value, date: shopToday() }))
 
