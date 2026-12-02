@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { linkStatement, queueChatMessageStatement } from '#server/features/notifications'
 import type { Db } from '#server/utils/batch'
 import { applyMigration, createTestClient, migrationFiles } from '#server/tests/support/db'
-import { createOwner } from '#server/tests/support/auth'
+import { addMember, createTestShop, createTestUser } from '#server/tests/support/auth'
 import { createTestTemplate } from '#server/tests/support/slips'
 import { newId } from '#server/utils/ids'
 
@@ -17,7 +17,12 @@ describe('0003_order_stages and later', () => {
     const before = files.filter(file => file < '0003')
     for (const file of before) await applyMigration(client, file)
     const db = drizzle({ client, casing: 'snake_case' }) as unknown as Db
-    const owner = await createOwner(db)
+    // The shop's settings row as the old schema had it, too (0010 adds profile columns).
+    const shop = await createTestShop(db, { settings: false })
+    await client.execute({ sql: `INSERT INTO shop_settings (shop_id) VALUES (?)`, args: [shop.shopId] })
+    const user = await createTestUser(db)
+    await addMember(db, shop.shopId, user.userId)
+    const owner = { ...shop, ...user }
     const { versionId } = await createTestTemplate(db, owner.userId)
     // Written as the old schema had it (Drizzle's insert names the new columns too).
     const orderId = newId()
@@ -33,8 +38,11 @@ describe('0003_order_stages and later', () => {
     for (const file of files.filter(file => file >= '0003')) await applyMigration(client, file)
 
     const count = async (table: string) => Number((await client.execute(`SELECT count(*) AS n FROM ${table}`)).rows[0]!.n)
-    expect([await count('orders'), await count('telegram_links'), await count('notifications')]).toEqual([1, 1, 1])
-    expect((await client.execute('SELECT stage, ready_at, due_date, customer_id FROM orders')).rows[0]).toMatchObject({ stage: 'received', ready_at: null, due_date: null, customer_id: null })
+    expect([await count('orders'), await count('telegram_links'), await count('notifications'), await count('shop_settings')]).toEqual([1, 1, 1, 1])
+    expect((await client.execute('SELECT phone_2, contact, note FROM shop_settings')).rows[0]).toMatchObject({ phone_2: null, contact: null, note: null })
+    expect((await client.execute('SELECT stage, ready_at, due_date, customer_id, pricing FROM orders')).rows[0]).toMatchObject({ stage: 'received', ready_at: null, due_date: null, customer_id: null, pricing: null })
+    // 0012 adds pricing in place, with its JSON check.
+    await expect(client.execute(`UPDATE orders SET pricing = 'not json'`)).rejects.toThrow()
     await expect(client.execute(`UPDATE orders SET due_date = 'soon'`)).rejects.toThrow()
     await expect(client.execute(`UPDATE orders SET stage = 'washing'`)).rejects.toThrow()
     await expect(client.execute(`UPDATE notifications SET kind = 'ready'`)).resolves.toBeDefined()

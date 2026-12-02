@@ -18,6 +18,7 @@ import SvgTemplateDesign from './SvgTemplateDesign.vue'
 import SvgTemplateFields from './SvgTemplateFields.vue'
 import SvgTemplateTry from './SvgTemplateTry.vue'
 import SvgTemplateVersions from './SvgTemplateVersions.vue'
+import { sampleShop } from '../sample-shop'
 
 const props = defineProps<{ id?: string }>()
 const { t, te } = useI18n()
@@ -119,7 +120,7 @@ function paper(fill: SlipFill, currency: 'KHR' | 'USD') {
   const data = fillData(fill, {
     number: 42,
     date: '2026-11-30',
-    shop: { name: draft.value.name || t('svgTemplates.sampleShop'), currency, phone: null, address: null, logoImageId: null },
+    shop: sampleShop(t, { name: draft.value.name, currency }),
   })
   return drawNativeSvg({ drawing, fields: draft.value.fields, data, text: text.text.value })
 }

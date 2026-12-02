@@ -7,6 +7,7 @@ import type { SvgTemplateVersionDetail } from '#shared/contracts/svg-slip-templa
 import { drawNativeSvg, inspectNativeSvg } from '#shared/slip/native-svg'
 import { fillData, useSlipText } from '~/features/slip-fill'
 import { sampleFill } from '../template-fields'
+import { sampleShop } from '../sample-shop'
 
 const props = defineProps<{
   templateId: string
@@ -30,7 +31,7 @@ const markup = computed(() => {
   const data = fillData(sampleFill(detail.fields, t('svgTemplates.sampleText')), {
     number: 42,
     date: '2026-11-30',
-    shop: { name: t('svgTemplates.sampleShop'), currency: 'KHR', phone: null, address: null, logoImageId: null },
+    shop: sampleShop(t, { currency: 'KHR' }),
   })
   return drawNativeSvg({ drawing, fields: detail.fields, data, text: text.text.value })
 })

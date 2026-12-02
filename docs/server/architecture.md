@@ -53,7 +53,8 @@ Server code is organized by feature, one business area each:
 |---|---|
 | `identity` | Better Auth config, permissions, access decisions, owner accounts, password rules, session lifetimes and revocation |
 | `platform` | audit events, idempotency keys, job runs |
-| `shops` | shop settings, suspend/resume |
+| `shops` | the shop's profile (D56), suspend/resume |
+| `prices` | the shop's prices for its active slip's items, and the platform's count of them (D56) |
 | `templates` | SVG slip templates, their published versions and each shop's activation (D49, D52); the SVG renderer and its Khmer fonts |
 | `customers` | historical customer records linked from saved slips |
 | `orders` | saved slips and their counters, preview rendering, creation and lookup (D47) |

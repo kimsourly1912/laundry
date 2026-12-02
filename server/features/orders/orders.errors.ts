@@ -5,7 +5,13 @@ import { fillProblemText } from '#shared/slip/values'
 export const OrderErrorCodes = {
   SLIP_VALUES_INVALID: 'SLIP_VALUES_INVALID',
   SLIP_ALREADY_VOID: 'SLIP_ALREADY_VOID',
+  PRICES_CHANGED: 'PRICES_CHANGED',
 } as const
+
+/** 409 (D56): the calculated total the form sent no longer matches the shop's prices. */
+export function pricesChanged() {
+  return apiError(409, OrderErrorCodes.PRICES_CHANGED, 'Prices changed since this slip was opened. Check the new total and save again.')
+}
 
 export function orderNotFound() {
   return notFound('This slip')

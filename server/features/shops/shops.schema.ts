@@ -4,17 +4,24 @@ import { nowMs, shopId, timestamp } from '#server/db/columns'
 import { images } from '#server/features/templates/templates.schema'
 
 /**
- * The shop's own details and status, one row per shop (plan §7, docs/server/data-model.md). The
- * shop's name is the organization's. An order keeps a copy of these details when it's saved
- * (D33), so changing them never changes an old slip.
+ * The shop's profile and status, one row per shop (docs/server/data-model.md). The shop's name is
+ * the organization's. The owner keeps the profile (D56); an order keeps a copy of it when it's
+ * saved (D33), so changing it never changes an old slip.
  */
 export const shopSettings = sqliteTable('shop_settings', {
   shopId: shopId().primaryKey(),
   phone: text(),
+  phone2: text('phone_2'),
   address: text(),
+  /** A Telegram or Facebook line (D56). */
+  contact: text(),
+  /** The slip's footer (D56). */
+  note: text(),
   /** No screen sets it since D35 (the artwork carries the shop's look); kept for the order's copy. */
   logoImageId: text().references(() => images.id, { onDelete: 'restrict' }),
   currency: text({ enum: ['KHR', 'USD'] }).notNull().default('KHR'),
+  /** The shop's own rate, whole riel per dollar (D56); `null`: none. */
+  exchangeRate: integer(),
   // No longer read or written: the app is English only (D36). Dropped by a later migration
   // (operations.md → Migrations: expand, then contract).
   language: text({ enum: ['en', 'km'] }).notNull().default('en'),

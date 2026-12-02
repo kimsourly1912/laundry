@@ -1,8 +1,10 @@
 import type { Page } from '#shared/contracts/common'
 import { toPage } from '#shared/contracts/common'
-import type { CreateOrderInput, OrderDetail, OrderListItem, OrderListQuery, TodaySlips } from '#shared/contracts/orders'
+import type { CreateOrderInput, OrderDetail, OrderListItem, OrderListQuery, OrderPricing, TodaySlips } from '#shared/contracts/orders'
 import { toPhone } from '#shared/contracts/phone'
 import { checkFill, cleanValues } from '#shared/slip/values'
+import { svgTemplateFields } from '#shared/slip/svg-template-design'
+import { slipTotal } from '#shared/slip/total'
 import type { Db } from '#server/utils/batch'
 import { requireOneChange, runBatch } from '#server/utils/batch'
 import { versionConflict } from '#server/utils/errors'
@@ -11,9 +13,12 @@ import { shopDate } from '#server/utils/time'
 import { auditStatement, runIdempotent } from '#server/features/platform'
 import type { ShopActor } from '#server/features/identity'
 import { shopCopy } from '#server/features/shops'
-import type { SlipData } from '#shared/contracts/slip-design'
+import type { ShopCopy } from '#server/features/shops'
+import type { Currency } from '#shared/contracts/shop-settings'
+import { shopPriceMap } from '#server/features/prices'
+import type { SlipData, SlipDesign, SlipValues } from '#shared/contracts/slip-design'
 import { orderableVersion, orderableVersionGuards, templateChangedForOrder, versionsById } from '#server/features/templates'
-import { orderNotFound, slipAlreadyVoid, slipValuesInvalid } from './orders.errors'
+import { orderNotFound, pricesChanged, slipAlreadyVoid, slipValuesInvalid } from './orders.errors'
 import * as repo from './orders.repository'
 import { parseOrderSearch } from './orders.rules'
 import type { OrderRow } from './orders.repository'
@@ -48,6 +53,7 @@ export async function getOrder(db: Db, actor: ShopActor, orderId: string): Promi
     design: version.design,
     values: row.values,
     shop: row.shop,
+    pricing: row.pricing,
     version: row.version,
     paidAt: iso(row.paidAt),
     readyAt: iso(row.readyAt),
@@ -92,6 +98,8 @@ interface CreateOrderOptions {
  *
  * - The version must be the shop's activated one (409 `TEMPLATE_CHANGED`).
  * - Every value must fit it (422 `SLIP_VALUES_INVALID`, by field); only its keys are stored.
+ * - A total is worked out again from the shop's prices (D56): a `calculated` one that differs is 409
+ *   `PRICES_CHANGED`; a `manual` one is kept as typed. Either way the slip keeps how it was made.
  * - One batch: the guard that the activation didn't change, the counter, the order (numbered from
  *   the counter), the audit row and the idempotency key. A correction also voids the original.
  */
@@ -109,6 +117,10 @@ export async function createOrder(db: Db, actor: ShopActor, options: CreateOrder
       if (Object.keys(problems).length) throw slipValuesInvalid(problems)
       const shop = await shopCopy(db, shopId)
       if (!shop) throw orderNotFound()
+      const cleaned = cleanValues(version.design, values)
+      // The slip's own currency (D56) is its copy's: what its amount is drawn in and Today adds up by.
+      const currency = input.currency ?? shop.currency
+      const pricing = await orderPricing(db, { shopId, shop, design: version.design, values: cleaned, amount, source: input.totalSource, currency })
       const orderId = newId()
       const actorContext = { userId, shopId, requestId: actor.requestId }
       if (replaces) {
@@ -132,10 +144,11 @@ export async function createOrder(db: Db, actor: ShopActor, options: CreateOrder
           shopId,
           date: shopDate(now),
           templateVersionId: version.versionId,
-          values: cleanValues(version.design, values),
-          shop,
+          values: cleaned,
+          shop: { ...shop, currency },
           phone: toPhone(phone),
           amount,
+          pricing,
           userId,
           now,
         }),
@@ -146,6 +159,35 @@ export async function createOrder(db: Db, actor: ShopActor, options: CreateOrder
     },
   })
   return { order: await getOrder(db, actor, id), replayed }
+}
+
+interface PricingInput {
+  shopId: string
+  shop: ShopCopy
+  design: SlipDesign
+  values: SlipValues
+  amount: number | null
+  source: CreateOrderInput['totalSource']
+  /** The slip's currency: the shop's main one, or the other (D56). */
+  currency: Currency
+}
+
+/**
+ * How the slip's total was made (D56), from the server's own prices: `null` for a slip without a
+ * total. Prices are in the shop's main currency; a slip in the other one is converted at the shop's
+ * rate (no calculated total without one). A calculated total the form sent must be the one the
+ * prices make now (409 otherwise, so the owner sees the new total before saving). The prices are
+ * read before the batch: a price changed in between still leaves a slip whose lines and amount agree.
+ */
+async function orderPricing(db: Db, input: PricingInput): Promise<OrderPricing | null> {
+  const { shopId, shop, design, values, amount, source, currency } = input
+  const fields = svgTemplateFields(design)
+  if (!fields.some(field => field.type === 'money')) return null
+  const prices = await shopPriceMap(db, shopId, shop.currency)
+  const converted = currency !== shop.currency
+  const total = slipTotal({ fields, prices, values, currency, priceCurrency: shop.currency, rate: shop.exchangeRate })
+  if (source === 'calculated' && amount !== total.amount) throw pricesChanged()
+  return { source, calculated: total.amount, lines: total.lines, unpriced: total.unpriced, priceCurrency: shop.currency, rate: converted ? shop.exchangeRate : null }
 }
 
 // --- For the slip sent on Telegram (plan step 4) ---

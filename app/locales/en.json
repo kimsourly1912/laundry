@@ -165,16 +165,8 @@
       "notFound": "This shop doesn't exist.",
       "details": {
         "title": "Shop details",
-        "description": "Printed on this shop's slips. Only you can change them.",
-        "saved": "Shop details saved.",
-        "phone": "Phone",
-        "address": "Address",
-        "currency": "Currency",
-        "currencyHelp": "Used for amounts on new slips.",
-        "currencies": {
-          "KHR": "Riel (៛)",
-          "USD": "US dollar ($)"
-        }
+        "description": "Printed on this shop's slips. Fill them in during setup; the owner can change them afterwards.",
+        "saved": "Shop details saved."
       }
     },
     "clothingCatalog": {
@@ -210,6 +202,52 @@
     "support": "Need a change or help?",
     "supportDescription": "A change to your slip, a problem: message us and we'll set it up for you.",
     "contactSupport": "Contact support"
+  },
+  "shopProfile": {
+    "title": "Shop profile",
+    "description": "Printed on every slip. A change shows on new slips; saved slips keep what they had.",
+    "saved": "Shop profile saved.",
+    "name": "Shop name",
+    "phone": "Phone",
+    "phone2": "Second phone",
+    "address": "Address",
+    "contact": "Telegram or Facebook",
+    "contactHelp": "For example {'@'}citylaundry or facebook.com/citylaundry",
+    "note": "Note at the bottom of the slip",
+    "noteHelp": "For example: We keep clothes for 30 days.",
+    "currency": "Currency",
+    "currencyHelp": "Your prices are in it, and new slips start in it.",
+    "currencies": {
+      "KHR": "Riel (៛)",
+      "USD": "US dollar ($)"
+    },
+    "rate": "Exchange rate",
+    "rateLeading": "$1 =",
+    "ratePlaceholder": "4,100",
+    "rateHelp": "Optional. With a rate, a slip in the other currency is worked out too, and a slip can show its total in both.",
+    "rateInvalid": "Whole riel from {min} to {max}",
+    "setup": {
+      "title": "Before your first slip",
+      "phone": "Add your shop phone",
+      "prices": "Set prices ({set} of {needed})",
+      "done": "Done"
+    }
+  },
+  "prices": {
+    "title": "Prices",
+    "description": "New slips add these up into the total. You can still change a slip's total by hand.",
+    "missing": "1 item has no price yet: it's left out of the total. | {count} items have no price yet: they're left out of the total.",
+    "saved": "Prices saved.",
+    "none": "No price",
+    "invalidKhr": "Whole riel only, like 1500",
+    "invalidUsd": "An amount like 1.50",
+    "noSlip": "No slip yet",
+    "noSlipDescription": "Prices are set for the items on your slip. Ask us to set up your slip first.",
+    "units": {
+      "piece": "Each piece",
+      "kg": "Per kg",
+      "flat": "Per slip, when ticked"
+    }
   },
   "slipFill": {
     "untitled": "(no label)",
@@ -252,6 +290,15 @@
     }
   },
   "orders": {
+    "total": {
+      "calculated": "Calculated",
+      "manual": "Typed by you",
+      "useCalculated": "Use calculated: {amount}",
+      "unpriced": "Not counted, no price: {items}",
+      "noPrice": "No price",
+      "pricesUpdated": "Prices changed. Check the new total and preview again.",
+      "currency": "Currency of this slip"
+    },
     "new": {
       "title": "New slip",
       "slip": "Paper slip",
@@ -481,6 +528,9 @@
     "paperPreview": "Paper preview",
     "sampleNote": "Filled with sample values. Try your own in Try it.",
     "sampleShop": "Sample shop",
+    "sampleAddress": "St 271, Phnom Penh",
+    "sampleContact": "{'@'}sampleshop",
+    "sampleFooter": "We keep clothes for 30 days.",
     "sampleText": "Sample",
     "previewEmpty": "Paste SVG to see the paper design.",
     "tryNeedsDesign": "Paste a working SVG in Design to try the owner's form.",
@@ -546,6 +596,7 @@
       "activateNote": "New slips at {shop} will use v{version}. Saved slips keep their own version.",
       "rollbackNote": "{shop} goes back to v{version} for new slips. Saved slips keep their own version.",
       "activateVersion": "Activate v{version}",
+      "pricesSet": "Prices: {set} of {needed} set",
       "pickVersion": "Choose a version",
       "newer": "v{version} is available",
       "newerHint": "This shop stays on its version until you activate the new one.",

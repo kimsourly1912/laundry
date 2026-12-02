@@ -1,20 +1,21 @@
 import * as v from 'valibot'
-import { nameSchema, optionalParam, optionalTextSchema, pageQuerySchema, versionSchema } from './common'
+import { nameSchema, optionalParam, pageQuerySchema, versionSchema } from './common'
 import { passwordSchema, usernameSchema } from './identity'
-import { CURRENCIES } from './shop-settings'
-import type { Currency } from './shop-settings'
+import { SHOP_NAME_MAX, shopProfileEntries } from './shop-settings'
+import type { ShopProfile } from './shop-settings'
+
+export { SHOP_NAME_MAX }
 
 /**
  * The platform's shops (`/api/platform/shops`, spec §9, step M1.5): a super admin creates a shop
- * with its owner, keeps its details (name, phone, address, currency: what its slips print, D44),
- * suspends and resumes it, and helps its owner (temporary password, sign out everywhere). A super
- * admin sees a shop's details and status, never its orders or customers.
+ * with its owner, can fill its profile during setup (D56: the owner keeps it), suspends and resumes
+ * it, and helps its owner (temporary password, sign out everywhere). A super admin sees a shop's
+ * profile and status, never its orders, customers or prices.
  */
 
 export const SHOP_STATUSES = ['active', 'suspended'] as const
 export type ShopStatus = typeof SHOP_STATUSES[number]
 
-export const SHOP_NAME_MAX = 80
 export const OWNER_NAME_MAX = 100
 export const SLUG_MIN = 3
 export const SLUG_MAX = 40
@@ -42,18 +43,8 @@ export const createShopSchema = v.strictObject({
 })
 export type CreateShopInput = v.InferOutput<typeof createShopSchema>
 
-/** A phone number as shown to customers: digits only. */
-const shopPhoneSchema = v.pipe(optionalTextSchema(30), v.check(phone => phone === null || /^\d+$/.test(phone), 'Digits only'))
-
-/** `PATCH /api/platform/shops/:shopId`: the shop's details, all of them, at the version read. */
-export const updateShopSchema = v.strictObject({
-  version: versionSchema,
-  name: nameSchema(SHOP_NAME_MAX, 'Shop name'),
-  phone: shopPhoneSchema,
-  address: optionalTextSchema(200),
-  /** Orders keep a copy of it (D33), so it may change at any time. */
-  currency: v.picklist(CURRENCIES),
-})
+/** `PATCH /api/platform/shops/:shopId`: the shop's profile, all of it, at the version read (D56). */
+export const updateShopSchema = v.strictObject({ version: versionSchema, ...shopProfileEntries })
 export type UpdateShopInput = v.InferOutput<typeof updateShopSchema>
 
 /** `POST …/suspend` and `…/resume`: the version the admin saw. */
@@ -81,21 +72,15 @@ export interface ShopOwner {
   mustChangePassword: boolean
 }
 
-/** A shop in the platform's list and detail. */
-export interface PlatformShop {
+/** A shop in the platform's list and detail: its profile (printed on its slips), status and owner. */
+export interface PlatformShop extends ShopProfile {
   id: string
-  name: string
   slug: string
   status: ShopStatus
   /** ISO 8601. */
   createdAt: string
   /** Send it back with every change (409 when someone changed the shop meanwhile). */
   version: number
-  /** The shop's amounts are in this currency. */
-  currency: Currency
-  /** Printed on its slips. */
-  phone: string | null
-  address: string | null
   /** `null` only if the shop lost its owner (never by our routes). */
   owner: ShopOwner | null
 }

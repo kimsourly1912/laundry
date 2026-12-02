@@ -1,18 +1,17 @@
 <script setup lang="ts">
 /**
- * One shop, as the platform sees it (spec §4 → settings pattern): its details (D44: name, phone,
- * address and currency, what its slips print; the owner can't change them), the owner
- * (reset password, sign out everywhere), suspend or resume. Each change sends the version shown.
- * Activate the published SVG that builds this shop's counter form.
+ * One shop, as the platform sees it (spec §4 → settings pattern): its profile (D56: what its slips
+ * print, filled during setup; the owner keeps it afterwards), the owner (reset password, sign out
+ * everywhere), suspend or resume. Each change sends the version shown. Activate the published SVG
+ * that builds this shop's counter form.
  */
 import type { FormSubmitEvent } from '@nuxt/ui'
 import type { PlatformShopDetail } from '#shared/contracts/platform-shops'
 import { MIN_PASSWORD_LENGTH } from '#shared/contracts/identity'
-import { digitsOnly } from '#shared/contracts/phone'
 import * as v from 'valibot'
-import { CURRENCIES } from '#shared/contracts/shop-settings'
-import type { ShopDetailsForm } from '../schemas/shop-form'
-import { shopDetailsFormSchema, temporaryPasswordFormSchema, toShopDetailsForm, toShopDetailsRequest } from '../schemas/shop-form'
+import type { ShopProfileForm } from '~/features/shop-settings'
+import { emptyShopProfileForm, ShopProfileFields, shopProfileFormSchema, toShopProfileForm, toShopProfileRequest } from '~/features/shop-settings'
+import { temporaryPasswordFormSchema } from '../schemas/shop-form'
 import ActiveSlipTemplateCard from './ActiveSlipTemplateCard.vue'
 import ShopSection from './ShopSection.vue'
 
@@ -24,27 +23,26 @@ const current = computed(() => shop.data.value)
 const missing = computed(() => shop.error.value?.kind === 'not_found')
 
 // --- Details: one form, saved at the version it opened with ---
-const detailsSchema = computed(() => shopDetailsFormSchema(t))
-const detailsState = reactive<ShopDetailsForm>({ name: '', phone: '', address: '', currency: 'KHR' })
+const detailsSchema = computed(() => shopProfileFormSchema(t))
+const detailsState = ref<ShopProfileForm>(emptyShopProfileForm())
 const detailsBaseline = ref('')
 const detailsForm = useTemplateRef('detailsForm')
 useFormErrorRecheck(detailsForm)
 // The form follows the saved shop: when loaded, and after each change (its new version).
 watch(current, (value) => {
   if (!value) return
-  Object.assign(detailsState, toShopDetailsForm(value))
-  detailsBaseline.value = JSON.stringify(detailsState)
+  detailsState.value = toShopProfileForm(value)
+  detailsBaseline.value = JSON.stringify(detailsState.value)
 }, { immediate: true })
-const detailsDirty = computed(() => current.value != null && JSON.stringify(detailsState) !== detailsBaseline.value)
-const saveDetails = useMutation((body: ShopDetailsForm) => apiFetch<PlatformShopDetail>(`/platform/shops/${props.id}`, { method: 'PATCH', body: toShopDetailsRequest(body, current.value!.version) }), {
+const detailsDirty = computed(() => current.value != null && JSON.stringify(detailsState.value) !== detailsBaseline.value)
+const saveDetails = useMutation((body: ShopProfileForm) => apiFetch<PlatformShopDetail>(`/platform/shops/${props.id}`, { method: 'PATCH', body: toShopProfileRequest(body, current.value!.version) }), {
   invalidate: ['platform'],
   success: () => t('platform.shop.details.saved'),
 })
 useUnsavedChanges(() => detailsDirty.value && !saveDetails.pending.value)
-function onSaveDetails(event: FormSubmitEvent<ShopDetailsForm>) {
+function onSaveDetails(event: FormSubmitEvent<ShopProfileForm>) {
   return saveDetails.execute(event.data)
 }
-const currencies = computed(() => CURRENCIES.map(code => ({ label: t(`platform.shop.details.currencies.${code}`), value: code })))
 
 // --- Owner: reset password ---
 const resetSchema = computed(() => v.object({ password: temporaryPasswordFormSchema(t) }))
@@ -169,50 +167,7 @@ const conflict = computed(() => [saveDetails.error.value, setStatus.error.value]
               @submit="onSaveDetails"
               @error="focusFirstError"
             >
-              <UFormField
-                :label="t('platform.newShop.name')"
-                name="name"
-                required
-              >
-                <UInput
-                  v-model="detailsState.name"
-                  class="w-full"
-                />
-              </UFormField>
-              <div class="grid gap-4 sm:grid-cols-2">
-                <UFormField
-                  :label="t('platform.shop.details.phone')"
-                  name="phone"
-                >
-                  <UInput
-                    :model-value="detailsState.phone"
-                    type="tel"
-                    inputmode="numeric"
-                    class="w-full"
-                    @update:model-value="detailsState.phone = digitsOnly(String($event))"
-                  />
-                </UFormField>
-                <UFormField
-                  :label="t('platform.shop.details.currency')"
-                  :help="t('platform.shop.details.currencyHelp')"
-                  name="currency"
-                >
-                  <USelect
-                    v-model="detailsState.currency"
-                    :items="currencies"
-                    class="w-full"
-                  />
-                </UFormField>
-              </div>
-              <UFormField
-                :label="t('platform.shop.details.address')"
-                name="address"
-              >
-                <UInput
-                  v-model="detailsState.address"
-                  class="w-full"
-                />
-              </UFormField>
+              <ShopProfileFields v-model="detailsState" />
               <div
                 v-if="can('shop:update')"
                 class="flex justify-end"

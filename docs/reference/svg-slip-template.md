@@ -11,7 +11,7 @@ The authoring contract has a name, ordered fields and the SVG source. The server
 | Phone | The slip's standard phone column |
 | Money | The slip's standard amount in minor units and the saved shop currency |
 
-Use one binding per owner field. Shop name, number and date are optional system bindings. The owner does not enter them. For example, if the owner field key is shirt_count:
+Use one binding per owner field. The system bindings are optional, at most once each, and the owner never enters them: `shop_name`, `shop_phone`, `shop_phone_2`, `shop_address`, `shop_contact` and `shop_note` from the shop's profile ([D56](../decisions.md#d56-the-owner-keeps-the-shop-profile-and-prices-the-total-is-calculated)), `slip_number` and `slip_date`, and `total_khr` and `total_usd`: the total in each currency, the slip's own as saved and the other at the rate the slip was saved with (nothing without a rate). An empty profile field draws nothing. Their names are reserved: no template field may use them. Draw shop details through these bindings, never as plain text, so a change to the profile needs no new version. For example, if the owner field key is shirt_count:
 
 ~~~svg
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560">
