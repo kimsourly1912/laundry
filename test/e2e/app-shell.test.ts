@@ -75,7 +75,7 @@ describe('the app shell', () => {
     await page.getByRole('link', { name: 'Account' }).click()
     await page.waitForURL(`${host}/account`)
     expect(await tabs.count()).toBe(0)
-    await page.getByRole('button', { name: 'Back', exact: true }).click()
+    await page.getByRole('button', { name: 'Back: Account', exact: true }).click()
     await page.waitForURL(`${host}/platform/more`)
 
     // A shop's home sends the admin back to the platform.

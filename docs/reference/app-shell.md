@@ -63,12 +63,15 @@ const links: ShellLink[] = [
 
 **More** (`<MorePage>`): the area's other pages (`links`) and Account as one list, Appearance (`UColorModeSelect`), the default slot for the area's own sections, and Sign out last. `pages/more.vue` passes the support card; `pages/platform/more.vue` passes nothing.
 
-**Back** (`<BackButton fallback="/parent" />`): every level-2 page puts it in `UDashboardNavbar`'s `#leading` slot, never a hand-written `UButton` with a fixed `to`. It goes to the page it came from in history (filters in the URL survive), otherwise to `fallback`, the parent route.
+**Back** (`<BackButton fallback="/parent" :title="…" />`): every level-2 page puts it in `UDashboardNavbar`'s `#leading` slot, never a hand-written `UButton` with a fixed `to`. It goes to the page it came from in history (filters in the URL survive), otherwise to `fallback`, the parent route; `to` (a task page's fixed parent) always goes there. `title` is the page's title: the arrow and the title are one button named "Back: <title>", wrapped in the page's `h1`, so leave the navbar's own `title` out.
 
 ```vue
-<UDashboardNavbar :toggle="false" :title="t('platform.newShop.title')">
+<UDashboardNavbar :toggle="false">
   <template #leading>
-    <BackButton fallback="/platform/shops" />
+    <BackButton
+      fallback="/platform/shops"
+      :title="t('platform.newShop.title')"
+    />
   </template>
 </UDashboardNavbar>
 ```

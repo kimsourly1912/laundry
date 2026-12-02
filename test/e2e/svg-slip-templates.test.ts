@@ -54,7 +54,7 @@ it('creates a standalone template, corrects the SVG, activates it, and saves a p
   const appValues = admin.getByTestId('app-values')
   await appValues.getByRole('checkbox', { name: 'Shop name', exact: true }).click()
   await appValues.getByRole('checkbox', { name: 'Date', exact: true }).click()
-  await expect.poll(() => appValues.getByRole('checkbox', { name: 'Slip number', exact: true }).getAttribute('aria-checked')).toBe('true')
+  await expect.poll(() => appValues.getByRole('checkbox', { name: 'Slip code', exact: true }).getAttribute('aria-checked')).toBe('true')
   // Nothing to publish yet: the reason is said, and it opens the tab that fixes it.
   const publish = admin.getByRole('button', { name: 'Publish v1', exact: true })
   expect(await publish.isDisabled()).toBe(true)

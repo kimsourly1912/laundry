@@ -37,7 +37,7 @@ describe('shop profile', () => {
       asked.push(dialog.message())
       void dialog.dismiss()
     })
-    await admin.getByRole('button', { name: 'Back', exact: true }).click()
+    await admin.getByRole('button', { name: `Back: ${accounts.settingsOwner.shop}`, exact: true }).click()
     await expect.poll(() => asked).toEqual(['Leave without saving? Your changes will be lost.'])
     // Back goes through history: the router restores the URL once the leave is refused.
     await expect.poll(() => admin.url()).toBe(shopUrl)
@@ -51,7 +51,7 @@ describe('shop profile', () => {
 
     // Saved: leaving asks nothing.
     admin.once('dialog', dialog => asked.push(dialog.message()))
-    await admin.getByRole('button', { name: 'Back', exact: true }).click()
+    await admin.getByRole('button', { name: `Back: ${accounts.settingsOwner.shop}`, exact: true }).click()
     await admin.waitForURL(`${host}/platform/shops`)
     expect(asked).toHaveLength(1)
 
