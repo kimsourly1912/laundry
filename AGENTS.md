@@ -54,4 +54,4 @@ Definition of done for every step:
 - Contracts are in `shared/contracts`; strings in `en.json`.
 - Docs updated: the owning standard or `reference/` page (examples must compile), `data-model.md` for schema changes, `decisions.md` for an architecture choice, `current-state.md` for status.
 
-PRs follow the groups in [plan → Verification](docs/plan.md#5-implementation-and-verification): **one PR per area, one commit per step** (owner's choice). Stop for review after each PR. Never merge, force-push or deploy without the owner asking. Keep this file under 8 KB: universal rules and routing only.
+PRs follow the groups in [plan → Verification](docs/plan.md#5-implementation-and-verification): **a small or medium task is one PR, one commit per step**; only a large one splits into a PR per area (owner's choice, 2026-12-02). Stop for review after each PR. Never merge, force-push or deploy without the owner asking. Keep this file under 8 KB: universal rules and routing only.

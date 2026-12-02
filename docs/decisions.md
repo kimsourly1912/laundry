@@ -728,6 +728,8 @@ Create template opens a new split editor with an unsaved, empty design; a preset
 
 ## D44. The owner fills the slip; the platform owns everything else
 
+**Partly replaced by [D56](#d56-the-owner-keeps-the-shop-profile-and-prices-the-total-is-calculated)** (2026-12-02): the owner sets prices, and the total is calculated.
+
 **Owner, 2026-11-20.** After D39–D43 the owner had jobs a paper-slip shop never had: pricing price keys they didn't choose (D43), and a redesign request form (D39). The Studio had the platform link each field to a price key. A comparison with laundry software elsewhere (CleanCloud, Cents, Indonesian kiloan/satuan cashier apps, Philippine and Thai laundry POS apps) showed the usual model: the shop keeps its own service list, an order is a list of lines, and the receipt is a standard layout. The owner chose **not** to follow it: our shops keep working as they do on paper. **This replaces D39's prices and itemized orders, D39's redesign requests, and D43.**
 
 **Decision.**
@@ -767,6 +769,8 @@ Create template opens a new split editor with an unsaved, empty design; a preset
 - **Keep them required:** a slip without the pickup number can't be matched to its order at the counter. Rejected: that is the platform's call for each shop's slip, and the warning says so.
 
 ## D46. The owner's app has no setup screens; one place to attach a slip
+
+**Partly replaced by [D56](#d56-the-owner-keeps-the-shop-profile-and-prices-the-total-is-calculated)** (2026-12-02): the shop's details and prices are the owner's.
 
 **Owner, 2026-11-20.** A review of the owner and platform screens against D44 found jobs still left over: the owner edited the shop's name, phone, address and currency (all printed on the slip), and kept a customer book; the platform could attach a slip in three places (New shop, the shop's page, the Studio's Shops dialog) besides Publish and assign; the Studio had an editor font picker. **This extends D44.**
 
@@ -911,3 +915,36 @@ The platform defines the owner fields, asks AI to draw SVG with those field keys
 - **Keep 64 KiB and only fix the counting:** still too small for an AI's detailed artwork.
 
 **Consequences.** Tests: the contract and the SVG check refuse more bytes even with fewer characters; the Worker cap per path; an e2e save of a 200 KB Khmer SVG (removing the route's `maxBytes` fails it with `413`). Bound values are assumed not to count toward D1's 100 KB statement limit: checked on staging (current-state).
+
+## D56. The owner keeps the shop profile and prices; the total is calculated
+
+**Owner, 2026-12-02.** At the counter the owner types the total with nothing to work it out from (D44), and a Cambodian shop charges in riel or in dollars. The SVG can show only the shop's name, so a phone or address is drawn into each template's artwork, and changing it means republishing every template. The owner asked to set their own shop details and prices once, have every template use them, and get the total calculated, with the option to override it. **This replaces D44's "manual total" and "the owner sets no prices", and D46's "the shop's details are the platform's".** The platform still owns the template: its layout, fields and labels (D44, D49).
+
+**Decision.**
+- **The shop profile is the owner's.** **More → Shop profile:** name (the shop's one name: printed, and shown to the platform), phone, second phone, address, contact line (Telegram or Facebook), footer note, main currency, exchange rate. `PATCH /api/shop/profile` with `version`, owner statement `shop: ['update']`. The platform keeps `PATCH /api/platform/shops/:shopId` to fill it during setup. Both are audited with the fields that changed.
+- **Profile placeholders in the SVG.** `shop_phone`, `shop_phone_2`, `shop_address`, `shop_contact` and `shop_note` join `shop_name`, `slip_number` and `slip_date` as system placeholders. An empty one draws nothing. **Copy AI prompt** tells the AI to use them and never to draw shop details as text. The slip's copy of the shop (D33) gains the new fields, so an old slip never changes.
+- **Prices are the owner's, by item.** **More → Prices** lists every field on the shop's active version that can be priced: a whole count (per piece), a weight (per kg), a checkbox service (a flat fee per slip). Text, phone and total are not priced. A catalog field's price is stored under its catalog key (`shirt`, `wash_kg`), so it carries across templates and versions; a custom field's under its field key. The owner types amounts only; blank means no price. `PUT /api/shop/prices/:key` with `{ amount, version }` (`version` null for a first price); a key not on the active version answers `404`. Statements: owner `price: ['read', 'write']`, staff `price: ['read']`.
+- **A missing price never blocks the counter.** An unpriced item is left out of the calculated total and the form marks it "No price". (D43 blocked the counter instead.)
+- **Calculated total, manual override.** The form adds count × price, kg × price and ticked services. Total fills itself ("Calculated") until the owner edits it ("Manual", with **Use calculated** to go back). Save sends `amount`, `currency` and `totalSource` (`calculated` | `manual`). The server recalculates from its own prices and the version's fields. For `calculated`, a different result answers `409 PRICES_CHANGED` with the new total, and the form shows it before saving again. For `manual`, the owner's amount stands, and the server's calculation is saved beside it.
+- **Each slip keeps its pricing:** the lines (key, label, quantity, unit, unit price), the calculated amount, the source and the exchange rate used, in one JSON column. A past total stays explainable after prices change.
+- **Currency.** The main currency (`KHR` | `USD`) is the prices' currency. Each slip saves its own currency: Total has a ៛ / $ switch, starting on the main currency. In the other currency, the calculated total is converted at the shop's exchange rate when one is set; without a rate the total is manual only. The rate is optional, whole riel per dollar (e.g. 4,100). The placeholders `total_khr` and `total_usd` print the total in each currency (the converted one only when a rate is set), for slips that show both.
+- **Rounding:** a calculated riel total rounds to the nearest 100 ៛ (half up), a dollar total to the cent. The total is rounded once, never each line.
+- **Changing the main currency** converts nothing. Each price stores its currency, and one in the old currency shows as "No price yet" until the owner types it again.
+- **The platform sees progress, never amounts:** the shop's page shows "Prices: 8 of 12 set" (`GET /api/platform/shops/:shopId/prices` answers `{ needed, set }`), as D43 did.
+- **First use:** until it is done, Today shows a checklist that blocks nothing: add the shop's phone, set prices (n of m).
+
+**Alternatives.**
+- **Keep the manual total (D44):** arithmetic at the counter, and a mistake is lost money.
+- **The platform types prices into the template** (D44's alternative): every price change is a support message and a republish.
+- **Prices by template field key only:** lost when a field is renamed or another template is attached.
+- **Block an unpriced item (D43):** a setup gap stops the counter.
+- **One currency per shop, no per-slip switch:** a shop that quotes washing in riel and dry cleaning in dollars can't record both.
+- **A live exchange rate:** shops use their own rate; an outside one disagrees with the counter.
+- **Owner-defined profile fields (key and value):** no stable placeholder for a template to use; a fixed set covers the slips we have seen.
+
+**Consequences.**
+- Schema: `shop_settings` gains `phone_2`, `contact`, `note` and `exchange_rate` (integer null, riel per dollar). New shop-owned `shop_prices`: `shop_id`, `key`, `unit` (`piece` | `kg` | `flat`), `amount` (minor units), `currency`, `version`, timestamps; UNIQUE `(shop_id, key)`. `orders` gains `currency` (the slip's, backfilled from its shop copy) and `pricing` (JSON null). `data-model.md` changes with each PR.
+- Today groups by `orders.currency`.
+- The shop statements table gains `shop:update` (owner) and `price:read|write`.
+- `SVG_SYSTEM_FIELDS` grows, so the new names become reserved field keys. The migration PR checks that no template uses one as a custom field.
+- Delivered as one PR, one commit per step: profile, prices, calculated total, currency ([plan → Verification](plan.md#5-implementation-and-verification)).
