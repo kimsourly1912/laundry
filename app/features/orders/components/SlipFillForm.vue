@@ -9,7 +9,7 @@
 import type { TotalSource } from '#shared/contracts/orders'
 import type { SlipDesign, SlipShop } from '#shared/contracts/slip-design'
 import { svgTemplateFields } from '#shared/slip/svg-template-design'
-import { slipTotal } from '#shared/slip/total'
+import { slipTotal, unpricedFieldKeys } from '#shared/slip/total'
 import type { FillProblems, SlipFill } from '#shared/slip/values'
 import { fillSections, fillTotals, isCountStep, problemKey } from '~/features/slip-fill'
 import type { FillSection } from '~/features/slip-fill'
@@ -40,6 +40,10 @@ const sections = computed(() => fillSections(props.design))
 const total = computed(() => props.prices
   ? slipTotal({ fields: svgTemplateFields(props.design), prices: props.prices, values: fill.value.values, currency: currency.value, priceCurrency: props.priceCurrency, rate: props.rate })
   : null)
+/** Each entered item without a price is marked "No price" (D56); never without prices (Try it). */
+const unpriced = computed(() => props.prices
+  ? unpricedFieldKeys({ fields: svgTemplateFields(props.design), prices: props.prices, values: fill.value.values })
+  : new Set<string>())
 // A calculated Total follows every change to the counts, the prices and the currency.
 watch([() => total.value?.amount, totalSource], ([amount, source]) => {
   if (source === 'calculated' && amount !== undefined && fill.value.amount !== amount) fill.value = { ...fill.value, amount }
@@ -121,6 +125,7 @@ function layoutOf(section: FillSection) {
           :total="total"
           :total-source="totalSource"
           :currency-switch="Boolean(prices)"
+          :no-price="unpriced.has(step.key)"
           layout="tile"
           plain
           @typed-amount="totalSource = 'manual'"
@@ -144,6 +149,7 @@ function layoutOf(section: FillSection) {
           :total="total"
           :total-source="totalSource"
           :currency-switch="Boolean(prices)"
+          :no-price="unpriced.has(step.key)"
           :layout="step.kind === 'checkbox' ? 'chip' : 'row'"
           plain
           @typed-amount="totalSource = 'manual'"
@@ -167,6 +173,7 @@ function layoutOf(section: FillSection) {
           :total="total"
           :total-source="totalSource"
           :currency-switch="Boolean(prices)"
+          :no-price="unpriced.has(step.key)"
           layout="row"
           plain
           @typed-amount="totalSource = 'manual'"

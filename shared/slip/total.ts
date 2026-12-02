@@ -77,3 +77,24 @@ export function slipTotal(options: TotalOptions): SlipTotal {
   const step = 100 * ROUND_TO[currency]
   return { lines, unpriced, amount: Math.floor((sum + step / 2) / step) * ROUND_TO[currency] }
 }
+
+interface UnpricedFieldsOptions {
+  fields: readonly SvgSlipField[]
+  /** Minor units by item key: the items that have a price. */
+  prices: ReadonlyMap<string, number>
+  values: SlipValues
+}
+
+/**
+ * The fields the counter marks "No price" (D56): each one with a value (a count, a weight, a ticked
+ * service) whose item has no price. Blank, zero and unticked fields are never marked.
+ */
+export function unpricedFieldKeys(options: UnpricedFieldsOptions): Set<string> {
+  const { fields, prices, values } = options
+  const keys = new Set<string>()
+  for (const item of pricedItems(fields)) {
+    if (prices.has(item.key)) continue
+    for (const key of item.fieldKeys) if (hundredths(values[key])) keys.add(key)
+  }
+  return keys
+}

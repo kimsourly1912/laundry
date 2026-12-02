@@ -225,7 +225,13 @@
     "rateLeading": "$1 =",
     "ratePlaceholder": "4,100",
     "rateHelp": "Optional. With a rate, a slip in the other currency is worked out too, and a slip can show its total in both.",
-    "rateInvalid": "Whole riel from {min} to {max}"
+    "rateInvalid": "Whole riel from {min} to {max}",
+    "setup": {
+      "title": "Before your first slip",
+      "phone": "Add your shop phone",
+      "prices": "Set prices ({set} of {needed})",
+      "done": "Done"
+    }
   },
   "prices": {
     "title": "Prices",
@@ -289,6 +295,7 @@
       "manual": "Typed by you",
       "useCalculated": "Use calculated: {amount}",
       "unpriced": "Not counted, no price: {items}",
+      "noPrice": "No price",
       "pricesUpdated": "Prices changed. Check the new total and preview again.",
       "currency": "Currency of this slip"
     },

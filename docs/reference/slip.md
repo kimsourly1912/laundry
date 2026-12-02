@@ -59,6 +59,7 @@ total.amount // 9800: 3,750 + 6,000, rounded to the nearest 100 ៛
 
 - `pricedItems(fields)`: a whole count per piece, a weight per kg, a checkbox flat; never text, phone or total. Keyed by the field's `catalogKey`, or its own key, once per key.
 - `slipTotal({ fields, prices, values, currency, priceCurrency?, rate? })`: prices are in `priceCurrency` (the shop's main one), the total in `currency` (the slip's), converted at `rate` before rounding (no total without one); `lines` (what was priced), `unpriced` (entered with no price: left out) and `amount`, rounded once (riel to 100 ៛ half up, dollars to the cent; worked in hundredths, so no floating-point drift). `null` when nothing priced was entered.
+- `unpricedFieldKeys({ fields, prices, values })`: the field keys the counter marks "No price": each count, weight or ticked service with a value whose item (catalog key, or its own key) has no price. Blank, zero and unticked fields are never in it.
 
 Riel and dollars (`shared/slip/currency.ts`): `convertMinor(amount, { from, to, rate })`, `roundMinor(amount, currency)` and `totalIn(currency, { amount, currency, rate })`, which draws `total_khr` and `total_usd`.
 

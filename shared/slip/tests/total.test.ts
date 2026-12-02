@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SvgSlipField } from '#shared/contracts/svg-slip-template'
-import { slipTotal } from '../total'
+import { slipTotal, unpricedFieldKeys } from '../total'
 
 const fields: SvgSlipField[] = [
   { key: 'wash_kg', label: 'Wash', type: 'weight', required: false, catalogKey: 'wash_kg' },
@@ -50,5 +50,28 @@ describe('slipTotal (D56)', () => {
   it('no calculated total in the other currency without a rate; the lines still show what was priced', () => {
     const result = slipTotal({ fields, prices: new Map([['shirt', 2000]]), values: { shirt_count: 1 }, currency: 'USD', priceCurrency: 'KHR' })
     expect(result).toMatchObject({ amount: null, lines: [{ key: 'shirt', unitPrice: 2000 }] })
+  })
+})
+
+describe('unpricedFieldKeys (D56)', () => {
+  const unpriced = (values: Record<string, number | boolean | string>, prices: Record<string, number>, list = fields) =>
+    [...unpricedFieldKeys({ fields: list, prices: new Map(Object.entries(prices)), values })]
+
+  it('marks each entered count, weight and ticked service without a price, by its field key', () => {
+    expect(unpriced({ wash_kg: 1.5, shirt_count: 2, rug: 1, express: true, note: 'x' }, { wash_kg: 1500 })).toEqual(['shirt_count', 'rug', 'express'])
+  })
+
+  it('never marks a blank, zero or unticked field, a priced one, or text', () => {
+    expect(unpriced({ shirt_count: 0, express: false, note: 'x' }, {})).toEqual([])
+    expect(unpriced({ shirt_count: 2, express: true }, { shirt: 2000, express: 5000 })).toEqual([])
+  })
+
+  it('looks a catalog field up by its catalog key; two fields of one item are marked by their own values', () => {
+    const shared: SvgSlipField[] = [
+      { key: 'shirt_a', label: 'Shirt', type: 'whole_number', required: false, catalogKey: 'shirt' },
+      { key: 'shirt_b', label: 'Shirt (back)', type: 'whole_number', required: false, catalogKey: 'shirt' },
+    ]
+    expect(unpriced({ shirt_a: 1 }, { shirt_a: 1000 }, shared)).toEqual(['shirt_a'])
+    expect(unpriced({ shirt_a: 1 }, { shirt: 1000 }, shared)).toEqual([])
   })
 })

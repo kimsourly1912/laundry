@@ -62,6 +62,13 @@ it('the owner prices the slip\'s items; blank is no price; the platform sees the
   const list = await (await owner.request.get(`${host}/api/shop/prices`)).json()
   expect(list.items.map((item: { key: string, amount: number | null }) => [item.key, item.amount])).toEqual([['wash_kg', 1500], ['shirt', 2000], ['express', null]])
 
+  // Today's first-use checklist: the phone first, then prices n of m. It blocks nothing.
+  await owner.goto(`${host}/today`)
+  const checklist = owner.getByTestId('setup-checklist')
+  await expect.poll(() => checklist.getByRole('listitem').allTextContents()).toEqual(['Add your shop phone', 'Set prices (2 of 3)'])
+  expect(await checklist.getByRole('link', { name: 'Add your shop phone' }).getAttribute('href')).toBe('/shop-profile')
+  expect(await checklist.getByRole('link', { name: 'Set prices (2 of 3)' }).getAttribute('href')).toBe('/prices')
+
   // The platform: a count on the shop's page, and no amounts from its API.
   await admin.getByRole('link', { name: accounts.pricesOwner.shop }).click()
   await admin.waitForURL(/\/platform\/shops\/[^/]+$/)
@@ -78,8 +85,13 @@ it('the owner prices the slip\'s items; blank is no price; the platform sees the
   await owner.getByTestId('field-shirt_count').fill('3')
   await expect.poll(() => amount.inputValue()).toBe('9800') // 3,750 + 6,000 = 9,750
   expect(await total.getByText('Calculated').count()).toBe(1)
+  // Only an entered item without a price is marked: Express once ticked, never the priced counts.
+  const express = owner.locator('[data-field="express"]')
+  expect(await express.getByText('No price').count()).toBe(0)
   await owner.getByRole('button', { name: 'Express' }).click()
   await expect.poll(() => total.getByText('Not counted, no price: Express').count()).toBe(1)
+  expect(await express.getByText('No price', { exact: true }).count()).toBe(1)
+  expect(await owner.getByTestId('slip-form').getByText('No price', { exact: true }).count()).toBe(1)
   await amount.fill('9000')
   await expect.poll(() => total.getByText('Typed by you').count()).toBe(1)
   await owner.getByTestId('use-calculated').click()
@@ -104,9 +116,14 @@ it('the owner prices the slip\'s items; blank is no price; the platform sees the
   await expect.poll(() => amount.inputValue()).toBe('9800')
 
   await owner.goto(`${host}/shop-profile`)
+  await owner.getByTestId('shop-profile').getByLabel('Phone', { exact: true }).fill('012 345 678')
   await owner.getByTestId('shop-profile').getByLabel('Exchange rate').fill('4,000')
   await owner.getByRole('button', { name: 'Save changes' }).click()
   await expect.poll(() => owner.getByText('Shop profile saved.').count()).toBeGreaterThan(0)
+
+  // The phone is ticked; prices still wait for Express.
+  await owner.goto(`${host}/today`)
+  await expect.poll(() => checklist.getByRole('listitem').allTextContents()).toEqual(['Add your shop phoneDone', 'Set prices (2 of 3)'])
 
   await owner.goto(`${host}/`)
   await owner.getByTestId('field-wash_kg').fill('2.5')
@@ -120,4 +137,20 @@ it('the owner prices the slip\'s items; blank is no price; the platform sees the
   expect(dollars).toMatchObject({ amount: 244, currency: 'USD', shop: { currency: 'USD', exchangeRate: 4000 }, pricing: { calculated: 244, priceCurrency: 'KHR', rate: 4000 } })
   const today = await (await owner.request.get(`${host}/api/shop/orders/today`)).json()
   expect(today.charges).toEqual(expect.arrayContaining([{ currency: 'KHR', amount: 9800 }, { currency: 'USD', amount: 244 }]))
+
+  // The last price: the checklist goes away, and a ticked Express is counted, not marked.
+  await owner.goto(`${host}/prices`)
+  await prices.getByLabel('Express').fill('5000')
+  await owner.getByRole('button', { name: 'Save changes' }).click()
+  await expect.poll(() => owner.getByText('Prices saved.').count()).toBeGreaterThan(0)
+  // Gone, not still loading: both reads it needs have answered.
+  const loaded = Promise.all(['/api/shop/prices', '/api/shop/settings'].map(path => owner.waitForResponse(response => new URL(response.url()).pathname === path)))
+  await owner.goto(`${host}/today`)
+  await loaded
+  await expect.poll(() => owner.getByText('Slips saved').count()).toBe(1)
+  expect(await checklist.count()).toBe(0)
+  await owner.goto(`${host}/`)
+  await owner.getByRole('button', { name: 'Express' }).click()
+  await expect.poll(() => amount.inputValue()).toBe('5000')
+  expect(await owner.getByTestId('slip-form').getByText('No price', { exact: true }).count()).toBe(0)
 })

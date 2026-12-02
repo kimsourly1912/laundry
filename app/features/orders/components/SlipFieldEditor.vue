@@ -22,6 +22,8 @@ const props = defineProps<{
   currency: SlipShop['currency']
   /** Total offers ៛ / $ (D56): the slip's own currency, the shop's main one to start with. */
   currencySwitch?: boolean
+  /** The field has a value but its item has no price (D56): left out of the total, marked "No price". */
+  noPrice?: boolean
   /** Problems to show (empty until the owner tries to save). */
   problems: FillProblems
   /** The server's own words for a field it refused, by the same keys. */
@@ -112,6 +114,7 @@ const calculatedOffer = computed(() => {
   const amount = props.total?.amount
   return props.totalSource === 'manual' && amount != null && amount !== fill.value.amount ? formatMoney(amount, props.currency) : undefined
 })
+const noPriceText = computed(() => (props.noPrice ? t('orders.total.noPrice') : undefined))
 const unpricedText = computed(() => props.total?.unpriced.length ? t('orders.total.unpriced', { items: props.total.unpriced.map(item => item.label).join(', ') }) : undefined)
 
 async function focusField() {
@@ -142,6 +145,7 @@ defineExpose({ focusField })
       >
         <UFormField
           :label="labelOf(step)"
+          :hint="noPriceText"
           :required="isRequired(step)"
           :error="errorOf(step)"
           :ui="{ label: 'font-medium wrap-anywhere', container: 'mt-1.5', error: 'text-xs' }"
@@ -162,6 +166,7 @@ defineExpose({ focusField })
       <UFormField
         v-else-if="step.kind === 'number' && step.element.type === 'number'"
         :label="labelOf(step)"
+        :hint="noPriceText"
         :required="isRequired(step)"
         :error="errorOf(step)"
         orientation="horizontal"
@@ -189,6 +194,12 @@ defineExpose({ focusField })
           :data-testid="`field-${step.key}`"
           @click="setValue(step.key, fill.values[step.key] !== true)"
         />
+        <p
+          v-if="noPriceText"
+          class="mt-1 text-xs text-muted"
+        >
+          {{ noPriceText }}
+        </p>
         <p
           v-if="errorOf(step)"
           class="mt-1 text-xs text-error"
@@ -220,6 +231,7 @@ defineExpose({ focusField })
         <UCheckbox
           :model-value="fill.values[step.key] === true"
           :label="labelOf(step)"
+          :description="noPriceText"
           :required="isRequired(step)"
           variant="card"
           :data-testid="`field-${step.key}`"
