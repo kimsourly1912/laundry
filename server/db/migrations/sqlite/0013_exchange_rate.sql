@@ -1,0 +1,1 @@
+ALTER TABLE `shop_settings` ADD `exchange_rate` integer;

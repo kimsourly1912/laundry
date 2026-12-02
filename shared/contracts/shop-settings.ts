@@ -15,6 +15,9 @@ export const SHOP_PHONE_MAX = 30
 export const SHOP_ADDRESS_MAX = 200
 export const SHOP_CONTACT_MAX = 100
 export const SHOP_NOTE_MAX = 200
+/** Whole riel per dollar (D56): a counter's posted rate is around 4,000. */
+export const EXCHANGE_RATE_MIN = 1000
+export const EXCHANGE_RATE_MAX = 10000
 
 /** A phone number as shown to customers: digits only. */
 const shopPhoneSchema = v.pipe(optionalTextSchema(SHOP_PHONE_MAX), v.check(phone => phone === null || /^\d+$/.test(phone), 'Digits only'))
@@ -31,6 +34,11 @@ export const shopProfileEntries = {
   note: optionalTextSchema(SHOP_NOTE_MAX),
   /** Slips keep a copy of it (D33), so it may change at any time. */
   currency: v.picklist(CURRENCIES),
+  /**
+   * The shop's own rate, whole riel per dollar; `null`: none. With one, a slip in the other currency
+   * is calculated too, and a slip can print its total in both (D56).
+   */
+  exchangeRate: v.nullable(v.pipe(v.number(), v.integer('Whole riel'), v.minValue(EXCHANGE_RATE_MIN, `From ${EXCHANGE_RATE_MIN}`), v.maxValue(EXCHANGE_RATE_MAX, `Up to ${EXCHANGE_RATE_MAX}`))),
 }
 
 /** `PATCH /api/shop/settings`: the owner's profile, all of it, at the version read. */

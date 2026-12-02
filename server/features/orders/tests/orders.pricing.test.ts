@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import * as v from 'valibot'
 import type { CreateOrderInput } from '#shared/contracts/orders'
 import { createOrderSchema } from '#shared/contracts/orders'
-import { createOrder } from '#server/features/orders'
+import { createOrder, todaySlips } from '#server/features/orders'
 import { savePrices } from '#server/features/prices'
 import { orders } from '#server/features/orders/orders.schema'
 import { shopSettings } from '#server/features/shops/shops.schema'
@@ -70,6 +70,8 @@ describe('createOrder with the shop\'s prices', () => {
         { key: 'wash', label: 'Wash + iron', unit: 'flat', quantity: 1, unitPrice: 5000 },
       ],
       unpriced: [],
+      priceCurrency: 'KHR',
+      rate: null,
     })
   })
 
@@ -138,5 +140,24 @@ describe('createOrder with the shop\'s prices', () => {
     await priced(a)
     const { order } = await save(a, { amount: null })
     expect(order.pricing).toBeNull()
+  })
+
+  it('a dollar slip in a riel shop: converted at the shop\x27s rate, kept in its copy, added up apart', async () => {
+    const a = await shop('Shop A')
+    await priced(a)
+    await db.update(shopSettings).set({ exchangeRate: 4000 }).where(eq(shopSettings.shopId, a.actor.shopId))
+    const { order } = await save(a, { currency: 'USD', amount: 300 }) // 12,000 ៛ at 4,000 = $3.00
+    expect(order).toMatchObject({ currency: 'USD', amount: 300, shop: { currency: 'USD', exchangeRate: 4000 }, pricing: { calculated: 300, priceCurrency: 'KHR', rate: 4000 } })
+    expect(await refusal(save(a, { currency: 'USD', amount: 12000 }))).toBe('409 PRICES_CHANGED')
+    await save(a, { amount: 12000 })
+    expect((await todaySlips(db, a.actor, NOW)).charges).toEqual(expect.arrayContaining([{ currency: 'KHR', amount: 12000 }, { currency: 'USD', amount: 300 }]))
+  })
+
+  it('no rate: a slip in the other currency has no calculated total, and a typed one is kept', async () => {
+    const a = await shop('Shop A')
+    await priced(a)
+    expect(await refusal(save(a, { currency: 'USD', amount: 300 }))).toBe('409 PRICES_CHANGED')
+    const { order } = await save(a, { currency: 'USD', amount: 250, totalSource: 'manual' })
+    expect(order).toMatchObject({ currency: 'USD', amount: 250, pricing: { source: 'manual', calculated: null, rate: null } })
   })
 })

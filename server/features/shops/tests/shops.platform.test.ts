@@ -35,7 +35,7 @@ function input(overrides: Partial<CreateShopInput> & { username?: string } = {})
 
 /** The shop's details as the platform's form sends them: unchanged but for what's given. */
 function details(change: Pick<UpdateShopInput, 'version' | 'name'> & Partial<UpdateShopInput>): UpdateShopInput {
-  return { phone: null, phone2: null, address: null, contact: null, note: null, currency: 'KHR', ...change }
+  return { phone: null, phone2: null, address: null, contact: null, note: null, currency: 'KHR', exchangeRate: null, ...change }
 }
 
 function refusal(promise: Promise<unknown>) {
@@ -162,7 +162,7 @@ describe('updateShop', () => {
     const saved = await updateShop(db, actor, a.id, details({ version: 1, name: a.name, phone: '012345678', address: 'St 271, Phnom Penh', note: 'Kept 30 days', currency: 'USD' }))
     expect(saved).toMatchObject({ name: a.name, phone: '012345678', note: 'Kept 30 days', address: 'St 271, Phnom Penh', currency: 'USD', version: 2 })
     const owner = await authorizeShop({ db, user: await sessionUserOf(a.owner!.id), permissions: { shop: ['read'] } })
-    expect(await getSettings(db, owner)).toEqual({ name: a.name, phone: '012345678', phone2: null, address: 'St 271, Phnom Penh', contact: null, note: 'Kept 30 days', currency: 'USD', version: 2 })
+    expect(await getSettings(db, owner)).toEqual({ name: a.name, phone: '012345678', phone2: null, address: 'St 271, Phnom Penh', contact: null, note: 'Kept 30 days', currency: 'USD', exchangeRate: null, version: 2 })
     expect(await getShop(db, b.id)).toMatchObject({ phone: null, address: null, currency: 'KHR', version: 1 })
     expect((await auditOf(a.id)).at(-1)?.data).toEqual({ fields: ['phone', 'address', 'note', 'currency'] })
     // The currency may change back at any time: orders keep a copy (D33).

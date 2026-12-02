@@ -91,4 +91,24 @@ const currencies = computed(() => CURRENCIES.map(code => ({ label: t(`shopProfil
       class="w-full sm:w-64"
     />
   </UFormField>
+  <UFormField
+    :label="t('shopProfile.rate')"
+    :help="t('shopProfile.rateHelp')"
+    name="exchangeRate"
+  >
+    <UInput
+      v-model="profile.exchangeRate"
+      inputmode="numeric"
+      :placeholder="t('shopProfile.ratePlaceholder')"
+      autocomplete="off"
+      class="w-full tabular-nums sm:w-64"
+    >
+      <template #leading>
+        <span class="text-muted">{{ t('shopProfile.rateLeading') }}</span>
+      </template>
+      <template #trailing>
+        <span class="text-muted">៛</span>
+      </template>
+    </UInput>
+  </UFormField>
 </template>

@@ -92,6 +92,13 @@
       "when": 1796180035125,
       "tag": "0012_order_pricing",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796180785869,
+      "tag": "0013_exchange_rate",
+      "breakpoints": true
     }
   ]
 }

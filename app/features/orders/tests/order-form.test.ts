@@ -23,6 +23,12 @@ describe('toCreateRequest', () => {
     expect(toCreateRequest({ fill: { values: { shirt: 2, name: '' }, phone: ' 012345678 ', amount: 7000, paid: false }, template: filled, totalSource: 'calculated' }))
       .toEqual({ templateVersionId: 'a-v1', values: { shirt: 2 }, phone: '012345678', amount: 7000, totalSource: 'calculated' })
   })
+
+  it('names the slip\'s currency when the owner chose one (D56)', () => {
+    const filled = { ...template('a'), design: design([createElement('number', { id: 'shirt' }, { label })]) }
+    expect(toCreateRequest({ fill: { values: { shirt: 1 }, phone: '', amount: 250, paid: false }, template: filled, totalSource: 'manual', currency: 'USD' }))
+      .toMatchObject({ amount: 250, currency: 'USD' })
+  })
 })
 
 describe('serverProblems', () => {

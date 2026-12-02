@@ -58,7 +58,9 @@ total.amount // 9800: 3,750 + 6,000, rounded to the nearest 100 ៛
 ```
 
 - `pricedItems(fields)`: a whole count per piece, a weight per kg, a checkbox flat; never text, phone or total. Keyed by the field's `catalogKey`, or its own key, once per key.
-- `slipTotal({ fields, prices, values, currency })`: `lines` (what was priced), `unpriced` (entered with no price: left out) and `amount`, rounded once (riel to 100 ៛ half up, dollars to the cent; worked in hundredths, so no floating-point drift). `null` when nothing priced was entered.
+- `slipTotal({ fields, prices, values, currency, priceCurrency?, rate? })`: prices are in `priceCurrency` (the shop's main one), the total in `currency` (the slip's), converted at `rate` before rounding (no total without one); `lines` (what was priced), `unpriced` (entered with no price: left out) and `amount`, rounded once (riel to 100 ៛ half up, dollars to the cent; worked in hundredths, so no floating-point drift). `null` when nothing priced was entered.
+
+Riel and dollars (`shared/slip/currency.ts`): `convertMinor(amount, { from, to, rate })`, `roundMinor(amount, currency)` and `totalIn(currency, { amount, currency, rate })`, which draws `total_khr` and `total_usd`.
 
 ## Rendering on the server (`server/features/templates/templates.render.ts`)
 
@@ -82,6 +84,6 @@ const key = intakeFieldId(shirt) // 'shirt_count'
 ## Tests
 
 - `shared/slip/tests/native-svg.test.ts`: what the SVG may contain, each issue, and the filled drawing.
-- `shared/slip/tests/pricing.test.ts`, `shared/slip/tests/total.test.ts`: what is priced, and the total's rounding.
+- `shared/slip/tests/pricing.test.ts`, `shared/slip/tests/total.test.ts`, `shared/slip/tests/currency.test.ts`: what is priced, the total's rounding and conversion.
 - `shared/slip/tests/text.test.ts`: fontkit shapes like HarfBuzz (harfbuzzjs) on Khmer and mixed lines, regular and bold. Fails on a fontkit or font upgrade that breaks Khmer.
 - `server/features/templates/tests/templates.workers.test.ts`: the renderer starts and draws a Khmer slip under the Workers rule (no WebAssembly compiled at run time), and refuses a pre-cutover design.

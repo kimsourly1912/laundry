@@ -27,7 +27,7 @@ async function twoOwners() {
 }
 
 const profile = (change: Partial<UpdateShopSettingsInput> = {}): UpdateShopSettingsInput =>
-  ({ version: 1, name: 'Shop A', phone: '012345678', phone2: '098765432', address: 'St 271', contact: '@shopa', note: 'Kept 30 days', currency: 'USD', ...change })
+  ({ version: 1, name: 'Shop A', phone: '012345678', phone2: '098765432', address: 'St 271', contact: '@shopa', note: 'Kept 30 days', currency: 'USD', exchangeRate: 4100, ...change })
 
 function refusal(promise: Promise<unknown>) {
   return promise.then(() => 'allowed', (error: { statusCode?: number, data?: { code?: string }, message?: string }) =>
@@ -39,7 +39,7 @@ const auditOf = (actor: ShopActor) => db.select().from(auditEvents).where(and(eq
 describe('getSettings', () => {
   it('reads the actor\'s own shop, with its defaults', async () => {
     const { a, b } = await twoOwners()
-    expect(await getSettings(db, a)).toEqual({ name: 'Shop A', phone: null, phone2: null, address: null, contact: null, note: null, currency: 'KHR', version: 1 })
+    expect(await getSettings(db, a)).toEqual({ name: 'Shop A', phone: null, phone2: null, address: null, contact: null, note: null, currency: 'KHR', exchangeRate: null, version: 1 })
     expect((await getSettings(db, b)).name).toBe('Shop B')
   })
 })
@@ -52,7 +52,7 @@ describe('updateSettings (the owner keeps the profile, D56)', () => {
     // The shop's one name is the organization's: the platform's list shows it too.
     expect((await db.select({ name: organization.name }).from(organization).where(eq(organization.id, a.shopId)))[0]?.name).toBe('Shop A Riverside')
     expect(await getSettings(db, b)).toMatchObject({ name: 'Shop B', phone: null, note: null, currency: 'KHR', version: 1 })
-    expect(await auditOf(a)).toMatchObject([{ shopId: a.shopId, actorUserId: a.userId, targetType: 'shop', targetId: a.shopId, data: { fields: ['name', 'phone', 'phone2', 'address', 'contact', 'note', 'currency'] } }])
+    expect(await auditOf(a)).toMatchObject([{ shopId: a.shopId, actorUserId: a.userId, targetType: 'shop', targetId: a.shopId, data: { fields: ['name', 'phone', 'phone2', 'address', 'contact', 'note', 'currency', 'exchangeRate'] } }])
     expect(await auditOf(b)).toEqual([])
   })
 
@@ -98,6 +98,6 @@ describe('updateSettings (the owner keeps the profile, D56)', () => {
     const { a } = await twoOwners()
     await updateSettings(db, a, profile())
     const copy = await shopCopy(db, a.shopId)
-    expect(copy).toEqual({ name: 'Shop A', phone: '012345678', phone2: '098765432', address: 'St 271', contact: '@shopa', note: 'Kept 30 days', currency: 'USD', logoImageId: null })
+    expect(copy).toEqual({ name: 'Shop A', phone: '012345678', phone2: '098765432', address: 'St 271', contact: '@shopa', note: 'Kept 30 days', currency: 'USD', exchangeRate: 4100, logoImageId: null })
   })
 })

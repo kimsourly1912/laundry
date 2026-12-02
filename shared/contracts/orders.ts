@@ -1,5 +1,7 @@
 import * as v from 'valibot'
 import type { PriceUnit } from './prices'
+import { CURRENCIES } from './shop-settings'
+import type { Currency } from './shop-settings'
 import { idSchema, optionalParam, pageQuerySchema, versionSchema } from './common'
 import { keySchema, MAX_ELEMENTS, MAX_GROUPS, TEXT_FIELD_MAX } from './slip-design'
 import type { SlipDesign, SlipShop } from './slip-design'
@@ -29,11 +31,6 @@ const slipValueSchema = v.union([
   v.boolean(),
 ])
 
-/**
- * `POST /api/shop/orders` with an `Idempotency-Key` header. `templateVersionId` is the version the
- * owner filled: the server accepts it only while it is the shop's activated version (409
- * `TEMPLATE_CHANGED` otherwise), so a value is never stored against a version the owner didn't see.
- */
 export const TOTAL_SOURCES = ['calculated', 'manual'] as const
 export type TotalSource = typeof TOTAL_SOURCES[number]
 
@@ -44,13 +41,23 @@ export type TotalSource = typeof TOTAL_SOURCES[number]
  */
 export interface OrderPricing {
   source: TotalSource
-  /** Minor units of the slip's currency; `null` when nothing priced was entered. */
+  /** Minor units of the slip's currency; `null` when nothing priced was entered, or no rate converts it. */
   calculated: number | null
+  /** Unit prices in `priceCurrency`. */
   lines: { key: string, label: string, unit: PriceUnit, quantity: number, unitPrice: number }[]
   /** Entered items with no price: left out of `calculated`. */
   unpriced: { key: string, label: string }[]
+  /** The shop's main currency when saved: what the prices were in. */
+  priceCurrency: Currency
+  /** Riel per dollar used to convert, when the slip is in the other currency; else `null`. */
+  rate: number | null
 }
 
+/**
+ * `POST /api/shop/orders` with an `Idempotency-Key` header. `templateVersionId` is the version the
+ * owner filled: the server accepts it only while it is the shop's activated version (409
+ * `TEMPLATE_CHANGED` otherwise), so a value is never stored against a version the owner didn't see.
+ */
 export const createOrderSchema = v.strictObject({
   templateVersionId: idSchema,
   replaces: v.optional(v.strictObject({ id: idSchema, version: versionSchema })),
@@ -60,8 +67,10 @@ export const createOrderSchema = v.strictObject({
   ),
   /** Digits only (`012345678`), stored as typed. Empty when the slip has none. */
   phone: v.pipe(v.string(), v.trim(), v.maxLength(30, 'At most 30 characters')),
-  /** Minor units of the shop's currency; `null` when empty. */
+  /** Minor units of the slip's currency; `null` when empty. */
   amount: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(AMOUNT_MAX))),
+  /** The slip's currency (D56): the shop's main one when not given. */
+  currency: v.optional(v.picklist(CURRENCIES)),
   /**
    * Where `amount` came from (D56): `calculated` from the shop's prices (the server works it out
    * again: 409 `PRICES_CHANGED` when it differs), or `manual`, typed by the owner and kept as typed.

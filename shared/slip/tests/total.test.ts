@@ -39,4 +39,16 @@ describe('slipTotal (D56)', () => {
     expect(total({}, { shirt: 2000 }).amount).toBeNull()
     expect(total({ rug: 2 }, {})).toMatchObject({ amount: null, unpriced: [{ key: 'rug' }] })
   })
+
+  it('a slip in the other currency converts the sum at the rate, then rounds once', () => {
+    const values = { wash_kg: 2.5, shirt_count: 3 } // 9,750 ៛
+    const prices = new Map([['wash_kg', 1500], ['shirt', 2000]])
+    expect(slipTotal({ fields, prices, values, currency: 'USD', priceCurrency: 'KHR', rate: 4100 }).amount).toBe(238) // $2.378… → $2.38
+    expect(slipTotal({ fields, prices: new Map([['shirt', 150]]), values: { shirt_count: 3 }, currency: 'KHR', priceCurrency: 'USD', rate: 4100 }).amount).toBe(18500) // $4.50 = 18,450 ៛
+  })
+
+  it('no calculated total in the other currency without a rate; the lines still show what was priced', () => {
+    const result = slipTotal({ fields, prices: new Map([['shirt', 2000]]), values: { shirt_count: 1 }, currency: 'USD', priceCurrency: 'KHR' })
+    expect(result).toMatchObject({ amount: null, lines: [{ key: 'shirt', unitPrice: 2000 }] })
+  })
 })

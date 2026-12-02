@@ -17,25 +17,39 @@ import SlipFieldEditor from './SlipFieldEditor.vue'
 
 const props = defineProps<{
   design: SlipDesign
-  currency: SlipShop['currency']
   /** Problems to show (empty until the owner tries to save). */
   problems: FillProblems
   serverErrors: Record<string, string>
-  /** The shop's prices by item key, in `currency` (D56). Without them, Total is typed only. */
+  /**
+   * The shop's prices by item key, in `priceCurrency` (D56). Without them, Total is typed only and
+   * the slip stays in `currency`.
+   */
   prices?: ReadonlyMap<string, number>
+  priceCurrency?: SlipShop['currency']
+  /** Whole riel per dollar: a slip in the other currency is calculated at it. */
+  rate?: number | null
 }>()
 const fill = defineModel<SlipFill>({ required: true })
+/** The slip's currency: the owner can switch it on Total when there are prices (D56). */
+const currency = defineModel<SlipShop['currency']>('currency', { required: true })
 /** `calculated` while Total follows the prices; `manual` once the owner types over it. */
 const totalSource = defineModel<TotalSource>('totalSource', { default: 'manual' })
 const { t } = useI18n()
 const sections = computed(() => fillSections(props.design))
 
-const total = computed(() => props.prices ? slipTotal({ fields: svgTemplateFields(props.design), prices: props.prices, values: fill.value.values, currency: props.currency }) : null)
-// A calculated Total follows every change to the counts and the prices.
+const total = computed(() => props.prices
+  ? slipTotal({ fields: svgTemplateFields(props.design), prices: props.prices, values: fill.value.values, currency: currency.value, priceCurrency: props.priceCurrency, rate: props.rate })
+  : null)
+// A calculated Total follows every change to the counts, the prices and the currency.
 watch([() => total.value?.amount, totalSource], ([amount, source]) => {
   if (source === 'calculated' && amount !== undefined && fill.value.amount !== amount) fill.value = { ...fill.value, amount }
 }, { immediate: true })
 function useCalculated() {
+  totalSource.value = 'calculated'
+}
+/** A typed amount means nothing in the other currency: Total is calculated again (blank without a rate). */
+function switchCurrency(code: SlipShop['currency']) {
+  currency.value = code
   totalSource.value = 'calculated'
 }
 
@@ -106,10 +120,12 @@ function layoutOf(section: FillSection) {
           :server-errors="serverErrors"
           :total="total"
           :total-source="totalSource"
+          :currency-switch="Boolean(prices)"
           layout="tile"
           plain
           @typed-amount="totalSource = 'manual'"
           @use-calculated="useCalculated"
+          @switch-currency="switchCurrency"
         />
       </div>
       <div
@@ -127,10 +143,12 @@ function layoutOf(section: FillSection) {
           :server-errors="serverErrors"
           :total="total"
           :total-source="totalSource"
+          :currency-switch="Boolean(prices)"
           :layout="step.kind === 'checkbox' ? 'chip' : 'row'"
           plain
           @typed-amount="totalSource = 'manual'"
           @use-calculated="useCalculated"
+          @switch-currency="switchCurrency"
         />
       </div>
       <div
@@ -148,10 +166,12 @@ function layoutOf(section: FillSection) {
           :server-errors="serverErrors"
           :total="total"
           :total-source="totalSource"
+          :currency-switch="Boolean(prices)"
           layout="row"
           plain
           @typed-amount="totalSource = 'manual'"
           @use-calculated="useCalculated"
+          @switch-currency="switchCurrency"
         />
       </div>
     </section>

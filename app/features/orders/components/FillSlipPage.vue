@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { OrderDetail, TotalSource } from '#shared/contracts/orders'
+import type { Currency } from '#shared/contracts/shop-settings'
 import { drawNativeSvg, inspectNativeSvg } from '#shared/slip/native-svg'
 import { svgTemplateFields } from '#shared/slip/svg-template-design'
 import type { SlipFill } from '#shared/slip/values'
@@ -47,6 +48,14 @@ const prices = computed(() => {
   return new Map(list.items.flatMap(item => item.amount === null ? [] : [[item.key, item.amount] as const]))
 })
 const pricesUpdated = ref(false)
+/** The slip's currency (D56): the shop's main one until the owner switches it on Total. */
+const chosenCurrency = ref<Currency>()
+const slipCurrency = computed<Currency>({
+  get: () => chosenCurrency.value ?? settings.data.value?.currency ?? 'KHR',
+  set: (currency) => {
+    chosenCurrency.value = currency
+  },
+})
 /** "6 pcs · 3.5 kg" in the action bar, once something is counted. */
 const summary = computed(() => {
   const { pieces, kg } = fillTotals(steps.value, fill.value)
@@ -66,7 +75,7 @@ const copiedOriginal = ref(false)
 const shop = computed(() => {
   const value = settings.data.value
   // The whole profile (D56), as the saved slip's copy will have it.
-  return value && { name: value.name, phone: value.phone, phone2: value.phone2, address: value.address, contact: value.contact, note: value.note, logoImageId: null, currency: value.currency }
+  return value && { name: value.name, phone: value.phone, phone2: value.phone2, address: value.address, contact: value.contact, note: value.note, exchangeRate: value.exchangeRate, logoImageId: null, currency: slipCurrency.value }
 })
 const draft = computed(() => shop.value && fillData(fill.value, { shop: shop.value, date: shopToday() }))
 
@@ -88,9 +97,11 @@ watch([original.data, template, settings.data], ([savedSlip, current, shopSettin
   fill.value = carryFill({
     values: savedSlip.values,
     phone: savedSlip.phone ?? '',
-    amount: savedSlip.shop.currency === shopSettings.currency ? savedSlip.amount : null,
+    amount: savedSlip.amount,
     paid: false,
   }, current.design)
+  // The replacement keeps the original's amount in the original's currency.
+  slipCurrency.value = savedSlip.shop.currency
   copiedOriginal.value = true
 }, { immediate: true })
 
@@ -169,7 +180,7 @@ async function submit() {
   const previous = original.data.value
   if (replacementId && (!previous || previous.status === 'cancelled')) return
   const replaces = previous ? { id: previous.id, version: previous.version } : undefined
-  const result = await save.execute({ ...toCreateRequest({ fill: fill.value, template: current, totalSource: prices.value ? totalSource.value : 'manual' }), replaces })
+  const result = await save.execute({ ...toCreateRequest({ fill: fill.value, template: current, totalSource: prices.value ? totalSource.value : 'manual', currency: shop.value?.currency }), replaces })
   if (result.ok) {
     saved.value = true
     await router.replace(`/orders/${result.data.id}`)
@@ -279,11 +290,13 @@ function retryLoad() {
               <SlipFillForm
                 v-model="fill"
                 v-model:total-source="totalSource"
+                v-model:currency="slipCurrency"
                 :design="template.design"
-                :currency="shop.currency"
                 :problems="problems"
                 :server-errors="serverErrors"
                 :prices="prices"
+                :price-currency="settings.data.value?.currency"
+                :rate="settings.data.value?.exchangeRate"
               />
             </div>
             <UAlert

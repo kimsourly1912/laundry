@@ -216,11 +216,16 @@
     "note": "Note at the bottom of the slip",
     "noteHelp": "For example: We keep clothes for 30 days.",
     "currency": "Currency",
-    "currencyHelp": "Used for amounts on new slips.",
+    "currencyHelp": "Your prices are in it, and new slips start in it.",
     "currencies": {
       "KHR": "Riel (៛)",
       "USD": "US dollar ($)"
-    }
+    },
+    "rate": "Exchange rate",
+    "rateLeading": "$1 =",
+    "ratePlaceholder": "4,100",
+    "rateHelp": "Optional. With a rate, a slip in the other currency is worked out too, and a slip can show its total in both.",
+    "rateInvalid": "Whole riel from {min} to {max}"
   },
   "prices": {
     "title": "Prices",
@@ -284,7 +289,8 @@
       "manual": "Typed by you",
       "useCalculated": "Use calculated: {amount}",
       "unpriced": "Not counted, no price: {items}",
-      "pricesUpdated": "Prices changed. Check the new total and preview again."
+      "pricesUpdated": "Prices changed. Check the new total and preview again.",
+      "currency": "Currency of this slip"
     },
     "new": {
       "title": "New slip",

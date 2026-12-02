@@ -73,7 +73,7 @@ describe('shop profile', () => {
     expect(await read.json()).toMatchObject({ phone: '012345678', note: 'We keep clothes for 30 days.', currency: 'USD', version: 3 })
 
     // A save on the version before is stale: nothing changes.
-    const stale = await owner.request.patch(`${host}/api/shop/settings`, { data: { version: 2, name: 'Mine now', phone: '', phone2: '', address: '', contact: '', note: '', currency: 'KHR' }, headers: { origin: host } })
+    const stale = await owner.request.patch(`${host}/api/shop/settings`, { data: { version: 2, name: 'Mine now', phone: '', phone2: '', address: '', contact: '', note: '', currency: 'KHR', exchangeRate: null }, headers: { origin: host } })
     expect(stale.status()).toBe(409)
     expect((await stale.json()).code).toBe('VERSION_CONFLICT')
   })
@@ -86,7 +86,7 @@ describe('shop profile', () => {
     const response = await page.request.get(`${host}/api/shop/settings`)
     expect(response.status()).toBe(403)
     expect((await response.json()).code).toBe('NO_SHOP')
-    const write = await page.request.patch(`${host}/api/shop/settings`, { data: { version: 1, name: 'X', phone: '', phone2: '', address: '', contact: '', note: '', currency: 'KHR' }, headers: { origin: host } })
+    const write = await page.request.patch(`${host}/api/shop/settings`, { data: { version: 1, name: 'X', phone: '', phone2: '', address: '', contact: '', note: '', currency: 'KHR', exchangeRate: null }, headers: { origin: host } })
     expect(write.status()).toBe(403)
     // Nor do the shop's pages open for the platform.
     await page.goto(`${host}/more`)

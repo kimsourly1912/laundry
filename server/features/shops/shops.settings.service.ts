@@ -31,8 +31,8 @@ interface ProfileSave {
  */
 export function profileSaveStatements(db: Db, save: ProfileSave): { statements: Statement[], changed: (keyof ShopProfile)[] } {
   const { shopId, before, input, now } = save
-  const { version, name, phone, phone2, address, contact, note, currency } = input
-  const fields = { phone, phone2, address, contact, note, currency }
+  const { version, name, phone, phone2, address, contact, note, currency, exchangeRate } = input
+  const fields = { phone, phone2, address, contact, note, currency, exchangeRate }
   return {
     statements: [
       repo.updateSettingsAtVersion(db, { shopId, version, now, fields }),

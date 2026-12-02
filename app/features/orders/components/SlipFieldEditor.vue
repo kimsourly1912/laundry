@@ -20,6 +20,8 @@ const props = defineProps<{
    */
   layout?: 'row' | 'tile' | 'chip'
   currency: SlipShop['currency']
+  /** Total offers ៛ / $ (D56): the slip's own currency, the shop's main one to start with. */
+  currencySwitch?: boolean
   /** Problems to show (empty until the owner tries to save). */
   problems: FillProblems
   /** The server's own words for a field it refused, by the same keys. */
@@ -31,6 +33,8 @@ const emit = defineEmits<{
   typedAmount: []
   /** Use calculated: back to the total the prices make. */
   useCalculated: []
+  /** ៛ or $ for this slip. */
+  switchCurrency: [currency: SlipShop['currency']]
 }>()
 
 const { t } = useI18n()
@@ -86,6 +90,12 @@ const amountText = ref('')
 watch(() => fill.value.amount, (amount) => {
   if (parseMoney(amountText.value, props.currency) !== amount) amountText.value = amount === null ? '' : moneyInput(amount, props.currency)
 }, { immediate: true })
+// Another currency writes the same amount its own way (`12.50` → `1250`).
+watch(() => props.currency, (currency) => {
+  const amount = fill.value.amount
+  amountText.value = amount === null || amount < 0 ? '' : moneyInput(amount, currency)
+})
+const SYMBOLS = { KHR: '៛', USD: '$' } as const
 function setAmount(text: string) {
   amountText.value = text
   fill.value = { ...fill.value, amount: text.trim() ? parseMoney(text, props.currency) ?? -1 : null }
@@ -269,19 +279,42 @@ defineExpose({ focusField })
         :help="unpricedText"
         data-testid="total-field"
       >
-        <UInput
-          :model-value="amountText"
-          :inputmode="currency === 'KHR' ? 'numeric' : 'decimal'"
-          :placeholder="t(currency === 'KHR' ? 'orders.new.amountExampleKhr' : 'orders.new.amountExampleUsd')"
-          autocomplete="off"
-          class="w-full tabular-nums"
-          data-testid="field-amount"
-          @update:model-value="setAmount(String($event))"
-        >
-          <template #trailing>
-            <span class="text-muted">{{ currency === 'KHR' ? '៛' : '$' }}</span>
-          </template>
-        </UInput>
+        <div class="flex gap-2">
+          <UInput
+            :model-value="amountText"
+            :inputmode="currency === 'KHR' ? 'numeric' : 'decimal'"
+            :placeholder="t(currency === 'KHR' ? 'orders.new.amountExampleKhr' : 'orders.new.amountExampleUsd')"
+            autocomplete="off"
+            class="min-w-0 flex-1 tabular-nums"
+            data-testid="field-amount"
+            @update:model-value="setAmount(String($event))"
+          >
+            <template
+              v-if="!currencySwitch"
+              #trailing
+            >
+              <span class="text-muted">{{ SYMBOLS[currency] }}</span>
+            </template>
+          </UInput>
+          <UFieldGroup
+            v-if="currencySwitch"
+            role="group"
+            :aria-label="t('orders.total.currency')"
+          >
+            <UButton
+              v-for="(symbol, code) in SYMBOLS"
+              :key="code"
+              :label="symbol"
+              :aria-label="t(`shopProfile.currencies.${code}`)"
+              :aria-pressed="currency === code"
+              :color="currency === code ? 'primary' : 'neutral'"
+              :variant="currency === code ? 'solid' : 'outline'"
+              class="w-10 justify-center"
+              :data-testid="'currency-' + code"
+              @click="currency !== code && emit('switchCurrency', code)"
+            />
+          </UFieldGroup>
+        </div>
         <UButton
           v-if="calculatedOffer"
           :label="t('orders.total.useCalculated', { amount: calculatedOffer })"

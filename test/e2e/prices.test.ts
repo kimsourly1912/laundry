@@ -92,4 +92,32 @@ it('the owner prices the slip\'s items; blank is no price; the platform sees the
   const id = owner.url().split('/').at(-1)
   const saved = await (await owner.request.get(`${host}/api/shop/orders/${id}`)).json()
   expect(saved).toMatchObject({ amount: 9800, currency: 'KHR', pricing: { source: 'calculated', calculated: 9800, unpriced: [{ key: 'express', label: 'Express' }] } })
+
+  // A slip in dollars: blank without a rate; with the shop's rate, converted and rounded to the cent.
+  await owner.goto(`${host}/`)
+  await owner.getByTestId('field-wash_kg').fill('2.5')
+  await owner.getByTestId('field-shirt_count').fill('3')
+  await expect.poll(() => amount.inputValue()).toBe('9800')
+  await owner.getByTestId('currency-USD').click()
+  await expect.poll(() => amount.inputValue()).toBe('')
+  await owner.getByTestId('currency-KHR').click()
+  await expect.poll(() => amount.inputValue()).toBe('9800')
+
+  await owner.goto(`${host}/shop-profile`)
+  await owner.getByTestId('shop-profile').getByLabel('Exchange rate').fill('4,000')
+  await owner.getByRole('button', { name: 'Save changes' }).click()
+  await expect.poll(() => owner.getByText('Shop profile saved.').count()).toBeGreaterThan(0)
+
+  await owner.goto(`${host}/`)
+  await owner.getByTestId('field-wash_kg').fill('2.5')
+  await owner.getByTestId('field-shirt_count').fill('3')
+  await owner.getByTestId('currency-USD').click()
+  await expect.poll(() => amount.inputValue()).toBe('2.44') // 9,750 ៛ at 4,000 = $2.4375
+  await owner.getByTestId('preview-slip').click()
+  await owner.getByTestId('save-slip').click()
+  await owner.waitForURL(/\/orders\/[\da-f-]{36}$/)
+  const dollars = await (await owner.request.get(`${host}/api/shop/orders/${owner.url().split('/').at(-1)}`)).json()
+  expect(dollars).toMatchObject({ amount: 244, currency: 'USD', shop: { currency: 'USD', exchangeRate: 4000 }, pricing: { calculated: 244, priceCurrency: 'KHR', rate: 4000 } })
+  const today = await (await owner.request.get(`${host}/api/shop/orders/today`)).json()
+  expect(today.charges).toEqual(expect.arrayContaining([{ currency: 'KHR', amount: 9800 }, { currency: 'USD', amount: 244 }]))
 })

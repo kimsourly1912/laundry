@@ -70,6 +70,23 @@ describe('the pasted SVG contract', () => {
     expect(calls).toEqual(['Old'])
   })
 
+  it('draws the total in each currency (D56): the slip\'s own, the other at its saved rate, or nothing', () => {
+    const parsed = inspectNativeSvg(svg(binding + '<text x="40" y="100" data-field="total_khr"></text><text x="40" y="140" data-field="total_usd"></text>'), fields)
+    expect(parsed.issues).toEqual([])
+    const calls: string[] = []
+    const text: SlipText = { advance: () => 1, centreToBaseline: () => 0, paths: (value) => {
+      calls.push(value)
+      return '<path/>'
+    } }
+    const order = { number: null, date: null, amount: 15000, paid: null, phone: null }
+    const shop = { name: 'City Laundry', phone: null, address: null, logoImageId: null, currency: 'KHR' as const }
+    drawNativeSvg({ drawing: parsed.drawing!, fields, data: { order, shop: { ...shop, exchangeRate: 4100 }, values: {} }, text })
+    expect(calls).toEqual(['15,000៛', '$3.66'])
+    calls.length = 0
+    drawNativeSvg({ drawing: parsed.drawing!, fields, data: { order, shop, values: {} }, text })
+    expect(calls).toEqual(['15,000៛'])
+  })
+
   it('reserves the profile placeholders: a template field can\'t take their keys', () => {
     const draft = { name: 'T', svg: svg(binding), fields: [...fields, { key: 'shop_phone', label: 'Phone', type: 'text' as const, required: false }] }
     expect(v.safeParse(createSvgTemplateSchema, draft).success).toBe(false)

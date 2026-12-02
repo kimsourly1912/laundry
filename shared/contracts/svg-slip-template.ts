@@ -2,8 +2,8 @@ import * as v from 'valibot'
 import { idSchema, nameSchema, pageQuerySchema, versionSchema } from './common'
 
 export const SVG_FIELD_TYPES = ['whole_number', 'weight', 'text', 'checkbox', 'phone', 'money'] as const
-/** Values the app fills, never the owner: the shop's profile (D56), the slip's number and date. */
-export const SVG_SYSTEM_FIELDS = ['shop_name', 'shop_phone', 'shop_phone_2', 'shop_address', 'shop_contact', 'shop_note', 'slip_number', 'slip_date'] as const
+/** Values the app fills, never the owner: the shop's profile (D56), the slip's number and date, its total in each currency. */
+export const SVG_SYSTEM_FIELDS = ['shop_name', 'shop_phone', 'shop_phone_2', 'shop_address', 'shop_contact', 'shop_note', 'slip_number', 'slip_date', 'total_khr', 'total_usd'] as const
 /**
  * The SVG source's size, in UTF-8 bytes (a Khmer letter is 3): room for detailed vector artwork,
  * since a template draws no images. Each version stores it in a D1 row (2 MB at most).

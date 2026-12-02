@@ -14,6 +14,7 @@ import { auditStatement, runIdempotent } from '#server/features/platform'
 import type { ShopActor } from '#server/features/identity'
 import { shopCopy } from '#server/features/shops'
 import type { ShopCopy } from '#server/features/shops'
+import type { Currency } from '#shared/contracts/shop-settings'
 import { shopPriceMap } from '#server/features/prices'
 import type { SlipData, SlipDesign, SlipValues } from '#shared/contracts/slip-design'
 import { orderableVersion, orderableVersionGuards, templateChangedForOrder, versionsById } from '#server/features/templates'
@@ -117,7 +118,9 @@ export async function createOrder(db: Db, actor: ShopActor, options: CreateOrder
       const shop = await shopCopy(db, shopId)
       if (!shop) throw orderNotFound()
       const cleaned = cleanValues(version.design, values)
-      const pricing = await orderPricing(db, { shopId, shop, design: version.design, values: cleaned, amount, source: input.totalSource })
+      // The slip's own currency (D56) is its copy's: what its amount is drawn in and Today adds up by.
+      const currency = input.currency ?? shop.currency
+      const pricing = await orderPricing(db, { shopId, shop, design: version.design, values: cleaned, amount, source: input.totalSource, currency })
       const orderId = newId()
       const actorContext = { userId, shopId, requestId: actor.requestId }
       if (replaces) {
@@ -142,7 +145,7 @@ export async function createOrder(db: Db, actor: ShopActor, options: CreateOrder
           date: shopDate(now),
           templateVersionId: version.versionId,
           values: cleaned,
-          shop,
+          shop: { ...shop, currency },
           phone: toPhone(phone),
           amount,
           pricing,
@@ -165,22 +168,26 @@ interface PricingInput {
   values: SlipValues
   amount: number | null
   source: CreateOrderInput['totalSource']
+  /** The slip's currency: the shop's main one, or the other (D56). */
+  currency: Currency
 }
 
 /**
  * How the slip's total was made (D56), from the server's own prices: `null` for a slip without a
- * total. A calculated total the form sent must be the one the prices make now (409 otherwise, so
- * the owner sees the new total before saving). The prices are read before the batch: a price
- * changed in between still leaves a slip whose lines and amount agree.
+ * total. Prices are in the shop's main currency; a slip in the other one is converted at the shop's
+ * rate (no calculated total without one). A calculated total the form sent must be the one the
+ * prices make now (409 otherwise, so the owner sees the new total before saving). The prices are
+ * read before the batch: a price changed in between still leaves a slip whose lines and amount agree.
  */
 async function orderPricing(db: Db, input: PricingInput): Promise<OrderPricing | null> {
-  const { shopId, shop, design, values, amount, source } = input
+  const { shopId, shop, design, values, amount, source, currency } = input
   const fields = svgTemplateFields(design)
   if (!fields.some(field => field.type === 'money')) return null
   const prices = await shopPriceMap(db, shopId, shop.currency)
-  const total = slipTotal({ fields, prices, values, currency: shop.currency })
+  const converted = currency !== shop.currency
+  const total = slipTotal({ fields, prices, values, currency, priceCurrency: shop.currency, rate: shop.exchangeRate })
   if (source === 'calculated' && amount !== total.amount) throw pricesChanged()
-  return { source, calculated: total.amount, lines: total.lines, unpriced: total.unpriced }
+  return { source, calculated: total.amount, lines: total.lines, unpriced: total.unpriced, priceCurrency: shop.currency, rate: converted ? shop.exchangeRate : null }
 }
 
 // --- For the slip sent on Telegram (plan step 4) ---
