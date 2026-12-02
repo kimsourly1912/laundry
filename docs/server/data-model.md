@@ -54,13 +54,17 @@ erDiagram
 
 ## `shop_settings` (owner: `shops`)
 
-**Status:** built and used. Created with the shop by the platform (version 1, `active`); suspend, resume, the platform's rename and the owner's settings save all move `version`.
+**Status:** built and used. Created with the shop by the platform (version 1, `active`); suspend, resume, the platform's Shop details save and the owner's Shop profile save ([D56](../decisions.md#d56-the-owner-keeps-the-shop-profile-and-prices-the-total-is-calculated)) all move `version`. The shop's name is `organization.name`, renamed in the same batch.
 
 | Column | Type | Notes |
 |---|---|---|
 | `shop_id` | text PK | FK → `organization.id`, restrict |
-| `phone` | text null | As the shop writes it |
-| `address` | text null | |
+| `phone` | text null | Digits, as the shop writes it. The slip's `shop_phone` |
+| `phone_2` | text null | A second number, digits. `shop_phone_2` (migration `0010`) |
+| `address` | text null | `shop_address` |
+| `contact` | text null | A Telegram or Facebook line. `shop_contact` (migration `0010`) |
+| `note` | text null | The slip's footer. `shop_note` (migration `0010`) |
+| `exchange_rate` | integer null | Whole riel per dollar, the shop's own (D56, migration `0013`): a slip in the other currency is calculated at it, and `total_khr` / `total_usd` print both. 1,000 to 10,000, checked by the contract |
 | `logo_image_id` | text null | FK → `images.id`, restrict. Unused since D35 (the artwork carries the shop's look); kept for the order's copy of the shop's details |
 | `currency` | text | `KHR` (default) \| `USD`. May change at any time: each order keeps a copy ([D33](../decisions.md#d33-studio-scope-photo-first-english-only-shop-details-copied-to-the-order)) |
 | `language` | text, default `en` | **Unused since D36** (English only); dropped by a later migration |
@@ -92,6 +96,21 @@ The platform stores drafts and immutable published versions; each shop's activat
 
 Migration `0007_drop_prices_requests` drops them (`order_items` first: it pointed at `price_items`). Redesign requests (D39), the owner's prices (D39, D43) and calculated order lines are gone: the owner types every total, and asks the platform for changes on Telegram ([D44](../decisions.md#d44-the-owner-fills-the-slip-the-platform-owns-everything-else)). Only test data was in them.
 
+## `shop_prices` (owner: `prices`)
+
+**Status:** built ([D56](../decisions.md#d56-the-owner-keeps-the-shop-profile-and-prices-the-total-is-calculated), migration `0011`). The owner's price for each item a slip can price. Shop-owned; never deleted (a cleared price keeps its row with no amount).
+
+| Column | Type | Notes |
+|---|---|---|
+| `shop_id`, `key` | text | Primary key `(shop_id, key)`. `key` is the field's catalog key (`shirt`, `wash_kg`), or a custom field's own key, so a price outlives the template it was set on |
+| `unit` | text | `piece` | `kg` | `flat` (a ticked service, per slip), from the field's type when last saved |
+| `amount` | integer null | Minor units of `currency`, ≥ 0; `null` once cleared |
+| `currency` | text | `KHR` | `USD`: the shop's main currency when saved. A price in another currency than the shop's counts as unset |
+| `version`, `created_at`, `updated_at` | | A first price is version 1 (insert, nothing on conflict, then `requireOneChange`); a change is conditional on `version` |
+
+- Read whole (a shop has at most one row per catalog item and custom field): the Prices page lists the active version's priced items with their rows. Several rows save in one batch with one `price.set` audit row.
+- The platform reads only how many of the active version's items have a price (`{ needed, set }`), never amounts.
+
 ## `order_counters`, `orders` (owner: `orders`)
 
 These tables store saved slips. The owner creates, reads and shares them. Retired workflow fields remain in the database for historical records (D47); a new slip stores no customer, due day or payment (`customer_id`, `customer_name`, `due_date` null, `paid` false, D54).
@@ -107,9 +126,10 @@ These tables store saved slips. The owner creates, reads and shares them. Retire
 | `date` | text | The shop's day the order was made (`YYYY-MM-DD`), set by the server. CHECK on the format |
 | `template_version_id` | text | FK → `template_versions.id`, restrict. The version the owner filled, accepted only while it is the latest of a template attached to the shop (guarded in the order's batch); the order keeps it forever, so preview and Telegram use the original artwork |
 | `values` | JSON | The owner's values by element id, checked by the server against the template version |
-| `shop` | JSON | **A copy of the shop's details when the order was saved**: name, phone, address, logo image id, currency, language ([D33](../decisions.md#d33-studio-scope-photo-first-english-only-shop-details-copied-to-the-order)). The slip is drawn from it, so it never changes |
+| `shop` | JSON | **A copy of the shop's details when the order was saved**: name, phone, second phone, contact, note, exchange rate (the last four from D56, missing on older slips), address, logo image id, and `currency`: **the slip's own currency** (D56: the shop's main one, or the other the owner switched to), which the amount is in and Today groups by ([D33](../decisions.md#d33-studio-scope-photo-first-english-only-shop-details-copied-to-the-order)). The slip is drawn from it, so it never changes |
 | `phone` | text null | Text as entered in the slip’s Phone field |
-| `amount` | integer null | Minor units of the copy's currency, as the owner typed it; `null` when the slip has no Amount |
+| `amount` | integer null | Minor units of the copy's currency: the slip's total, calculated from the shop's prices or typed by the owner (D56); `null` when the slip has no total |
+| `pricing` | JSON null | How the total was made (D56, migration `0012`, added in place with its `json_valid` check): `source` (`calculated` | `manual`), the `calculated` amount, the priced `lines` (key, label, unit, quantity, unit price in `priceCurrency`), the `unpriced` items, `priceCurrency` (the shop's main currency) and the `rate` used when the slip is in the other currency. Worked out by the server from its own prices at save; `null` without a total and on older slips |
 | `paid` | bool | Default false |
 | `status` | text | `open` \| `picked_up` \| `cancelled` |
 | `stage` | text | `received` \| `in_progress` \| `ready` (D39): legacy work stage, retained for historical rows. Default `received` |

@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest'
+import { convertMinor, roundMinor, totalIn } from '../currency'
+
+describe('riel and dollars at the shop\'s rate (D56)', () => {
+  it('converts minor units both ways', () => {
+    expect(convertMinor(4100, { from: 'KHR', to: 'USD', rate: 4100 })).toBe(100)
+    expect(convertMinor(250, { from: 'USD', to: 'KHR', rate: 4000 })).toBe(10000)
+    expect(convertMinor(1500, { from: 'KHR', to: 'KHR', rate: 4000 })).toBe(1500)
+  })
+
+  it('rounds riel to 100 and dollars to the cent, half up', () => {
+    expect(roundMinor(14750, 'KHR')).toBe(14800)
+    expect(roundMinor(14749, 'KHR')).toBe(14700)
+    expect(roundMinor(365.85, 'USD')).toBe(366)
+    expect(roundMinor(365.5, 'USD')).toBe(366)
+  })
+
+  it('a slip\'s total in either currency: its own as is, the other at its rate, none without one', () => {
+    const riel = { amount: 15000, currency: 'KHR' as const, rate: 4100 }
+    expect(totalIn('KHR', riel)).toBe(15000)
+    expect(totalIn('USD', riel)).toBe(366) // $3.6585… → $3.66
+    expect(totalIn('KHR', { amount: 366, currency: 'USD', rate: 4100 })).toBe(15000) // 15,006 → 15,000
+    expect(totalIn('USD', { ...riel, rate: null })).toBeNull()
+    expect(totalIn('KHR', { ...riel, amount: null })).toBeNull()
+  })
+})

@@ -28,7 +28,7 @@ describe('authorizeShop (spec §12, in order)', () => {
     const actor = await authorizeShop({ db, user: sessionOf(owner.userId), permissions: { shop: ['read'] } })
     expect(actor).toMatchObject({ userId: owner.userId, shopId: owner.shopId, role: 'owner' })
     expect(actor.statements).toContain('order:share')
-    expect(actor.statements).not.toContain('shop:update')
+    expect(actor.statements).toContain('shop:update')
   })
 
   it('401 without a session, or for a banned user', async () => {

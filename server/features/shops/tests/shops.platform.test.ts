@@ -35,7 +35,7 @@ function input(overrides: Partial<CreateShopInput> & { username?: string } = {})
 
 /** The shop's details as the platform's form sends them: unchanged but for what's given. */
 function details(change: Pick<UpdateShopInput, 'version' | 'name'> & Partial<UpdateShopInput>): UpdateShopInput {
-  return { phone: null, address: null, currency: 'KHR', ...change }
+  return { phone: null, phone2: null, address: null, contact: null, note: null, currency: 'KHR', exchangeRate: null, ...change }
 }
 
 function refusal(promise: Promise<unknown>) {
@@ -157,16 +157,16 @@ describe('updateShop', () => {
     expect((await auditOf(a.id)).map(row => [row.action, row.data])).toEqual([['shop.create', expect.anything()], ['shop.update', { fields: ['name'] }]])
   })
 
-  it('saves every detail the slips print (D44); the owner reads them; the audit names what changed', async () => {
+  it('fills the profile the slips print (D56); the owner reads it; the audit names what changed', async () => {
     const { a, b } = await twoShops()
-    const saved = await updateShop(db, actor, a.id, { version: 1, name: a.name, phone: '012 345 678', address: 'St 271, Phnom Penh', currency: 'USD' })
-    expect(saved).toMatchObject({ name: a.name, phone: '012 345 678', address: 'St 271, Phnom Penh', currency: 'USD', version: 2 })
+    const saved = await updateShop(db, actor, a.id, details({ version: 1, name: a.name, phone: '012345678', address: 'St 271, Phnom Penh', note: 'Kept 30 days', currency: 'USD' }))
+    expect(saved).toMatchObject({ name: a.name, phone: '012345678', note: 'Kept 30 days', address: 'St 271, Phnom Penh', currency: 'USD', version: 2 })
     const owner = await authorizeShop({ db, user: await sessionUserOf(a.owner!.id), permissions: { shop: ['read'] } })
-    expect(await getSettings(db, owner)).toEqual({ name: a.name, phone: '012 345 678', address: 'St 271, Phnom Penh', currency: 'USD', version: 2 })
+    expect(await getSettings(db, owner)).toEqual({ name: a.name, phone: '012345678', phone2: null, address: 'St 271, Phnom Penh', contact: null, note: 'Kept 30 days', currency: 'USD', exchangeRate: null, version: 2 })
     expect(await getShop(db, b.id)).toMatchObject({ phone: null, address: null, currency: 'KHR', version: 1 })
-    expect((await auditOf(a.id)).at(-1)?.data).toEqual({ fields: ['phone', 'address', 'currency'] })
+    expect((await auditOf(a.id)).at(-1)?.data).toEqual({ fields: ['phone', 'address', 'note', 'currency'] })
     // The currency may change back at any time: orders keep a copy (D33).
-    expect((await updateShop(db, actor, a.id, { version: 2, name: a.name, phone: saved.phone, address: saved.address, currency: 'KHR' })).currency).toBe('KHR')
+    expect((await updateShop(db, actor, a.id, details({ version: 2, name: a.name, phone: saved.phone, address: saved.address, note: saved.note, currency: 'KHR' }))).currency).toBe('KHR')
   })
 
   it('409 VERSION_CONFLICT on a stale version, renaming nothing', async () => {

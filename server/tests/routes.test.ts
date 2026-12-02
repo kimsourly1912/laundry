@@ -55,6 +55,7 @@ const PLATFORM_STATEMENTS: Record<string, string> = {
   'platform/shops/index.post.ts': `{ shop: ['create'], owner: ['create'] }`,
   'platform/shops/[shopId].get.ts': `{ shop: ['read'] }`,
   'platform/shops/[shopId].patch.ts': `{ shop: ['update'] }`,
+  'platform/shops/[shopId]/prices.get.ts': `{ shop: ['read'] }`,
   'platform/shops/[shopId]/suspend.post.ts': `{ shop: ['suspend'] }`,
   'platform/shops/[shopId]/resume.post.ts': `{ shop: ['suspend'] }`,
   'platform/shops/[shopId]/owner/reset-password.post.ts': `{ owner: ['reset-password'] }`,
@@ -80,6 +81,9 @@ const PLATFORM_STATEMENTS: Record<string, string> = {
  */
 const SHOP_STATEMENTS: Record<string, string> = {
   'shop/settings.get.ts': `{ shop: ['read'] }`,
+  'shop/settings.patch.ts': `{ shop: ['update'] }`,
+  'shop/prices.get.ts': `{ price: ['read'] }`,
+  'shop/prices.put.ts': `{ price: ['write'] }`,
   // The owner's app (plan §3): the activated slip template to fill, and saved slips.
   'shop/slip-template.get.ts': `{ template: ['read'] }`,
   'shop/orders/index.post.ts': `{ order: ['create'] }`,

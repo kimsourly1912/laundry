@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import type { OrderDetail } from '#shared/contracts/orders'
+import type { OrderDetail, TotalSource } from '#shared/contracts/orders'
+import type { Currency } from '#shared/contracts/shop-settings'
 import { drawNativeSvg, inspectNativeSvg } from '#shared/slip/native-svg'
 import { svgTemplateFields } from '#shared/slip/svg-template-design'
 import type { SlipFill } from '#shared/slip/values'
 import { checkFill } from '#shared/slip/values'
 import { emptyFill, fillData, fillSteps, fillTotals, problemKey, useSlipText } from '~/features/slip-fill'
 import { useShopSettings } from '~/features/shop-settings'
+import { usePriceList } from '~/features/prices'
 import { useSlipTemplate } from '../composables/useSlipTemplate'
 import { carryFill, serverProblems, shopToday, toCreateRequest } from '../utils/order-form'
 import SlipDraftPreview from './SlipDraftPreview.vue'
@@ -17,6 +19,7 @@ const router = useRouter()
 const { supportUrl } = useRuntimeConfig().public
 const slipTemplate = useSlipTemplate()
 const settings = useShopSettings()
+const priceList = usePriceList()
 const replacementId = typeof route.query.replace === 'string' ? route.query.replace : undefined
 const original = useApiQuery(
   `orders:replacement:${replacementId ?? 'new'}`,
@@ -36,6 +39,23 @@ const slipText = useSlipText(() => Boolean(native.value))
 const steps = computed(() => template.value ? fillSteps(template.value.design) : [])
 
 const fill = ref<SlipFill>(emptyFill())
+/** Total follows the shop's prices until the owner types over it (D56); a correction keeps the original's amount. */
+const totalSource = ref<TotalSource>(replacementId ? 'manual' : 'calculated')
+/** The prices by item key, when they're in the shop's currency (a list read before a currency change isn't). */
+const prices = computed(() => {
+  const list = priceList.data.value
+  if (!list || list.currency !== settings.data.value?.currency) return undefined
+  return new Map(list.items.flatMap(item => item.amount === null ? [] : [[item.key, item.amount] as const]))
+})
+const pricesUpdated = ref(false)
+/** The slip's currency (D56): the shop's main one until the owner switches it on Total. */
+const chosenCurrency = ref<Currency>()
+const slipCurrency = computed<Currency>({
+  get: () => chosenCurrency.value ?? settings.data.value?.currency ?? 'KHR',
+  set: (currency) => {
+    chosenCurrency.value = currency
+  },
+})
 /** "6 pcs · 3.5 kg" in the action bar, once something is counted. */
 const summary = computed(() => {
   const { pieces, kg } = fillTotals(steps.value, fill.value)
@@ -54,7 +74,8 @@ const copiedOriginal = ref(false)
 
 const shop = computed(() => {
   const value = settings.data.value
-  return value && { name: value.name, phone: value.phone, address: value.address, logoImageId: null, currency: value.currency }
+  // The whole profile (D56), as the saved slip's copy will have it.
+  return value && { name: value.name, phone: value.phone, phone2: value.phone2, address: value.address, contact: value.contact, note: value.note, exchangeRate: value.exchangeRate, logoImageId: null, currency: slipCurrency.value }
 })
 const draft = computed(() => shop.value && fillData(fill.value, { shop: shop.value, date: shopToday() }))
 
@@ -76,9 +97,11 @@ watch([original.data, template, settings.data], ([savedSlip, current, shopSettin
   fill.value = carryFill({
     values: savedSlip.values,
     phone: savedSlip.phone ?? '',
-    amount: savedSlip.shop.currency === shopSettings.currency ? savedSlip.amount : null,
+    amount: savedSlip.amount,
     paid: false,
   }, current.design)
+  // The replacement keeps the original's amount in the original's currency.
+  slipCurrency.value = savedSlip.shop.currency
   copiedOriginal.value = true
 }, { immediate: true })
 
@@ -141,7 +164,7 @@ onBeforeRouteUpdate((to, from) => {
 
 const failure = computed(() => {
   const error = save.error.value
-  if (!error || error.code === 'TEMPLATE_CHANGED' || error.code === 'SLIP_VALUES_INVALID') return undefined
+  if (!error || error.code === 'TEMPLATE_CHANGED' || error.code === 'SLIP_VALUES_INVALID' || error.code === 'PRICES_CHANGED') return undefined
   return errorText(error, t, te)
 })
 const saveError = useTemplateRef('saveError')
@@ -153,10 +176,11 @@ async function submit() {
   const current = template.value
   if (!previewing.value || !current || save.pending.value || saved.value) return
   slipUpdated.value = false
+  pricesUpdated.value = false
   const previous = original.data.value
   if (replacementId && (!previous || previous.status === 'cancelled')) return
   const replaces = previous ? { id: previous.id, version: previous.version } : undefined
-  const result = await save.execute({ ...toCreateRequest(fill.value, current), replaces })
+  const result = await save.execute({ ...toCreateRequest({ fill: fill.value, template: current, totalSource: prices.value ? totalSource.value : 'manual', currency: shop.value?.currency }), replaces })
   if (result.ok) {
     saved.value = true
     await router.replace(`/orders/${result.data.id}`)
@@ -165,6 +189,12 @@ async function submit() {
     clearPreview()
     await slipTemplate.refresh()
     slipUpdated.value = true
+  }
+  else if (result.error.code === 'PRICES_CHANGED') {
+    // The calculated Total follows the new prices; the owner checks it and previews again.
+    clearPreview()
+    await priceList.refresh()
+    pricesUpdated.value = true
   }
   else if (result.error.code === 'SLIP_VALUES_INVALID') {
     clearPreview()
@@ -257,6 +287,14 @@ function retryLoad() {
             variant="subtle"
             :title="t('orders.new.slipUpdated')"
           />
+          <UAlert
+            v-if="pricesUpdated"
+            color="warning"
+            variant="subtle"
+            icon="i-lucide-tag"
+            :title="t('orders.total.pricesUpdated')"
+            data-testid="prices-updated"
+          />
           <div
             v-show="!previewing"
             class="space-y-4"
@@ -268,10 +306,14 @@ function retryLoad() {
             >
               <SlipFillForm
                 v-model="fill"
+                v-model:total-source="totalSource"
+                v-model:currency="slipCurrency"
                 :design="template.design"
-                :currency="shop.currency"
                 :problems="problems"
                 :server-errors="serverErrors"
+                :prices="prices"
+                :price-currency="settings.data.value?.currency"
+                :rate="settings.data.value?.exchangeRate"
               />
             </div>
             <UAlert

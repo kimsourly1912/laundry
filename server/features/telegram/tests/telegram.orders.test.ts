@@ -47,7 +47,7 @@ beforeEach(async () => {
   b = actorOf(ownerB)
   const template = await createTestTemplate(db, ownerA.userId)
   await activateTestTemplate(db, { shopId: a.shopId, versionId: template.versionId })
-  orderId = (await createOrder(db, a, { input: { templateVersionId: template.versionId, values: { shirt: 2 }, phone: '', amount: 7000 }, key: newId(), now: NOW })).order.id
+  orderId = (await createOrder(db, a, { input: { templateVersionId: template.versionId, values: { shirt: 2 }, phone: '', amount: 7000, totalSource: 'manual' }, key: newId(), now: NOW })).order.id
   sent = []
   replies = []
   failWith = undefined

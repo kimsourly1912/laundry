@@ -4,7 +4,8 @@ import { createdBy, inList, nowMs, shopId, timestamp } from '#server/db/columns'
 import { templateVersions } from '#server/features/templates/templates.schema'
 import { customers } from '#server/features/customers/customers.schema'
 import { ORDER_STAGES, ORDER_STATUSES } from '#shared/contracts/orders'
-import type { SlipValues } from '#shared/contracts/slip-design'
+import type { OrderPricing } from '#shared/contracts/orders'
+import type { SlipShop, SlipValues } from '#shared/contracts/slip-design'
 
 /**
  * A shop's orders (D31, plan §4, §7; docs/server/data-model.md → orders): a filled slip. Never
@@ -12,14 +13,11 @@ import type { SlipValues } from '#shared/contracts/slip-design'
  * details (D33), so its slip never changes.
  */
 
-/** The shop's details as they were when the order was saved (D33): what the slip draws. */
-export interface OrderShopCopy {
-  name: string
-  phone: string | null
-  address: string | null
-  logoImageId: string | null
-  currency: 'KHR' | 'USD'
-}
+/**
+ * The shop's details as they were when the order was saved (D33): what the slip draws. The
+ * profile's newer fields (D56) are missing on slips saved before them.
+ */
+export type OrderShopCopy = SlipShop
 
 /** The last order number each shop gave out: raised and used in the order's own batch. */
 export const orderCounters = sqliteTable('order_counters', {
@@ -49,6 +47,8 @@ export const orders = sqliteTable('orders', {
   phone: text(),
   /** Minor units of the shop copy's currency, as the owner typed it; `null` when the slip has no Amount. */
   amount: integer(),
+  /** How the total was made (D56): the priced lines and whether it was calculated or typed. */
+  pricing: text({ mode: 'json' }).$type<OrderPricing>(),
   paid: integer({ mode: 'boolean' }).notNull().default(false),
   status: text({ enum: ORDER_STATUSES }).notNull().default('open'),
   /** The work's stage while open (D39): received → in_progress → ready; rework goes back. */
@@ -86,6 +86,7 @@ export const orders = sqliteTable('orders', {
   check('orders_amount_check', sql`${table.amount} is null or ${table.amount} >= 0`),
   check('orders_values_check', sql`json_valid(${table.values})`),
   check('orders_shop_check', sql`json_valid(${table.shop})`),
+  check('orders_pricing_check', sql`${table.pricing} is null or json_valid(${table.pricing})`),
   // Each time is there exactly when its state is.
   check('orders_paid_at_check', sql`${table.paid} = (${table.paidAt} is not null)`),
   check('orders_picked_up_at_check', sql`(${table.status} = 'picked_up') = (${table.pickedUpAt} is not null)`),

@@ -1,5 +1,7 @@
 import type { OrderTemplate } from '#shared/contracts/orders'
 import type { SlipDesign } from '#shared/contracts/slip-design'
+import type { SvgSlipField } from '#shared/contracts/svg-slip-template'
+import { svgTemplateFields } from '#shared/slip/svg-template-design'
 import type { Db, Statement } from '#server/utils/batch'
 import type { ShopActor } from '#server/features/identity'
 import { findActiveSvg, requireActiveSvg } from './svg-activations.repository'
@@ -17,6 +19,15 @@ export async function shopSlipTemplate(db: Db, actor: ShopActor): Promise<OrderT
   const active = await findActiveSvg(db, actor.shopId)
   if (!active) return null
   return { templateId: active.templateId, name: active.name, versionId: active.id, versionNumber: active.number, design: active.design }
+}
+
+/**
+ * The fields of the shop's activated version (D56: what its prices are for); `null` before the
+ * platform activates one. The shop comes from the caller: the actor's, or the platform's path.
+ */
+export async function activeSlipFields(db: Db, shopId: string): Promise<SvgSlipField[] | null> {
+  const active = await findActiveSvg(db, shopId)
+  return active ? svgTemplateFields(active.design) : null
 }
 
 export interface OrderableVersion {

@@ -224,6 +224,12 @@ export interface SlipShop {
   address: string | null
   logoImageId: string | null
   currency: 'KHR' | 'USD'
+  /** Profile fields (D56): missing on slips saved before them. */
+  phone2?: string | null
+  contact?: string | null
+  note?: string | null
+  /** The shop's rate when the slip was saved: the other currency's total is drawn at it. */
+  exchangeRate?: number | null
 }
 
 /** Everything a slip is filled with. */

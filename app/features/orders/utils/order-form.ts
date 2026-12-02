@@ -1,4 +1,5 @@
-import type { CreateOrderInput, OrderTemplate } from '#shared/contracts/orders'
+import type { CreateOrderInput, OrderTemplate, TotalSource } from '#shared/contracts/orders'
+import type { Currency } from '#shared/contracts/shop-settings'
 import type { SlipDesign } from '#shared/contracts/slip-design'
 import type { SlipFill } from '#shared/slip/values'
 import { checkFill, cleanValues } from '#shared/slip/values'
@@ -22,13 +23,19 @@ export function carryFill(fill: SlipFill, design: SlipDesign): SlipFill {
   return carried
 }
 
-/** The body of `POST /api/shop/orders`: the version filled, never a number, date or shop. */
-export function toCreateRequest(fill: SlipFill, template: Pick<OrderTemplate, 'versionId' | 'design'>): CreateOrderInput {
+/**
+ * The body of `POST /api/shop/orders`: the version filled, never a number, date or shop.
+ * `totalSource` says whether the total is the one the prices make or typed, `currency` the slip's (D56).
+ */
+export function toCreateRequest(options: { fill: SlipFill, template: Pick<OrderTemplate, 'versionId' | 'design'>, totalSource: TotalSource, currency?: Currency }): CreateOrderInput {
+  const { fill, template, totalSource, currency } = options
   return {
     templateVersionId: template.versionId,
     values: cleanValues(template.design, fill.values),
     phone: fill.phone.trim(),
     amount: fill.amount,
+    totalSource,
+    ...(currency && { currency }),
   }
 }
 

@@ -39,13 +39,37 @@ const svg = drawing && !issues.length ? drawNativeSvg({ drawing, fields, data, t
 - `checkFill(design, fill)`: the problems with the owner's values, by field key (`required`, `range`, `decimals`, `whole`, `tooLong`, `invalidPhone`, `invalid`). The form and the server run the same check.
 - `cleanValues(design, values)`: only the design's own keys, without empty text or unticked boxes. This is what a slip stores.
 
+## Prices and the total (`shared/slip/pricing.ts`, `shared/slip/total.ts`)
+
+What a slip can price and what its total comes to ([D56](../decisions.md#d56-the-owner-keeps-the-shop-profile-and-prices-the-total-is-calculated)). The counter's form and the server's save run the same `slipTotal`, so a total the form calls calculated is the one the server accepts.
+
+```ts
+import { pricedItems } from '#shared/slip/pricing'
+import { slipTotal } from '#shared/slip/total'
+import type { SvgSlipField } from '#shared/contracts/svg-slip-template'
+
+const fields: SvgSlipField[] = [
+  { key: 'wash_kg', label: 'Wash & fold', type: 'weight', required: false, catalogKey: 'wash_kg' },
+  { key: 'shirt_count', label: 'Shirt', type: 'whole_number', required: false, catalogKey: 'shirt' },
+]
+pricedItems(fields) // [{ key: 'wash_kg', unit: 'kg', … }, { key: 'shirt', unit: 'piece', fieldKeys: ['shirt_count'], … }]
+const total = slipTotal({ fields, prices: new Map([['wash_kg', 1500], ['shirt', 2000]]), values: { wash_kg: 2.5, shirt_count: 3 }, currency: 'KHR' })
+total.amount // 9800: 3,750 + 6,000, rounded to the nearest 100 ៛
+```
+
+- `pricedItems(fields)`: a whole count per piece, a weight per kg, a checkbox flat; never text, phone or total. Keyed by the field's `catalogKey`, or its own key, once per key.
+- `slipTotal({ fields, prices, values, currency, priceCurrency?, rate? })`: prices are in `priceCurrency` (the shop's main one), the total in `currency` (the slip's), converted at `rate` before rounding (no total without one); `lines` (what was priced), `unpriced` (entered with no price: left out) and `amount`, rounded once (riel to 100 ៛ half up, dollars to the cent; worked in hundredths, so no floating-point drift). `null` when nothing priced was entered.
+- `unpricedFieldKeys({ fields, prices, values })`: the field keys the counter marks "No price": each count, weight or ticked service with a value whose item (catalog key, or its own key) has no price. Blank, zero and unticked fields are never in it.
+
+Riel and dollars (`shared/slip/currency.ts`): `convertMinor(amount, { from, to, rate })`, `roundMinor(amount, currency)` and `totalIn(currency, { amount, currency, rate })`, which draws `total_khr` and `total_usd`.
+
 ## Rendering on the server (`server/features/templates/templates.render.ts`)
 
 `renderSlipPng({ design, data })` draws the filled SVG and rasterises it with resvg (WebAssembly compiled by the build) at the viewBox's size. A design from before cutover is refused with `410 SLIP_IMAGE_MISSING`: its slips are served from their stored images. The saved PNG is written once per slip (`savedReceiptPng`, orders feature) and reused by the slip page and Telegram.
 
 ## The laundry item list (`shared/slip/items.ts`)
 
-The items catalog fields come from ([D42](../decisions.md#d42-the-laundry-item-list-for-intake-fields)): the template editor's **Add field → Catalog** and the Catalog page use it, so an item has the same field key and label in every template. Labels and kinds only: nothing is priced ([D44](../decisions.md#d44-the-owner-fills-the-slip-the-platform-owns-everything-else)).
+The items catalog fields come from ([D42](../decisions.md#d42-the-laundry-item-list-for-intake-fields)): the template editor's **Add field → Catalog** and the Catalog page use it, so an item has the same field key and label in every template. Labels and kinds only; an item's key is also the key of its price ([D56](../decisions.md#d56-the-owner-keeps-the-shop-profile-and-prices-the-total-is-calculated)), so a price carries across templates.
 
 ```ts
 import { INTAKE_ITEMS, intakeFieldId } from '#shared/slip/items'
@@ -61,5 +85,6 @@ const key = intakeFieldId(shirt) // 'shirt_count'
 ## Tests
 
 - `shared/slip/tests/native-svg.test.ts`: what the SVG may contain, each issue, and the filled drawing.
+- `shared/slip/tests/pricing.test.ts`, `shared/slip/tests/total.test.ts`, `shared/slip/tests/currency.test.ts`: what is priced, the total's rounding and conversion.
 - `shared/slip/tests/text.test.ts`: fontkit shapes like HarfBuzz (harfbuzzjs) on Khmer and mixed lines, regular and bold. Fails on a fontkit or font upgrade that breaks Khmer.
 - `server/features/templates/tests/templates.workers.test.ts`: the renderer starts and draws a Khmer slip under the Workers rule (no WebAssembly compiled at run time), and refuses a pre-cutover design.

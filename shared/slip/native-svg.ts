@@ -3,6 +3,7 @@ import { CANVAS_MAX_SIDE, CANVAS_MIN_SIDE } from '#shared/contracts/slip-design'
 import type { SvgSlipField } from '#shared/contracts/svg-slip-template'
 import { byteLength, fieldSchemaProblem, SVG_SOURCE_MAX, SVG_SYSTEM_FIELDS } from '#shared/contracts/svg-slip-template'
 import { formatMoney } from '#shared/format'
+import { totalIn } from './currency'
 import { formatSlipDate } from './fields'
 import type { SlipText } from './text'
 
@@ -164,8 +165,21 @@ export function inspectNativeSvg(source: string, fields: readonly SvgSlipField[]
 function fieldText(key: string, fields: readonly SvgSlipField[], data: SlipData): string {
   switch (key) {
     case 'shop_name': return data.shop.name
+    // The profile (D56): empty, and missing on slips saved before it, draw nothing.
+    case 'shop_phone': return data.shop.phone ?? ''
+    case 'shop_phone_2': return data.shop.phone2 ?? ''
+    case 'shop_address': return data.shop.address ?? ''
+    case 'shop_contact': return data.shop.contact ?? ''
+    case 'shop_note': return data.shop.note ?? ''
     case 'slip_number': return data.order.number === null ? '' : String(data.order.number)
     case 'slip_date': return data.order.date ? formatSlipDate(data.order.date) : ''
+    // The total in each currency (D56): the slip's own, the other at the rate it was saved with.
+    case 'total_khr':
+    case 'total_usd': {
+      const currency = key === 'total_khr' ? 'KHR' : 'USD'
+      const amount = totalIn(currency, { amount: data.order.amount, currency: data.shop.currency, rate: data.shop.exchangeRate ?? null })
+      return amount === null ? '' : formatMoney(amount, currency)
+    }
   }
   const field = fields.find(field => field.key === key)
   if (!field) return ''

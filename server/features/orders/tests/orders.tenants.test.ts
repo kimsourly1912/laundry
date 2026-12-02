@@ -33,7 +33,7 @@ beforeEach(async () => {
   await activateTestTemplate(db, { shopId: b.shopId, versionId: templateB.versionId })
 })
 
-const input = (templateVersionId: string): CreateOrderInput => ({ templateVersionId, values: { shirt: 2 }, phone: '', amount: 7000 })
+const input = (templateVersionId: string): CreateOrderInput => ({ templateVersionId, values: { shirt: 2 }, phone: '', amount: 7000, totalSource: 'manual' })
 
 function refusal(promise: Promise<unknown>) {
   return promise.then(() => 'allowed', (error: { statusCode?: number, data?: { code?: string } }) => `${error.statusCode} ${error.data?.code}`)

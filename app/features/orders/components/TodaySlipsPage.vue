@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Page } from '#shared/contracts/common'
 import type { OrderListItem, TodaySlips } from '#shared/contracts/orders'
+import { ShopSetupChecklist } from '~/features/shop-settings'
 import OrderRows from './OrderRows.vue'
 
 const { t } = useI18n()
@@ -26,6 +27,7 @@ const recent = useApiQuery('orders:recent', () => apiFetch<Page<OrderListItem>>(
           to="/"
           block
         />
+        <ShopSetupChecklist v-if="can('shop:update') || can('price:write')" />
         <PageLoadError
           v-if="today.error.value"
           :error="today.error.value"
