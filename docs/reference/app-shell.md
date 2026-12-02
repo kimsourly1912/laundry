@@ -2,7 +2,7 @@
 
 ← [Reference](./README.md) · Rules: [responsive-layout](../standards/responsive-layout.md), [i18n](../standards/i18n.md), [forms](../standards/forms.md)
 
-Source: `app/composables/useSession.ts`, `app/utils/route-access.ts`, `app/middleware/auth.global.ts`, `app/layouts/`, `app/components/AppShell.vue`, `app/components/MorePage.vue`, `app/components/BottomBar.vue`, `app/features/account/`, `app/utils/form.ts`, `app/composables/useFormErrorRecheck.ts`.
+Source: `app/composables/useSession.ts`, `app/utils/route-access.ts`, `app/middleware/auth.global.ts`, `app/layouts/`, `app/components/AppShell.vue`, `app/components/MorePage.vue`, `app/components/BottomBar.vue`, `app/components/BackButton.vue`, `app/features/account/`, `app/utils/form.ts`, `app/composables/useFormErrorRecheck.ts`.
 
 ## The session
 
@@ -30,7 +30,7 @@ Sign-out: `useSignOut()` from `~/features/account` (ends the session in the app 
 | `area: 'shop'` | An active shop's member, never the super admin |
 | `permission: 'shop:create'` | A granted statement |
 
-`homePath(me)`: `/platform/shops`, `/` (an active shop's Fill slip page, D47), or `/unavailable` (suspended, or no shop). Pages also set `title` (an i18n key) and `layout`.
+`homePath(me)`: `/platform/shops`, `/` (an active shop's Today page, D49), or `/unavailable` (suspended, or no shop). Pages also set `title` (an i18n key) and `layout`.
 
 ```ts
 definePageMeta({ layout: 'platform', area: 'platform', permission: 'shop:create', title: 'platform.newShop.title' })
@@ -62,6 +62,19 @@ const links: ShellLink[] = [
 `ShellLink` is a label key, an icon and a path. A feature's links come from its `navigation.ts`, exported by its `index.ts` (`platformNavigation`). Every page's `UDashboardNavbar` sets `:toggle="false"`: there is no sidebar.
 
 **More** (`<MorePage>`): the area's other pages (`links`) and Account as one list, Appearance (`UColorModeSelect`), the default slot for the area's own sections, and Sign out last. `pages/more.vue` passes the support card; `pages/platform/more.vue` passes nothing.
+
+**Back** (`<BackButton fallback="/parent" :title="…" />`): every level-2 page puts it in `UDashboardNavbar`'s `#leading` slot, never a hand-written `UButton` with a fixed `to`. It goes to the page it came from in history (filters in the URL survive), otherwise to `fallback`, the parent route; `to` (a task page's fixed parent) always goes there. `title` is the page's title: the arrow and the title are one button named "Back: <title>", wrapped in the page's `h1`, so leave the navbar's own `title` out.
+
+```vue
+<UDashboardNavbar :toggle="false">
+  <template #leading>
+    <BackButton
+      fallback="/platform/shops"
+      :title="t('platform.newShop.title')"
+    />
+  </template>
+</UDashboardNavbar>
+```
 
 **Action bar** (`<BottomBar>`, [responsive-layout → Page anatomy](../standards/responsive-layout.md#5-page-anatomy)): a page's primary action in thumb reach. Put it in the `UDashboardPanel`'s `#footer` slot: it sits in the page's flow below the scrolling body, so on a level-1 page it is directly above the tab bar and on a level-2 page at the bottom of the screen, and the body always ends above it with no spacer. `AppShell` stacks the page, the tab bar and the safe-area inset in one screen-high column; nothing is fixed over the page. One per page.
 
@@ -109,7 +122,7 @@ Form schemas take `t` for their messages (`signInFormSchema(t)`, `newShopFormSch
 | `parseMoney(text, currency)` | What a person typed → minor units, or `null` (`'12.5'` USD → `1250`; riel refuse decimals) |
 | `moneyInput(minor, currency)` | Minor units → the plain text a form shows (`'12.50'`) |
 | `formatDate(iso)` | `16 Nov 2026`, in Phnom Penh time |
-| `formatDateTime(iso)` | `16 Nov 2026, 14:05`, 24-hour, in Phnom Penh time |
+| `formatDateTime(iso)` | `16 Nov 2026, 2:05 PM`, 12-hour with AM/PM, in Phnom Penh time |
 
 The only place in `app/` that may call `Intl` (ESLint).
 

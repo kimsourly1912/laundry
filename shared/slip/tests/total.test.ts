@@ -9,47 +9,30 @@ const fields: SvgSlipField[] = [
   { key: 'express', label: 'Express', type: 'checkbox', required: false },
   { key: 'note', label: 'Note', type: 'text', required: false },
 ]
-const total = (values: Record<string, number | boolean | string>, prices: Record<string, number>, currency: 'KHR' | 'USD' = 'KHR') =>
-  slipTotal({ fields, prices: new Map(Object.entries(prices)), values, currency })
+const total = (values: Record<string, number | boolean | string>, prices: Record<string, number>) =>
+  slipTotal({ fields, prices: new Map(Object.entries(prices)), values })
 
-describe('slipTotal (D56)', () => {
-  it('adds kg × price, pieces × price and a ticked service once', () => {
-    const result = total({ wash_kg: 2.5, shirt_count: 3, express: true, note: 'x' }, { wash_kg: 1500, shirt: 2000, express: 5000 })
-    expect(result.lines.map(line => [line.key, line.quantity, line.unitPrice])).toEqual([['wash_kg', 2.5, 1500], ['shirt', 3, 2000], ['express', 1, 5000]])
-    expect(result.amount).toBe(14800) // 3,750 + 6,000 + 5,000 = 14,750 → 14,800
+describe('slipTotal (D56, in dollars: D59)', () => {
+  it('adds kg × price, pieces × price and a ticked service once, in cents', () => {
+    const result = total({ wash_kg: 2.5, shirt_count: 3, express: true, note: 'x' }, { wash_kg: 150, shirt: 200, express: 500 })
+    expect(result.lines.map(line => [line.key, line.quantity, line.unitPrice])).toEqual([['wash_kg', 2.5, 150], ['shirt', 3, 200], ['express', 1, 500]])
+    expect(result.amount).toBe(1475) // $3.75 + $6.00 + $5.00
   })
 
-  it('rounds riel once, to the nearest 100, half up', () => {
-    expect(total({ wash_kg: 0.3 }, { wash_kg: 1500 }).amount).toBe(500) // 450 → 500
-    expect(total({ wash_kg: 0.29 }, { wash_kg: 1500 }).amount).toBe(400) // 435 → 400
-    expect(total({ shirt_count: 1 }, { shirt: 2049 }).amount).toBe(2000)
-  })
-
-  it('rounds dollars to the cent without floating-point drift', () => {
-    expect(total({ wash_kg: 2.33 }, { wash_kg: 150 }, 'USD').amount).toBe(350) // 349.5 cents → 350
-    expect(total({ wash_kg: 0.1, shirt_count: 1 }, { wash_kg: 3, shirt: 100 }, 'USD').amount).toBe(100) // 0.3 + 100
+  it('rounds once to the cent, half up, without floating-point drift', () => {
+    expect(total({ wash_kg: 2.33 }, { wash_kg: 150 }).amount).toBe(350) // 349.5 cents → 350
+    expect(total({ wash_kg: 2.32 }, { wash_kg: 150 }).amount).toBe(348)
+    expect(total({ wash_kg: 0.1, shirt_count: 1 }, { wash_kg: 3, shirt: 100 }).amount).toBe(100) // 0.3 + 100
   })
 
   it('leaves out an entered item with no price and names it; blank, zero and unticked count for nothing', () => {
-    const result = total({ shirt_count: 2, rug: 1, wash_kg: 0, express: false }, { shirt: 2000 })
-    expect(result).toEqual({ lines: [{ key: 'shirt', label: 'Shirt', unit: 'piece', quantity: 2, unitPrice: 2000 }], unpriced: [{ key: 'rug', label: 'Rug' }], amount: 4000 })
+    const result = total({ shirt_count: 2, rug: 1, wash_kg: 0, express: false }, { shirt: 200 })
+    expect(result).toEqual({ lines: [{ key: 'shirt', label: 'Shirt', unit: 'piece', quantity: 2, unitPrice: 200 }], unpriced: [{ key: 'rug', label: 'Rug' }], amount: 400 })
   })
 
   it('no total when nothing priced was entered', () => {
-    expect(total({}, { shirt: 2000 }).amount).toBeNull()
+    expect(total({}, { shirt: 200 }).amount).toBeNull()
     expect(total({ rug: 2 }, {})).toMatchObject({ amount: null, unpriced: [{ key: 'rug' }] })
-  })
-
-  it('a slip in the other currency converts the sum at the rate, then rounds once', () => {
-    const values = { wash_kg: 2.5, shirt_count: 3 } // 9,750 ៛
-    const prices = new Map([['wash_kg', 1500], ['shirt', 2000]])
-    expect(slipTotal({ fields, prices, values, currency: 'USD', priceCurrency: 'KHR', rate: 4100 }).amount).toBe(238) // $2.378… → $2.38
-    expect(slipTotal({ fields, prices: new Map([['shirt', 150]]), values: { shirt_count: 3 }, currency: 'KHR', priceCurrency: 'USD', rate: 4100 }).amount).toBe(18500) // $4.50 = 18,450 ៛
-  })
-
-  it('no calculated total in the other currency without a rate; the lines still show what was priced', () => {
-    const result = slipTotal({ fields, prices: new Map([['shirt', 2000]]), values: { shirt_count: 1 }, currency: 'USD', priceCurrency: 'KHR' })
-    expect(result).toMatchObject({ amount: null, lines: [{ key: 'shirt', unitPrice: 2000 }] })
   })
 })
 

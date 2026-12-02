@@ -5,17 +5,19 @@ import { requireOneChange, runBatch } from '#server/utils/batch'
 import { auditStatement } from '#server/features/platform'
 import { renameShopStatement } from '#server/features/identity'
 import type { ShopActor } from '#server/features/identity'
+import { currentRate } from '#server/features/exchange-rate'
 import { shopChanged, shopNotFound } from './shops.errors'
 import * as repo from './shops.repository'
 
 /**
  * The shop's profile (D56): what its slips print through the profile placeholders. The owner reads
- * and keeps it; the platform can fill it during setup (`updateShop`). The shop is the actor's.
+ * and keeps it; the platform can fill it during setup (`updateShop`). The shop is the actor's. With
+ * it, the platform's exchange rate (D59), which the counter works out riel figures at.
  */
 export async function getSettings(db: Db, actor: ShopActor): Promise<ShopSettings> {
-  const row = await repo.findSettings(db, actor.shopId)
+  const [row, exchangeRate] = await Promise.all([repo.findSettings(db, actor.shopId), currentRate(db)])
   if (!row) throw shopNotFound()
-  return row
+  return { ...row, exchangeRate }
 }
 
 interface ProfileSave {
@@ -31,8 +33,8 @@ interface ProfileSave {
  */
 export function profileSaveStatements(db: Db, save: ProfileSave): { statements: Statement[], changed: (keyof ShopProfile)[] } {
   const { shopId, before, input, now } = save
-  const { version, name, phone, phone2, address, contact, note, currency, exchangeRate } = input
-  const fields = { phone, phone2, address, contact, note, currency, exchangeRate }
+  const { version, name, phone, phone2, address, contact, note } = input
+  const fields = { phone, phone2, address, contact, note }
   return {
     statements: [
       repo.updateSettingsAtVersion(db, { shopId, version, now, fields }),

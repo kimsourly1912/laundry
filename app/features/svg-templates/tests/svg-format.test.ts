@@ -22,7 +22,7 @@ describe('formatSvg', () => {
     const source = '<svg viewBox="0 0 400 300">\n<rect x="0" y="0" width="10" height="10" fill="#fff"/>  <text x="4" y="40" data-field="name"></text></svg>'
     const once = formatSvg(source)
     expect(formatSvg(once)).toBe(once)
-    expect(inspectNativeSvg(once, fields)).toEqual(inspectNativeSvg(source, fields))
+    expect(inspectNativeSvg({ source: once, fields })).toEqual(inspectNativeSvg({ source, fields }))
   })
 
   it('leaves text that isn’t SVG alone', () => {

@@ -122,9 +122,12 @@ export function isStaleWrite(error: unknown): boolean {
   return messageChain(error).some(message => /malformed json/i.test(message))
 }
 
-/** Whether a write failed on a unique index (a duplicate phone, a replayed idempotency key). */
-export function isUniqueViolation(error: unknown): boolean {
-  return messageChain(error).some(message => /unique constraint/i.test(message))
+/**
+ * Whether a write failed on a unique index (a duplicate phone, a replayed idempotency key); with
+ * `column` (`'orders.code'`), only on an index that has that column.
+ */
+export function isUniqueViolation(error: unknown, column?: string): boolean {
+  return messageChain(error).some(message => /unique constraint/i.test(message) && (!column || message.includes(column)))
 }
 
 /** Whether a write failed on a foreign key (a referenced row is missing, or a row is still referenced). */

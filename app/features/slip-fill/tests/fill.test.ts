@@ -33,7 +33,7 @@ describe('fillSteps', () => {
 
   it('draws the phone as typed', () => {
     const data = fillData({ ...emptyFill(), phone: '012 345 678', amount: 500 }, { shop: SHOP, date: '2026-11-17' })
-    expect(data.order).toEqual({ number: null, date: '2026-11-17', phone: '012 345 678', amount: 500, paid: false })
+    expect(data.order).toEqual({ code: null, date: '2026-11-17', phone: '012 345 678', amount: 500, paid: false })
     expect(fillData({ ...emptyFill(), phone: '  ' }, { shop: SHOP, date: null }).order.phone).toBeNull()
   })
 })

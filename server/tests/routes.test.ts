@@ -73,6 +73,9 @@ const PLATFORM_STATEMENTS: Record<string, string> = {
   'platform/slip-templates/shop-status.get.ts': `{ template: ['read'], shop: ['read'] }`,
   'platform/shops/[shopId]/slip-template.get.ts': `{ template: ['read'] }`,
   'platform/shops/[shopId]/slip-template.put.ts': `{ template: ['write'], shop: ['update'] }`,
+  // The exchange rate every shop uses (D59).
+  'platform/exchange-rate.get.ts': `{ rate: ['read'] }`,
+  'platform/exchange-rate.put.ts': `{ rate: ['update'] }`,
 }
 
 /**

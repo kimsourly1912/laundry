@@ -60,6 +60,8 @@ export const platformStatements = {
   owner: ['create', 'reset-password', 'revoke-sessions'],
   // Slip templates, designed in the studio and attached to shops (D31; plan S1, step 2).
   template: ['read', 'write'],
+  // The exchange rate every shop uses (D59): shops read it through their own settings.
+  rate: ['read', 'update'],
 } as const
 
 export const platformAc = createAccessControl(platformStatements)
@@ -70,6 +72,7 @@ export const platformRoles = {
     shop: ['create', 'read', 'update', 'suspend'],
     owner: ['create', 'reset-password', 'revoke-sessions'],
     template: ['read', 'write'],
+    rate: ['read', 'update'],
   }),
 }
 

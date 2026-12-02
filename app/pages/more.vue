@@ -17,13 +17,22 @@ const links = computed(() => [
 
 <template>
   <MorePage :links="links">
-    <UPageCard
-      v-if="supportUrl"
-      :title="t('more.support')"
-      :description="t('more.supportDescription')"
-      variant="subtle"
-    >
-      <div>
+    <UCard v-if="supportUrl">
+      <template #header>
+        <div class="flex items-center gap-2">
+          <UIcon
+            name="i-lucide-life-buoy"
+            class="size-5 text-primary"
+          />
+          <h2 class="font-semibold text-highlighted">
+            {{ t('more.support') }}
+          </h2>
+        </div>
+      </template>
+      <div class="space-y-4">
+        <p class="text-sm text-muted">
+          {{ t('more.supportDescription') }}
+        </p>
         <UButton
           :label="t('more.contactSupport')"
           icon="i-lucide-message-circle"
@@ -33,6 +42,6 @@ const links = computed(() => [
           external
         />
       </div>
-    </UPageCard>
+    </UCard>
   </MorePage>
 </template>

@@ -35,7 +35,7 @@ Check every changed screen at **320, 390 and 1440 px**, plus one landscape phone
 - [ ] Tailwind tokens only: no arbitrary values, hex colors or palette classes.
 - [ ] Semantic colors keep their meaning; status has text, not color alone ([ui §2](./ui.md#2-color-tokens), [§10](./ui.md#10-status-and-badges)).
 - [ ] Status colors come from the one shared mapping.
-- [ ] No card inside a card; spacing on the 4px scale.
+- [ ] No card inside a card; spacing on the 4px scale. Cards are `UCard` with an icon and `h2` title in `#header` ([ui §8](./ui.md#8-surfaces)), never `UPageCard`.
 - [ ] One primary action per page, at most one per card or overlay; destructive actions confirm and are never primary ([ui §9](./ui.md#9-action-hierarchy)).
 - [ ] Icons match the one-icon-per-concept table ([ui §7](./ui.md#7-icons)).
 
@@ -50,7 +50,7 @@ Check every changed screen at **320, 390 and 1440 px**, plus one landscape phone
 - [ ] Controls keep Nuxt UI's default sizes; targets ≥ 24×24px with `gap-2` between; a record row is large by its content ([ui §6](./ui.md#6-density-and-touch-targets)).
 - [ ] Everything works by keyboard in a logical order; focus is visible.
 - [ ] Focus lands sensibly after open, close, save, removal and a failed submit.
-- [ ] Icon-only controls and row actions have names that include the record ("Actions for slip No. 61").
+- [ ] Icon-only controls and row actions have names that include the record ("Actions for slip #K7M4Q").
 - [ ] Bars never hide the focused field or the last content; bottom bars pad the safe area.
 
 ## States

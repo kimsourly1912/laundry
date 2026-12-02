@@ -1,6 +1,5 @@
 import * as v from 'valibot'
 import type { PriceUnit } from './prices'
-import { CURRENCIES } from './shop-settings'
 import type { Currency } from './shop-settings'
 import { idSchema, optionalParam, pageQuerySchema, versionSchema } from './common'
 import { keySchema, MAX_ELEMENTS, MAX_GROUPS, TEXT_FIELD_MAX } from './slip-design'
@@ -41,15 +40,18 @@ export type TotalSource = typeof TOTAL_SOURCES[number]
  */
 export interface OrderPricing {
   source: TotalSource
-  /** Minor units of the slip's currency; `null` when nothing priced was entered, or no rate converts it. */
+  /** Minor units of the slip's currency; `null` when nothing priced was entered (or, before D59, no rate converted it). */
   calculated: number | null
   /** Unit prices in `priceCurrency`. */
   lines: { key: string, label: string, unit: PriceUnit, quantity: number, unitPrice: number }[]
   /** Entered items with no price: left out of `calculated`. */
   unpriced: { key: string, label: string }[]
-  /** The shop's main currency when saved: what the prices were in. */
+  /** What the prices were in: `USD` since D59; a slip saved before may say `KHR`. */
   priceCurrency: Currency
-  /** Riel per dollar used to convert, when the slip is in the other currency; else `null`. */
+  /**
+   * Since D59: the platform's riel per dollar when saved, for the riel figure (`null`: none set).
+   * Before: the rate a slip in the shop's other currency was converted at.
+   */
   rate: number | null
 }
 
@@ -67,10 +69,8 @@ export const createOrderSchema = v.strictObject({
   ),
   /** Digits only (`012345678`), stored as typed. Empty when the slip has none. */
   phone: v.pipe(v.string(), v.trim(), v.maxLength(30, 'At most 30 characters')),
-  /** Minor units of the slip's currency; `null` when empty. */
+  /** Cents: a new slip is in dollars (D59). `null` when empty. */
   amount: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(AMOUNT_MAX))),
-  /** The slip's currency (D56): the shop's main one when not given. */
-  currency: v.optional(v.picklist(CURRENCIES)),
   /**
    * Where `amount` came from (D56): `calculated` from the shop's prices (the server works it out
    * again: 409 `PRICES_CHANGED` when it differs), or `manual`, typed by the owner and kept as typed.
@@ -79,7 +79,7 @@ export const createOrderSchema = v.strictObject({
 })
 export type CreateOrderInput = v.InferOutput<typeof createOrderSchema>
 
-/** The shop’s saved slips, newest first. Search matches a slip number or the entered phone. */
+/** The shop’s saved slips, newest first. Search matches a slip code or the entered phone. */
 export const orderListQuerySchema = v.object({
   ...pageQuerySchema,
   search: optionalParam(v.pipe(v.string(), v.trim(), v.maxLength(30))),
@@ -96,7 +96,8 @@ export interface TodaySlips {
 /** An order in a list (Overview's latest orders). */
 export interface OrderListItem {
   id: string
-  number: number
+  /** The short code that names the slip (`K7M4Q`), unique in the shop. */
+  code: string
   /** The shop's day, `YYYY-MM-DD`. */
   date: string
   /** The customer's name as saved with the order (D39), or `null`. */

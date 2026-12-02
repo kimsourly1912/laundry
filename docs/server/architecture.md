@@ -22,7 +22,7 @@ Telegram ──► POST /api/webhooks/telegram
 Cron ──► Nitro scheduled tasks (outbox delivery, cleanup)
 ```
 
-- **The server owns every rule:** order numbers, dates, template versions, order state, paid state, permissions, tenancy, and the check of every slip value against its template version. The client asks; it never decides.
+- **The server owns every rule:** slip codes, dates, template versions, order state, paid state, permissions, tenancy, and the check of every slip value against its template version. The client asks; it never decides.
 - **Rendering (spec T15):** app screens are a SPA. Server rendering stays on for a future public page (`/t/**` keeps its rule).
 - **No public API for outside clients.** A native app or outside client would need its own decision (spec T16).
 
@@ -54,7 +54,8 @@ Server code is organized by feature, one business area each:
 | `identity` | Better Auth config, permissions, access decisions, owner accounts, password rules, session lifetimes and revocation |
 | `platform` | audit events, idempotency keys, job runs |
 | `shops` | the shop's profile (D56), suspend/resume |
-| `prices` | the shop's prices for its active slip's items, and the platform's count of them (D56) |
+| `prices` | the shop's prices for its active slip's items, in dollars, and the platform's count of them (D56, D59) |
+| `exchange-rate` | the platform's one exchange rate, which shows a dollar total in riel (D59) |
 | `templates` | SVG slip templates, their published versions and each shop's activation (D49, D52); the SVG renderer and its Khmer fonts |
 | `customers` | historical customer records linked from saved slips |
 | `orders` | saved slips and their counters, preview rendering, creation and lookup (D47) |
@@ -138,7 +139,7 @@ The actor (`{ userId, shopId, statements }`) comes from the session; `shopId` is
 | Topic | Rule |
 |---|---|
 | **Ids** | UUID v7 for our tables, generated in the app. Better Auth tables keep Better Auth's ids. Ids are opaque. |
-| **Money** (T12) | Integer minor units + a currency code next to every amount. KHR = riel, USD = cents. Never floats. Rounding only in `orders.rules.ts`. |
+| **Money** (T12) | Integer minor units + a currency code next to every amount. USD = cents for prices and every new slip (D59); KHR = riel on slips saved before, and for the riel figure the platform's exchange rate works out. Never floats. A total rounds once to the cent (`shared/slip/total.ts`). |
 | **Weight** (T13) | Integer grams. |
 | **Time** (T14) | Stored as UTC; sent as ISO 8601. "Today" and an order's date use `Asia/Phnom_Penh`, computed on the server. |
 | **Names** | Tables `snake_case` plural; columns `snake_case` in SQL, `camelCase` in TypeScript and JSON (`casing: 'snake_case'`). Enum values lower `snake_case` with a `CHECK`. |
@@ -172,7 +173,7 @@ Only `notifications` (sent/skipped after 90 days) and `idempotency_keys` (after 
 
 D1 has no interactive transactions (spec T9). A write touching several rows is **one `db.batch([...])`**, all-or-nothing:
 - Reads for validation happen before the batch. A **guard** in the batch catches anything that changed in between and aborts the whole batch (`requireOneChange` after a conditional update; `requireCount` for set checks). `runBatch(db, statements, onStale)` turns a guard failure into the feature's conflict error.
-- **Values the database computes** are computed in the same batch: the order number is `order_counters.last_number + 1`, updated and used in one batch, so two orders at the same moment never share a number.
+- **Values the database computes** are computed in the same batch: the internal order number is `order_counters.last_number + 1`, updated and used in one batch, so two orders at the same moment never share a number. A slip's random `code` can't be computed by the database: the service picks it, and the `(shop_id, code)` unique index refuses a taken one (the whole batch fails and runs again with a new code, `isUniqueViolation(error, 'orders.code')`).
 - **D1 limits:** at most 100 bound parameters per statement (split long lists into chunks, one statement per chunk in the same batch); `LIKE` patterns limited to 50 bytes (search with `instr`, not `like`). The SQLite test harness enforces the same limits. Details: [repositories → D1 limits](./repositories.md#d1-limits).
 
 ### Idempotency

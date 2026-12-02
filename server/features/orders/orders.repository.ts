@@ -16,7 +16,7 @@ import type { OrderShopCopy } from './orders.schema'
 
 const orderColumns = {
   id: orders.id,
-  number: orders.number,
+  code: orders.code,
   date: orders.date,
   templateVersionId: orders.templateVersionId,
   values: orders.values,
@@ -41,7 +41,7 @@ const orderColumns = {
 
 export interface OrderRow {
   id: string
-  number: number
+  code: string
   date: string
   templateVersionId: string
   values: SlipValues
@@ -69,18 +69,18 @@ export function findOrder(db: Db, shopId: string, orderId: string): Promise<Orde
 }
 
 export interface OrderFilter {
-  /** Exact: the unique `(shop_id, number)` index. */
-  number?: number
+  /** Exact, upper case: the unique `(shop_id, code)` index. */
+  code?: string
   /** Exact E.164 (`orders_shop_phone_idx`): one phone may have several orders. */
   phone?: string
 }
 
 /** The shop's orders, newest first (`orders_shop_created_idx`), filtered, a page at a time, with how many match. */
 export async function listOrders(db: Db, shopId: string, query: OrderFilter & Pick<OrderListQuery, 'page' | 'pageSize'>): Promise<{ rows: OrderRow[], total: number }> {
-  const { page, pageSize, number, phone } = query
+  const { page, pageSize, code, phone } = query
   const where = and(
     eq(orders.shopId, shopId),
-    number === undefined ? undefined : eq(orders.number, number),
+    code === undefined ? undefined : eq(orders.code, code),
     phone === undefined ? undefined : eq(orders.phone, phone),
   )
   const [rows, [counted]] = await db.batch([
@@ -140,6 +140,8 @@ export function raiseCounterStatement(db: Db, shopId: string): Statement {
 
 interface NewOrder {
   id: string
+  /** The slip's short code (`newOrderCode`). */
+  code: string
   shopId: string
   date: string
   templateVersionId: string
@@ -153,14 +155,16 @@ interface NewOrder {
 }
 
 /**
- * The order, numbered from the shop's counter as raised by `raiseCounterStatement` just before it
- * in the same batch: two orders at once never share a number (architecture → Atomic writes).
+ * The order, with the code it's given and the next internal number from the shop's counter as raised
+ * by `raiseCounterStatement` just before it in the same batch (architecture → Atomic writes). The
+ * `(shop_id, code)` index refuses a code the shop already has, which fails the whole batch.
  */
 export function insertOrderStatement(db: Db, order: NewOrder): Statement {
-  const { id, shopId, date, templateVersionId, values, shop, phone, amount, pricing, userId, now } = order
+  const { id, code, shopId, date, templateVersionId, values, shop, phone, amount, pricing, userId, now } = order
   return db.insert(orders).values({
     id,
     shopId,
+    code,
     number: sql`(select ${orderCounters.lastNumber} from ${orderCounters} where ${orderCounters.shopId} = ${shopId})`,
     date,
     templateVersionId,

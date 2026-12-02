@@ -29,11 +29,15 @@ export function revokeChatLinksStatement(db: Db, chatId: string, now: Date): Sta
 
 // --- The outbox ---
 
-/** One message to one chat (the slip when someone links); nothing if it was queued already. */
-export function queueChatMessageStatement(db: Db, message: { shopId: string, orderId: string, chatId: string, kind: NotificationKind, now: Date }): Statement {
-  const { shopId, orderId, chatId, kind, now } = message
+/**
+ * One message to one chat (the slip when someone links); nothing if it was queued already. With
+ * `scan` (the update's id) each scan is its own message, and Telegram's retry of the same update
+ * is still a repeat.
+ */
+export function queueChatMessageStatement(db: Db, message: { shopId: string, orderId: string, chatId: string, kind: NotificationKind, scan?: number, now: Date }): Statement {
+  const { shopId, orderId, chatId, kind, scan, now } = message
   return db.insert(notifications)
-    .values({ id: `${kind}:${orderId}:${chatId}`, shopId, orderId, chatId, kind, nextAttemptAt: now, createdAt: now })
+    .values({ id: scan === undefined ? `${kind}:${orderId}:${chatId}` : `${kind}:${orderId}:${scan}:${chatId}`, shopId, orderId, chatId, kind, nextAttemptAt: now, createdAt: now })
     .onConflictDoNothing()
 }
 

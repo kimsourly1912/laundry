@@ -23,12 +23,12 @@ import { drawNativeSvg, inspectNativeSvg } from '#shared/slip/native-svg'
 import { svgTemplateFields } from '#shared/slip/svg-template-design'
 
 const fields = svgTemplateFields(design)
-const { drawing, issues } = inspectNativeSvg(design.svgSource!, fields)
+const { drawing, issues } = inspectNativeSvg({ source: design.svgSource!, fields })
 const svg = drawing && !issues.length ? drawNativeSvg({ drawing, fields, data, text }) : undefined
 ```
 
 - `issues` are `{ kind, key? }`: a format, size or canvas problem, a tag or attribute outside the allowed set, a field that is missing, bound twice or unknown. The editor shows each in plain words (`svgTemplates.problems.*`); Publish needs none.
-- `drawNativeSvg` puts each value in its `data-field` text as glyph paths (no fonts in the output), with the shop name, slip number and date as system fields.
+- `drawNativeSvg` puts each value in its `data-field` text as glyph paths (no fonts in the output), with the shop name, slip code (`slip_number`, kept as the name so saved templates still work) and date as system fields.
 
 ## Text (`shared/slip/text.ts`)
 
@@ -44,6 +44,7 @@ const svg = drawing && !issues.length ? drawNativeSvg({ drawing, fields, data, t
 What a slip can price and what its total comes to ([D56](../decisions.md#d56-the-owner-keeps-the-shop-profile-and-prices-the-total-is-calculated)). The counter's form and the server's save run the same `slipTotal`, so a total the form calls calculated is the one the server accepts.
 
 ```ts
+import { rielOf } from '#shared/slip/currency'
 import { pricedItems } from '#shared/slip/pricing'
 import { slipTotal } from '#shared/slip/total'
 import type { SvgSlipField } from '#shared/contracts/svg-slip-template'
@@ -53,15 +54,16 @@ const fields: SvgSlipField[] = [
   { key: 'shirt_count', label: 'Shirt', type: 'whole_number', required: false, catalogKey: 'shirt' },
 ]
 pricedItems(fields) // [{ key: 'wash_kg', unit: 'kg', … }, { key: 'shirt', unit: 'piece', fieldKeys: ['shirt_count'], … }]
-const total = slipTotal({ fields, prices: new Map([['wash_kg', 1500], ['shirt', 2000]]), values: { wash_kg: 2.5, shirt_count: 3 }, currency: 'KHR' })
-total.amount // 9800: 3,750 + 6,000, rounded to the nearest 100 ៛
+const total = slipTotal({ fields, prices: new Map([['wash_kg', 150], ['shirt', 200]]), values: { wash_kg: 2.5, shirt_count: 3 } })
+total.amount // 975: $3.75 + $6.00, in cents
+rielOf(total.amount, 4100) // 40000: 39,975 ៛ to the nearest 100
 ```
 
 - `pricedItems(fields)`: a whole count per piece, a weight per kg, a checkbox flat; never text, phone or total. Keyed by the field's `catalogKey`, or its own key, once per key.
-- `slipTotal({ fields, prices, values, currency, priceCurrency?, rate? })`: prices are in `priceCurrency` (the shop's main one), the total in `currency` (the slip's), converted at `rate` before rounding (no total without one); `lines` (what was priced), `unpriced` (entered with no price: left out) and `amount`, rounded once (riel to 100 ៛ half up, dollars to the cent; worked in hundredths, so no floating-point drift). `null` when nothing priced was entered.
+- `slipTotal({ fields, prices, values })`: prices and the total are in cents (D59); `lines` (what was priced), `unpriced` (entered with no price: left out) and `amount`, rounded once to the cent, half up (worked in hundredths, so no floating-point drift). `null` when nothing priced was entered.
 - `unpricedFieldKeys({ fields, prices, values })`: the field keys the counter marks "No price": each count, weight or ticked service with a value whose item (catalog key, or its own key) has no price. Blank, zero and unticked fields are never in it.
 
-Riel and dollars (`shared/slip/currency.ts`): `convertMinor(amount, { from, to, rate })`, `roundMinor(amount, currency)` and `totalIn(currency, { amount, currency, rate })`, which draws `total_khr` and `total_usd`.
+Riel and dollars (`shared/slip/currency.ts`): `rielOf(cents, rate)`, a dollar amount's riel figure at the platform's rate (D59), to the nearest 100 ៛, or `null` without both; `convertMinor(amount, { from, to, rate })`, `roundMinor(amount, currency)` and `totalIn(currency, { amount, currency, rate })`, which draws `total_khr` and `total_usd` from a slip's own amount and saved rate (a slip saved before D59 may be in riel).
 
 ## Rendering on the server (`server/features/templates/templates.render.ts`)
 

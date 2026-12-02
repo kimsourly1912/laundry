@@ -7,14 +7,14 @@ import { PRICE_UNITS } from '#shared/contracts/prices'
 /**
  * The shop's prices (D56, docs/server/data-model.md → shop_prices): one row per priced item,
  * keyed by the item's catalog key (or a custom field's key), so a price outlives the template it was
- * first set on. Never deleted: a cleared price keeps its row with no amount. A price in another
- * currency than the shop's counts as unset.
+ * first set on. Never deleted: a cleared price keeps its row with no amount. Prices are in dollars
+ * (D59): `currency` is always `USD`, and migration `0015` cleared the riel ones.
  */
 export const shopPrices = sqliteTable('shop_prices', {
   shopId: shopId(),
   key: text().notNull(),
   unit: text({ enum: PRICE_UNITS }).notNull(),
-  /** Minor units of `currency`; `null` once cleared. */
+  /** Cents; `null` once cleared. */
   amount: integer(),
   currency: text({ enum: CURRENCIES }).notNull(),
   version: integer().notNull().default(1),

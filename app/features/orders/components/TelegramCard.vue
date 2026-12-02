@@ -14,6 +14,19 @@ async function load() {
 
 onMounted(load)
 
+const toast = useToast()
+/** For a customer who can't scan the QR: the same link, to send in any chat. */
+async function copyLink() {
+  if (!url.value) return
+  try {
+    await navigator.clipboard.writeText(url.value)
+    toast.add({ title: t('orders.telegram.copied'), color: 'success', icon: 'i-lucide-check' })
+  }
+  catch {
+    toast.add({ title: t('orders.telegram.copyFailed'), color: 'error', icon: 'i-lucide-circle-alert' })
+  }
+}
+
 const qr = computed(() => {
   if (!url.value) return undefined
   const { data, size } = encode(url.value, { ecc: 'M', border: 4 })
@@ -28,17 +41,12 @@ const qr = computed(() => {
     aria-labelledby="telegram-title"
     data-testid="telegram-card"
   >
-    <div class="space-y-1">
-      <h2
-        id="telegram-title"
-        class="font-semibold text-highlighted"
-      >
-        {{ t('orders.telegram.title') }}
-      </h2>
-      <p class="text-sm text-muted">
-        {{ t('orders.telegram.hint') }}
-      </p>
-    </div>
+    <p
+      id="telegram-title"
+      class="text-center text-sm text-muted"
+    >
+      {{ t('orders.telegram.hint') }}
+    </p>
     <PageLoadError
       v-if="telegram.error.value"
       :error="telegram.error.value"
@@ -65,6 +73,14 @@ const qr = computed(() => {
           fill="#000"
         />
       </svg>
+      <UButton
+        :label="t('orders.telegram.copyLink')"
+        icon="i-lucide-link"
+        color="neutral"
+        variant="outline"
+        data-testid="telegram-copy-link"
+        @click="copyLink"
+      />
       <UButton
         :label="t('orders.telegram.refresh')"
         icon="i-lucide-refresh-cw"

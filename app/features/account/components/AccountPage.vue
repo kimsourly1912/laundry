@@ -21,18 +21,12 @@ const signOutOthers = useMutation(() => apiFetch('/auth/revoke-other-sessions', 
 <template>
   <UDashboardPanel id="account">
     <template #header>
-      <UDashboardNavbar
-        :toggle="false"
-        :title="t('account.page.title')"
-      >
+      <UDashboardNavbar :toggle="false">
         <template #leading>
           <!-- Level 2 under More, in either area (D50). -->
-          <UButton
-            icon="i-lucide-arrow-left"
-            color="neutral"
-            variant="ghost"
-            :to="me?.platformRole ? '/platform/more' : '/more'"
-            :aria-label="t('common.actions.back')"
+          <BackButton
+            :fallback="me?.platformRole ? '/platform/more' : '/more'"
+            :title="t('account.page.title')"
           />
         </template>
       </UDashboardNavbar>
@@ -44,43 +38,60 @@ const signOutOthers = useMutation(() => apiFetch('/auth/revoke-other-sessions', 
           {{ t('account.page.signedInAs', { username: me?.user.username }) }}
         </p>
 
-        <UPageCard
-          :title="t('account.changePassword.title')"
-          variant="subtle"
-        >
+        <UCard>
+          <template #header>
+            <div class="flex items-center gap-2">
+              <UIcon
+                name="i-lucide-key-round"
+                class="size-5 text-primary"
+              />
+              <h2 class="font-semibold text-highlighted">
+                {{ t('account.changePassword.title') }}
+              </h2>
+            </div>
+          </template>
           <ChangePasswordForm @changed="sessions.refresh()" />
-        </UPageCard>
+        </UCard>
 
-        <UPageCard
-          :title="t('account.page.devices')"
-          variant="subtle"
-        >
-          <PageLoadError
-            v-if="sessions.error.value"
-            :error="sessions.error.value"
-            @retry="sessions.refresh()"
-          />
-          <USkeleton
-            v-else-if="sessions.loading.value"
-            class="h-5 w-48"
-          />
-          <p
-            v-else
-            class="text-sm"
-          >
-            {{ t('account.page.devicesCount', others) }}
-          </p>
-          <UButton
-            :label="t('account.page.signOutOthers')"
-            icon="i-lucide-monitor-smartphone"
-            color="neutral"
-            variant="outline"
-            :disabled="!others"
-            :loading="signOutOthers.pending.value"
-            class="self-start"
-            @click="signOutOthers.execute(undefined)"
-          />
-        </UPageCard>
+        <UCard>
+          <template #header>
+            <div class="flex items-center gap-2">
+              <UIcon
+                name="i-lucide-monitor-smartphone"
+                class="size-5 text-primary"
+              />
+              <h2 class="font-semibold text-highlighted">
+                {{ t('account.page.devices') }}
+              </h2>
+            </div>
+          </template>
+          <div class="space-y-4">
+            <PageLoadError
+              v-if="sessions.error.value"
+              :error="sessions.error.value"
+              @retry="sessions.refresh()"
+            />
+            <USkeleton
+              v-else-if="sessions.loading.value"
+              class="h-5 w-48"
+            />
+            <p
+              v-else
+              class="text-sm"
+            >
+              {{ t('account.page.devicesCount', others) }}
+            </p>
+            <UButton
+              :label="t('account.page.signOutOthers')"
+              icon="i-lucide-monitor-smartphone"
+              color="neutral"
+              variant="outline"
+              :disabled="!others"
+              :loading="signOutOthers.pending.value"
+              @click="signOutOthers.execute(undefined)"
+            />
+          </div>
+        </UCard>
       </div>
     </template>
   </UDashboardPanel>

@@ -35,7 +35,7 @@ The palette is set once in `app.config.ts` (`primary`, `neutral`). Laundry uses 
 
 | Text | Use |
 |---|---|
-| `text-highlighted` | Headings, names, the main value in a row (an order number, a total) |
+| `text-highlighted` | Headings, names, the main value in a row (a slip code, a total) |
 | `text-default` | Body text |
 | `text-muted` | Supporting text, meta lines, help |
 | `text-dimmed` | Placeholders and disabled-looking content only |
@@ -68,7 +68,7 @@ Use Nuxt UI's `--ui-radius`. Don't set `rounded-*` on Nuxt UI components. Plain 
 | Level | Style | Where |
 |---|---|---|
 | Page title | `UDashboardNavbar` `title` | One per page |
-| Record title on a detail page | `text-xl font-semibold text-highlighted` (`h2`) | Slip No. 61, a template's name |
+| Record title on a detail page | `text-xl font-semibold text-highlighted` (`h2`) | Slip #K7M4Q, a template's name |
 | Section heading | `font-semibold text-highlighted` (`h2`/`h3`) | Card and form sections |
 | Body | `text-sm` | Lists, forms |
 | Supporting | `text-sm text-muted` | Meta lines, help |
@@ -78,7 +78,7 @@ Use Nuxt UI's `--ui-radius`. Don't set `rounded-*` on Nuxt UI components. Plain 
 - Khmer needs more line height than Latin text and its own font: [i18n §2](./i18n.md#2-khmer-that-users-type).
 - Long names wrap (`break-words`); truncate only where the full value is one tap away.
 - Headings follow document order (`h1` → `h2` → `h3`).
-- English copy: sentence case, verbs on buttons ("Save slip", "New slip"), no ALL CAPS.
+- English copy: sentence case, verbs on buttons ("Save", "New slip"), no ALL CAPS.
 
 ## 6. Density and touch targets
 
@@ -116,6 +116,21 @@ From the page outwards:
 2. **Section:** a heading plus content, separated by space or `USeparator`. Prefer sections to boxes.
 3. **Card** (`UCard` outline): one record in a collection, or one group of settings. **No card inside a card.** Rows inside a card use `divide-y`.
 4. **Overlays:** modals, slideovers, drawers, menus, popovers. The only surfaces with shadows (Nuxt UI's own).
+
+- **A card is `UCard`, never `UPageCard`** (it stacks the icon above the title and pads unevenly). A titled card uses the `#header` slot: one row (`flex items-center gap-2`) with a `size-5 text-primary` `UIcon` from §7, then an `h2` (`font-semibold text-highlighted`). The body stacks its parts with `space-y-4`; a card's description is a `text-sm text-muted` sentence in the body. A page's cards sit in one `space-y-6` column and add no width of their own: the shell already caps the page at `max-w-page`.
+- **Icon names are literal strings** (`name="i-lucide-key-round"`): the icon bundle finds them by scanning the source. After adding a new icon, restart the dev server.
+
+```vue
+<UCard>
+  <template #header>
+    <div class="flex items-center gap-2">
+      <UIcon name="i-lucide-key-round" class="size-5 text-primary" />
+      <h2 class="font-semibold text-highlighted">{{ t('account.changePassword.title') }}</h2>
+    </div>
+  </template>
+  <div class="space-y-4"><!-- fields, text, action --></div>
+</UCard>
+```
 
 - **Drawers and bottom sheets don't drag.** A sheet that moves under a finger closes by accident. Use `UDrawer` with its handle and dragging off; it closes with X, a tap outside, Escape or Back. One shared wrapper owns this, built with the first drawer (none yet); ESLint then forbids `UDrawer` elsewhere.
 - **Alerts** (`UAlert`, `variant="subtle"`) are for states that need action or explain a blocked action (conflict, shop suspended, load error). A page's standing explanation is a muted sentence, not an alert.
@@ -173,7 +188,7 @@ A switch that saves at once (a shop setting toggle) **never blocks the others**:
 
 - **Contrast:** text 4.5:1 (3:1 for large text and UI boundaries), in light and dark mode. Fix a failing shade with one theme variable, never per page.
 - **Focus:** never remove focus outlines. After an action, focus goes somewhere sensible: the next row after a removal, the trigger after a dialog closes, the first error after a failed submit.
-- **Names:** every control has a visible label or `aria-label`; row actions name their record ("Actions for slip No. 61").
+- **Names:** every control has a visible label or `aria-label`; row actions name their record ("Actions for slip #K7M4Q").
 - **Structure:** landmarks from the shell (the tab bar is a labelled `nav`, the current tab has `aria-current="page"`), headings in order, lists as `ul`/`ol`.
 - **Announcements:** async results reach screen readers (toasts, inline alerts, `role="status"` for "Saving… / Saved"). A loading skeleton is `role="status"` with `aria-busy="true"` and an `aria-label`.
 - **Input:** everything works by keyboard; nothing is hover-only; gestures have button alternatives.

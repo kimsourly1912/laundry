@@ -1,4 +1,6 @@
+import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { orders } from '#server/features/orders/orders.schema'
 import type { CreateOrderInput } from '#shared/contracts/orders'
 import { backfillReceiptSnapshots, createOrder, getOrder, listOrders, orderSlip, savedReceiptPng, todaySlips } from '#server/features/orders'
 import { activateSvgTemplate, createSvgTemplate, getShopActiveSvg, publishSvgTemplate, shopSlipTemplate, updateSvgTemplate } from '#server/features/templates'
@@ -52,19 +54,23 @@ describe('orders across two shops', () => {
 
     const correction = { input: { ...input(templateA.versionId), replaces, amount: 5000 }, key: newId(), now }
     const { order: replacement } = await createOrder(db, a, correction)
-    expect(replacement.number).toBe(3)
+    expect(replacement.code).toMatch(/^[2-9A-HJKMNP-RT-Z]{5}$/)
     expect((await getOrder(db, a, original.id))).toMatchObject({ amount: 7000, status: 'cancelled', version: 2 })
     expect(await createOrder(db, a, correction)).toMatchObject({ order: { id: replacement.id }, replayed: true })
     expect(await refusal(createOrder(db, a, { ...correction, key: newId() }))).toBe('409 SLIP_ALREADY_VOID')
-    expect(await todaySlips(db, a, now)).toEqual({ date: '2026-12-01', count: 1, charges: [{ currency: 'KHR', amount: 5000 }] })
-    expect(await todaySlips(db, b, now)).toEqual({ date: '2026-12-01', count: 1, charges: [{ currency: 'KHR', amount: 7000 }] })
+    expect(await todaySlips(db, a, now)).toEqual({ date: '2026-12-01', count: 1, charges: [{ currency: 'USD', amount: 5000 }] })
+    expect(await todaySlips(db, b, now)).toEqual({ date: '2026-12-01', count: 1, charges: [{ currency: 'USD', amount: 7000 }] })
   })
 
-  it('each shop numbers from 1; the same pickup number in two shops is two orders', async () => {
+  it('a code is unique within one shop, so the same code in two shops is two orders', async () => {
     const one = await createOrder(db, a, { input: input(templateA.versionId), key: newId() })
+    await db.update(orders).set({ code: 'K7M4Q' }).where(eq(orders.id, one.order.id))
     const two = await createOrder(db, b, { input: input(templateB.versionId), key: newId() })
-    expect([one.order.number, two.order.number]).toEqual([1, 1])
+    await db.update(orders).set({ code: 'K7M4Q' }).where(eq(orders.id, two.order.id))
     expect(one.order.id).not.toBe(two.order.id)
+    // The same code searched in each shop finds only that shop's own.
+    expect((await listOrders(db, a, { page: 1, pageSize: 20, search: 'K7M4Q' })).items.map(item => item.id)).toEqual([one.order.id])
+    expect((await listOrders(db, b, { page: 1, pageSize: 20, search: '#k7m4q' })).items.map(item => item.id)).toEqual([two.order.id])
   })
 
   it('another shop\'s order answers 404 and is never listed', async () => {
@@ -72,8 +78,8 @@ describe('orders across two shops', () => {
     expect(await refusal(getOrder(db, b, order.id))).toBe('404 NOT_FOUND')
     expect((await listOrders(db, b, { page: 1, pageSize: 20 })).total).toBe(0)
     expect((await listOrders(db, a, { page: 1, pageSize: 20 })).total).toBe(1)
-    // The same number searched in the other shop finds only its own (none yet).
-    expect((await listOrders(db, b, { page: 1, pageSize: 20, search: String(order.number) })).total).toBe(0)
+    // The same code searched in the other shop finds only its own (none yet).
+    expect((await listOrders(db, b, { page: 1, pageSize: 20, search: order.code })).total).toBe(0)
   })
 
   it('a shop fills only its own activated version, and sees only its own', async () => {
@@ -138,6 +144,7 @@ it('pins a published SVG per shop and keeps receipt snapshots scoped to their sh
   const admin: PlatformActor = { userId: a.userId, platformRole: 'superadmin' }
   const draft = await createSvgTemplate(db, admin, {
     name: 'City Wash',
+    appValues: [],
     svg: '<svg viewBox="0 0 800 560"><text x="40" y="80" data-field="shirt"></text></svg>',
     fields: [{ key: 'shirt', label: 'Shirt', required: true, type: 'whole_number' }],
   })
@@ -165,7 +172,7 @@ it('pins a published SVG per shop and keeps receipt snapshots scoped to their sh
 
   const updated = await updateSvgTemplate(db, admin, {
     id: first.id,
-    input: { name: first.name, version: first.version, fields: first.fields, svg: first.svg.replace('x="40"', 'x="45"') },
+    input: { name: first.name, version: first.version, fields: first.fields, appValues: first.appValues, svg: first.svg.replace('x="40"', 'x="45"') },
   })
   const second = await publishSvgTemplate(db, admin, { id: updated.id, version: updated.version })
   const secondId = second.published!.id

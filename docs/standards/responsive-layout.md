@@ -58,7 +58,7 @@ Pages are built with Nuxt UI's dashboard parts: `UDashboardGroup` (from the shel
 | Tab bar | Shown | Hidden |
 | Action bar | Optional, docked above the tab bar | Optional, at the bottom of the screen |
 
-A level-2 page never shows the tabs: leaving it is Back. Back returns to the page it came from in history when it came from there (filters in the URL survive), otherwise to its parent route. There is no level 3; a deeper step is an overlay or a tab inside the page.
+**A task page** (New slip, `/new`) is still a tab's destination but hides the tab bar so the counter task has the whole screen: it sets `definePageMeta({ tabs: false })` and its app bar has Back, always to Today (`/`), not the previous page (a plain `UButton to="/"`). A level-2 page never shows the tabs: leaving it is Back. Back returns to the page it came from in history when it came from there (filters in the URL survive), otherwise to its parent route. Every Back is the shared `<BackButton fallback="…">` ([app-shell](../reference/app-shell.md#layouts-and-navigation)), never a `UButton` with a fixed `to`. There is no level 3; a deeper step is an overlay or a tab inside the page.
 
 ### The tab bar
 
@@ -86,7 +86,7 @@ UDashboardPanel
 └─ #footer → <BottomBar>    optional: the task's primary action
 ```
 
-- **Where the primary action goes.** Creating a record from an index ("New shop") is the app bar's right action, labelled. Finishing a task on the page (Preview slip, Save slip, Save changes) is the **action bar**, full width, in thumb reach. A page has one primary action, in one of the two places.
+- **Where the primary action goes.** Creating a record from an index ("New shop") is the app bar's right action, labelled. Finishing a task on the page (Preview, Save, Save changes) is the **action bar**, full width, in thumb reach. A page has one primary action, in one of the two places.
 - **App bar action:** labelled. Icon-only (with `aria-label`) only when the label can't fit at 320px.
 - **Toolbars never scroll sideways.** Search takes its own full line; filters wrap below. More than two filters → one **Filters** button (with the active count) opening a bottom sheet with Clear and Apply, writing the same URL query.
 - **Body order:** view tabs → status tabs → page-wide alerts (suspended, conflict) → content. An alert about one row sits on that row.

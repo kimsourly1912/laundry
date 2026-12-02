@@ -43,17 +43,11 @@ async function onSubmit(event: FormSubmitEvent<NewShopForm>) {
 <template>
   <UDashboardPanel id="platform-new-shop">
     <template #header>
-      <UDashboardNavbar
-        :toggle="false"
-        :title="t('platform.newShop.title')"
-      >
+      <UDashboardNavbar :toggle="false">
         <template #leading>
-          <UButton
-            icon="i-lucide-arrow-left"
-            color="neutral"
-            variant="ghost"
-            :aria-label="t('common.actions.back')"
-            to="/platform/shops"
+          <BackButton
+            fallback="/platform/shops"
+            :title="t('platform.newShop.title')"
           />
         </template>
       </UDashboardNavbar>
@@ -82,75 +76,95 @@ async function onSubmit(event: FormSubmitEvent<NewShopForm>) {
           role="alert"
         />
 
-        <UPageCard
-          :title="t('platform.newShop.shopSection')"
-          variant="subtle"
-        >
-          <UFormField
-            :label="t('platform.newShop.name')"
-            name="name"
-            required
-          >
-            <UInput
-              v-model="state.name"
-              class="w-full"
-            />
-          </UFormField>
-          <UFormField
-            :label="t('platform.newShop.slug')"
-            :help="t('platform.newShop.slugHint')"
-            name="slug"
-            required
-          >
-            <UInput
-              v-model="state.slug"
-              autocapitalize="none"
-              spellcheck="false"
-              class="w-full"
-              @update:model-value="slugEdited = true"
-            />
-          </UFormField>
-        </UPageCard>
+        <UCard>
+          <template #header>
+            <div class="flex items-center gap-2">
+              <UIcon
+                name="i-lucide-store"
+                class="size-5 text-primary"
+              />
+              <h2 class="font-semibold text-highlighted">
+                {{ t('platform.newShop.shopSection') }}
+              </h2>
+            </div>
+          </template>
+          <div class="space-y-4">
+            <UFormField
+              :label="t('platform.newShop.name')"
+              name="name"
+              required
+            >
+              <UInput
+                v-model="state.name"
+                class="w-full"
+              />
+            </UFormField>
+            <UFormField
+              :label="t('platform.newShop.slug')"
+              :help="t('platform.newShop.slugHint')"
+              name="slug"
+              required
+            >
+              <UInput
+                v-model="state.slug"
+                autocapitalize="none"
+                spellcheck="false"
+                class="w-full"
+                @update:model-value="slugEdited = true"
+              />
+            </UFormField>
+          </div>
+        </UCard>
 
-        <UPageCard
-          :title="t('platform.newShop.ownerSection')"
-          variant="subtle"
-        >
-          <UFormField
-            :label="t('platform.newShop.ownerName')"
-            name="owner.name"
-            required
-          >
-            <UInput
-              v-model="state.owner.name"
-              class="w-full"
-            />
-          </UFormField>
-          <UFormField
-            :label="t('platform.newShop.username')"
-            name="owner.username"
-            required
-          >
-            <UInput
-              v-model="state.owner.username"
-              autocomplete="off"
-              autocapitalize="none"
-              spellcheck="false"
-              class="w-full"
-            />
-          </UFormField>
-          <UFormField
-            :label="t('platform.newShop.password')"
-            :hint="t('account.changePassword.hint', { min: MIN_PASSWORD_LENGTH })"
-            name="owner.password"
-            required
-          >
-            <TemporaryPasswordInput
-              v-model="state.owner.password"
-              class="w-full"
-            />
-          </UFormField>
-        </UPageCard>
+        <UCard>
+          <template #header>
+            <div class="flex items-center gap-2">
+              <UIcon
+                name="i-lucide-user-round"
+                class="size-5 text-primary"
+              />
+              <h2 class="font-semibold text-highlighted">
+                {{ t('platform.newShop.ownerSection') }}
+              </h2>
+            </div>
+          </template>
+          <div class="space-y-4">
+            <UFormField
+              :label="t('platform.newShop.ownerName')"
+              name="owner.name"
+              required
+            >
+              <UInput
+                v-model="state.owner.name"
+                class="w-full"
+              />
+            </UFormField>
+            <UFormField
+              :label="t('platform.newShop.username')"
+              name="owner.username"
+              required
+            >
+              <UInput
+                v-model="state.owner.username"
+                autocomplete="off"
+                autocapitalize="none"
+                spellcheck="false"
+                class="w-full"
+              />
+            </UFormField>
+            <UFormField
+              :label="t('platform.newShop.password')"
+              :hint="t('account.changePassword.hint', { min: MIN_PASSWORD_LENGTH })"
+              name="owner.password"
+              required
+            >
+              <TemporaryPasswordInput
+                v-model="state.owner.password"
+                class="w-full"
+              />
+            </UFormField>
+          </div>
+        </UCard>
 
         <div class="flex justify-end">
           <UButton

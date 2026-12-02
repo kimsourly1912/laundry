@@ -6,8 +6,6 @@ const props = defineProps<{
   required?: boolean
   /** − and + move by this much (0.5 for kilograms); the first + gives it. */
   step?: number
-  /** Fills its container (a tile) instead of a fixed width. */
-  block?: boolean
 }>()
 /** An empty box is `undefined` and stays empty on the slip; it never shows a 0. */
 const count = defineModel<number>()
@@ -17,6 +15,14 @@ const formatOptions = { useGrouping: false, maximumFractionDigits: 20 }
 
 function update(value: number | null | undefined) {
   count.value = typeof value === 'number' && Number.isFinite(value) ? value : undefined
+}
+
+/**
+ * − down to 0, or a 0 left in the box, empties it (D61): the row looks empty again, with only +.
+ * Not while typing (`onInput`), so `0.5` can be typed. A range that starts above 0 keeps its error.
+ */
+function commit(value: number | null | undefined) {
+  update(value === 0 && props.range.min <= 0 ? undefined : value)
 }
 
 // The order form and live studio preview both validate as the owner types, before blur.
@@ -58,7 +64,6 @@ function onBeforeInput(event: InputEvent) {
     :max="range.max"
     :step="step ?? 1"
     :starting-value="step ?? 1"
-    placeholder="—"
     :step-snapping="false"
     :decrement-disabled="count === undefined"
     :format-options="formatOptions"
@@ -69,23 +74,28 @@ function onBeforeInput(event: InputEvent) {
     :data-testid="testId"
     disable-wheel-change
     allow-invalid
-    :class="block ? 'w-full' : 'w-36 max-w-full'"
+    class="w-32 max-w-full"
     :ui="{ base: 'pointer-coarse:pointer-events-none pointer-coarse:select-none pointer-coarse:caret-transparent' }"
     @beforeinput.capture="onBeforeInput"
     @input="onInput"
-    @update:model-value="update"
+    @update:model-value="commit"
   >
     <template #decrement>
+      <!-- Empty shows only +: − and the number appear once there's a count (D61). Invisible keeps + in place and leaves the tab order. -->
       <UButton
         icon="i-lucide-minus"
-        variant="link"
+        color="neutral"
+        variant="soft"
+        size="sm"
+        :class="count === undefined && 'invisible'"
         :aria-label="t('slipFill.removeOne', { field: label })"
       />
     </template>
     <template #increment>
       <UButton
         icon="i-lucide-plus"
-        variant="link"
+        variant="soft"
+        size="sm"
         :aria-label="t('slipFill.addOne', { field: label })"
       />
     </template>

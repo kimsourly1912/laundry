@@ -31,24 +31,24 @@ export interface PriceWrite {
   shopId: string
   key: string
   unit: PriceUnit
+  /** Cents (D59). */
   amount: number | null
-  currency: Currency
   now: Date
 }
 
 /**
- * The item's first price. Does nothing when the item already has a row (another save got there
- * first): follow it with `requireOneChange`.
+ * The item's first price, in dollars. Does nothing when the item already has a row (another save
+ * got there first): follow it with `requireOneChange`.
  */
 export function insertPriceStatement(db: Db, price: PriceWrite): Statement {
-  const { shopId, key, unit, amount, currency, now } = price
-  return db.insert(shopPrices).values({ shopId, key, unit, amount, currency, version: 1, createdAt: now, updatedAt: now }).onConflictDoNothing()
+  const { shopId, key, unit, amount, now } = price
+  return db.insert(shopPrices).values({ shopId, key, unit, amount, currency: 'USD', version: 1, createdAt: now, updatedAt: now }).onConflictDoNothing()
 }
 
-/** A new amount (and the shop's currency) only while the price is still at `version`: follow it with `requireOneChange`. */
+/** A new amount in dollars only while the price is still at `version`: follow it with `requireOneChange`. */
 export function updatePriceAtVersion(db: Db, price: PriceWrite & { version: number }): Statement {
-  const { shopId, key, unit, amount, currency, now, version } = price
+  const { shopId, key, unit, amount, now, version } = price
   return db.update(shopPrices)
-    .set({ unit, amount, currency, version: sql`${shopPrices.version} + 1`, updatedAt: now })
+    .set({ unit, amount, currency: 'USD', version: sql`${shopPrices.version} + 1`, updatedAt: now })
     .where(and(eq(shopPrices.shopId, shopId), eq(shopPrices.key, key), eq(shopPrices.version, version)))
 }

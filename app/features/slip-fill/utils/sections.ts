@@ -67,8 +67,3 @@ export function fillTotals(steps: readonly FillStep[], fill: SlipFill) {
   }
   return { pieces, kg: Math.round(kg * 100) / 100 }
 }
-
-/** Whether the step is counted in pieces: shown as a tile. */
-export function isCountStep(step: FillStep) {
-  return step.kind === 'number' && !isWeight(step.element)
-}

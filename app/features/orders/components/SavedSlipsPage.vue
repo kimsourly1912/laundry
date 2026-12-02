@@ -5,7 +5,7 @@ import OrderRows from './OrderRows.vue'
 
 const { t } = useI18n()
 const { can } = useSession()
-const { filters, page, pageSize, query } = usePaginatedQuery({ search: '' })
+const { filters, page, pageSize, query } = usePaginatedQuery({ search: '' }, 6)
 
 const orders = useApiQuery('orders:list', () => apiFetch<Page<OrderListItem>>('/shop/orders', { query: query.value }), { watch: [query] })
 </script>
@@ -25,7 +25,7 @@ const orders = useApiQuery('orders:list', () => apiFetch<Page<OrderListItem>>('/
             color="neutral"
             variant="outline"
             :aria-label="t('common.actions.create')"
-            to="/"
+            to="/new"
             data-testid="new-slip"
           />
         </template>
@@ -37,7 +37,7 @@ const orders = useApiQuery('orders:list', () => apiFetch<Page<OrderListItem>>('/
         <SearchInput
           v-model="filters.search"
           :placeholder="t('orders.list.search')"
-          inputmode="tel"
+          autocapitalize="characters"
           class="w-full"
           data-testid="orders-search"
         />

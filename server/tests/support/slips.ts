@@ -3,6 +3,7 @@ import type { SvgSlipField } from '#shared/contracts/svg-slip-template'
 import { svgTemplateDesign } from '#shared/slip/svg-template-design'
 import { slipTemplateActivations, templates, templateVersions } from '#server/features/templates/templates.schema'
 import { orders } from '#server/features/orders/orders.schema'
+import { newOrderCode } from '#server/features/orders/orders.rules'
 import type { Db } from '#server/utils/batch'
 import { newId } from '#server/utils/ids'
 
@@ -41,7 +42,7 @@ export function counterSvg(options: { width?: number } = {}): string {
 
 /** The counter slip as the editor stores it (D49). */
 export function counterDesign(options: { width?: number } = {}): SlipDesign {
-  return svgTemplateDesign({ name: 'Counter', fields: COUNTER_FIELDS, svg: counterSvg(options) })
+  return svgTemplateDesign({ name: 'Counter', fields: COUNTER_FIELDS, appValues: ['shop_name', 'slip_number', 'slip_date'], svg: counterSvg(options) })
 }
 
 /** A published template with version 1 (the counter slip unless a design is given), made by `userId`. */
@@ -74,18 +75,19 @@ export async function activateTestTemplate(db: Db, activation: { shopId: string,
 let orderCount = 0
 
 /** An open, unpaid order of the shop on the template version, made by `userId`. */
-export async function createTestOrder(db: Db, order: { shopId: string, userId: string, versionId: string, number?: number }) {
-  const { shopId, userId, versionId, number = ++orderCount } = order
+export async function createTestOrder(db: Db, order: { shopId: string, userId: string, versionId: string, number?: number, code?: string }) {
+  const { shopId, userId, versionId, number = ++orderCount, code = newOrderCode() } = order
   const id = newId()
   await db.insert(orders).values({
     id,
     shopId,
     number,
+    code,
     date: '2026-11-17',
     templateVersionId: versionId,
     values: {},
     shop: { name: 'Shop', phone: null, address: null, logoImageId: null, currency: 'KHR' },
     createdBy: userId,
   })
-  return { orderId: id, number }
+  return { orderId: id, number, code }
 }

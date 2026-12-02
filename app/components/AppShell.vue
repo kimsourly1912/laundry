@@ -26,9 +26,9 @@ const tabs = computed(() => props.links.map(link => ({
   ...link,
   label: t(link.label),
   active: link.to === '/' ? route.path === '/' : route.path === link.to || route.path.startsWith(`${link.to}/`),
-  testId: `tab-${link.to === '/' ? 'fill-slip' : link.to.split('/').at(-1)}`,
+  testId: `tab-${link.to === '/' ? 'today' : link.to.split('/').at(-1)}`,
 })))
-const showTabs = computed(() => props.links.some(link => link.to === route.path))
+const showTabs = computed(() => route.meta.tabs !== false && props.links.some(link => link.to === route.path))
 </script>
 
 <template>
@@ -58,7 +58,7 @@ const showTabs = computed(() => props.links.some(link => link.to === route.path)
           <NuxtLink
             :to="tab.to"
             :aria-current="tab.active ? 'page' : undefined"
-            class="flex min-h-15 flex-col items-center justify-center gap-1 px-2 text-xs font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+            class="flex min-h-15 flex-col items-center justify-center gap-1 px-1 text-xs font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
             :class="tab.active ? 'text-primary' : 'text-muted hover:text-highlighted'"
             :data-testid="tab.testId"
           >

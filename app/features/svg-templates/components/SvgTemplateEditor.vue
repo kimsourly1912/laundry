@@ -7,18 +7,19 @@
  * differs from the last version, and the reason when Publish can't run yet.
  */
 import { getDotPath, safeParse } from 'valibot'
-import { createSvgTemplateSchema } from '#shared/contracts/svg-slip-template'
-import type { SvgTemplateDetail, SvgTemplateDraft, SvgTemplateVersionDetail, SvgTemplateVersionItem } from '#shared/contracts/svg-slip-template'
-import { drawNativeSvg, inspectNativeSvg } from '#shared/slip/native-svg'
+import { createSvgTemplateSchema, SVG_SYSTEM_FIELDS } from '#shared/contracts/svg-slip-template'
+import type { SvgAppValue, SvgTemplateDetail, SvgTemplateDraft, SvgTemplateVersionDetail, SvgTemplateVersionItem } from '#shared/contracts/svg-slip-template'
+import { drawNativeSvg, inspectNativeSvg, unboxedBindings } from '#shared/slip/native-svg'
 import type { SlipFill } from '#shared/slip/values'
 import { svgTemplateDesign } from '#shared/slip/svg-template-design'
 import { emptyFill, fillData, useSlipText } from '~/features/slip-fill'
 import { sampleFill } from '../template-fields'
+import SvgAppValues from './SvgAppValues.vue'
 import SvgTemplateDesign from './SvgTemplateDesign.vue'
 import SvgTemplateFields from './SvgTemplateFields.vue'
 import SvgTemplateTry from './SvgTemplateTry.vue'
 import SvgTemplateVersions from './SvgTemplateVersions.vue'
-import { sampleShop } from '../sample-shop'
+import { longestText, sampleShop } from '../sample-shop'
 
 const props = defineProps<{ id?: string }>()
 const { t, te } = useI18n()
@@ -35,7 +36,8 @@ watch(view, (next) => {
   router.replace({ query: { ...route.query, view: next === 'fields' ? undefined : next } })
 })
 
-const draft = ref<SvgTemplateDraft>({ name: '', fields: [], svg: '' })
+/** A new slip starts with the shop's name, the slip number and the date ticked (D57); untick what it doesn't print. */
+const draft = ref<SvgTemplateDraft>({ name: '', fields: [], appValues: ['shop_name', 'slip_number', 'slip_date'], svg: '' })
 const existing = ref<SvgTemplateDetail>()
 const baseline = ref(JSON.stringify(draft.value))
 const pending = ref(false)
@@ -45,14 +47,13 @@ const showProblems = ref(false)
 const confirming = ref(false)
 const confirmVersion = ref(1)
 const sample = ref<SlipFill>(emptyFill())
-const sampleCurrency = ref<'KHR' | 'USD'>('KHR')
 const request = useApiQuery('svg-templates:draft:' + (props.id ?? 'new'), () => props.id ? apiFetch<SvgTemplateDetail>('/platform/slip-templates/' + props.id) : Promise.resolve(null))
 
 function load(saved: SvgTemplateDetail) {
   existing.value = saved
   // A checkbox saved as required before D51 is optional now.
-  draft.value = { name: saved.name, fields: saved.fields.map(field => ({ ...field, required: field.type !== 'checkbox' && field.required })), svg: saved.svg }
-  baseline.value = JSON.stringify({ name: saved.name, fields: saved.fields, svg: saved.svg })
+  draft.value = { name: saved.name, fields: saved.fields.map(field => ({ ...field, required: field.type !== 'checkbox' && field.required })), appValues: [...saved.appValues], svg: saved.svg }
+  baseline.value = JSON.stringify({ name: saved.name, fields: saved.fields, appValues: saved.appValues, svg: saved.svg })
 }
 watch(request.data, saved => saved && load(saved), { immediate: true })
 const versions = useApiQuery('svg-templates:versions:' + (props.id ?? 'new'), () => props.id ? apiFetch<{ items: SvgTemplateVersionItem[] }>(`/platform/slip-templates/${props.id}/versions`) : Promise.resolve(null))
@@ -69,20 +70,24 @@ const problems = computed(() => {
   const byField: Record<number, string> = {}
   let name: string | undefined
   let list: string | undefined
+  let appValues: string | undefined
   if (!checked.value.success) {
     for (const issue of checked.value.issues) {
       const [root, index] = (getDotPath(issue) ?? '').split('.')
       if (root === 'name') name ??= issue.message
       else if (root === 'fields' && index !== undefined) byField[Number(index)] ??= issue.message
       else if (root === 'fields') list ??= issue.message
+      else if (root === 'appValues') appValues ??= issue.message
     }
   }
-  return { name, byField, list, count: Object.keys(byField).length + (name ? 1 : 0) + (list ? 1 : 0) }
+  return { name, byField, list, appValues, count: Object.keys(byField).length + (name ? 1 : 0) + (list ? 1 : 0) + (appValues ? 1 : 0) }
 })
-const inspection = computed(() => inspectNativeSvg(draft.value.svg, draft.value.fields))
+const inspection = computed(() => inspectNativeSvg({ source: draft.value.svg, fields: draft.value.fields, appValues: draft.value.appValues }))
 const svgIssues = computed(() => draft.value.svg.trim()
   ? inspection.value.issues.map(issue => t(`svgTemplates.issues.${issue.kind}`, { key: issue.key ?? '' }))
   : [])
+/** Values of open length drawn without a box (D60): a warning, not a reason Publish can't run. */
+const unboxed = computed(() => inspection.value.drawing ? unboxedBindings(inspection.value.drawing, draft.value.fields) : [])
 /** Why Publish can't run yet, and the tab that fixes it. */
 const blocked = computed((): { reason: string, view: View } | undefined => {
   if (!checked.value.success) return { reason: t('svgTemplates.blocked.fields'), view: 'fields' }
@@ -94,9 +99,9 @@ const blocked = computed((): { reason: string, view: View } | undefined => {
 
 // --- Publish state ---
 
-/** What a version freezes: the fields and the SVG, not the name. */
-function publishedPart(value: { fields: unknown, svg: string }) {
-  return JSON.stringify({ fields: value.fields, svg: value.svg })
+/** What a version freezes: the fields, the app values and the SVG, not the name. */
+function publishedPart(value: { fields: unknown, appValues: unknown, svg: string }) {
+  return JSON.stringify({ fields: value.fields, appValues: value.appValues, svg: value.svg })
 }
 const nextVersion = computed(() => (existing.value?.published?.number ?? 0) + 1)
 const needsPublish = computed(() => !existing.value?.published
@@ -114,19 +119,26 @@ const status = computed(() => {
 const text = useSlipText(() => view.value !== 'fields')
 const design = computed(() => svgTemplateDesign(draft.value, inspection.value.drawing))
 const ready = computed(() => checked.value.success && Boolean(inspection.value.drawing))
-function paper(fill: SlipFill, currency: 'KHR' | 'USD') {
+/** The Design preview with every value of open length at its limit (D60). */
+const longest = ref(false)
+function paper(fill: SlipFill, long = false) {
   const drawing = inspection.value.drawing
   if (!drawing || !text.text.value || !checked.value.success) return undefined
   const data = fillData(fill, {
-    number: 42,
+    code: 'K7M4Q',
     date: '2026-11-30',
-    shop: sampleShop(t, { name: draft.value.name, currency }),
+    shop: sampleShop(t, { name: draft.value.name, longest: long }),
   })
   return drawNativeSvg({ drawing, fields: draft.value.fields, data, text: text.text.value })
 }
+/** The longest a Text field takes, from the counter's own design. */
+const textLength = computed(() => Math.max(0, ...design.value.elements.map(element => element.type === 'textField' ? element.maxLength : 0)))
 const markup = computed(() => {
-  if (view.value === 'design') return paper(sampleFill(draft.value.fields, t('svgTemplates.sampleText')), 'KHR')
-  if (view.value === 'try') return paper(sample.value, sampleCurrency.value)
+  if (view.value === 'design') {
+    const sampleText = longest.value ? longestText(t('svgTemplates.longSampleText'), textLength.value) : t('svgTemplates.sampleText')
+    return paper(sampleFill(draft.value.fields, sampleText), longest.value)
+  }
+  if (view.value === 'try') return paper(sample.value)
   return undefined
 })
 const picture = ref<string>()
@@ -197,16 +209,34 @@ async function persist(publish: boolean) {
   }
 }
 
-/** Design's Remove field: the slip doesn't need a field the SVG has no place for. */
+const isAppValue = (key: string): key is SvgAppValue => (SVG_SYSTEM_FIELDS as readonly string[]).includes(key)
+
+/**
+ * Design's Remove field: the slip doesn't need a field the SVG has no place for. For a chosen app
+ * value the SVG lacks, the slip stops printing it (D57).
+ */
 function removeField(key: string) {
+  if (isAppValue(key)) {
+    draft.value.appValues = draft.value.appValues.filter(value => value !== key)
+    toast.add({ title: t('svgTemplates.problems.notPrinted', { label: t(`svgTemplates.appValues.${key}`) }), color: 'success' })
+    return
+  }
   const field = draft.value.fields.find(item => item.key === key)
   draft.value.fields = draft.value.fields.filter(item => item.key !== key)
   if (field) toast.add({ title: t('svgTemplates.problems.removed', { label: field.label }), color: 'success' })
 }
 
+/** Design's Print it: the app values the SVG already prints become chosen, in the app's order. */
+function chooseAppValues(keys: SvgAppValue[]) {
+  const chosen = new Set([...draft.value.appValues, ...keys])
+  draft.value.appValues = SVG_SYSTEM_FIELDS.filter(value => chosen.has(value))
+}
+
+const hasTotal = computed(() => draft.value.fields.some(field => field.type === 'money'))
+
 /** Copy to editor (D52): an earlier version's fields and SVG become the working copy, unsaved. */
 function copyVersion(version: SvgTemplateVersionDetail) {
-  draft.value = { name: draft.value.name, fields: version.fields.map(field => ({ ...field })), svg: version.svg }
+  draft.value = { name: draft.value.name, fields: version.fields.map(field => ({ ...field })), appValues: [...version.appValues], svg: version.svg }
   view.value = 'design'
   toast.add({ title: t('svgTemplates.versions.copied', { version: version.number }), color: 'success' })
 }
@@ -220,17 +250,11 @@ async function reload() {
 <template>
   <UDashboardPanel id="svg-template-editor">
     <template #header>
-      <UDashboardNavbar
-        :toggle="false"
-        :title="t(id ? 'svgTemplates.edit' : 'svgTemplates.create')"
-      >
+      <UDashboardNavbar :toggle="false">
         <template #leading>
-          <UButton
-            icon="i-lucide-arrow-left"
-            color="neutral"
-            variant="ghost"
-            to="/platform/slip-template"
-            :aria-label="t('common.actions.back')"
+          <BackButton
+            fallback="/platform/slip-template"
+            :title="t(id ? 'svgTemplates.edit' : 'svgTemplates.create')"
           />
         </template>
         <template #right>
@@ -317,13 +341,22 @@ async function reload() {
               :list-problem="showProblems ? problems.list : undefined"
               :readonly="!editable"
             />
+            <SvgAppValues
+              v-model="draft.appValues"
+              :has-total="hasTotal"
+              :error="problems.appValues"
+              :readonly="!editable"
+            />
           </div>
           <SvgTemplateDesign
             v-else-if="view === 'design'"
             v-model:svg="draft.svg"
+            v-model:longest="longest"
             :inert="pending"
+            :unboxed="unboxed"
             :name="draft.name"
             :fields="draft.fields"
+            :app-values="draft.appValues"
             :issues="svgIssues"
             :problems="draft.svg.trim() ? inspection.issues : []"
             :picture="picture"
@@ -332,6 +365,7 @@ async function reload() {
             @reload-preview="text.reload"
             @open-fields="view = 'fields'"
             @remove-field="removeField"
+            @choose-app-values="chooseAppValues"
           />
           <SvgTemplateVersions
             v-else-if="view === 'versions' && id"
@@ -344,7 +378,6 @@ async function reload() {
           <SvgTemplateTry
             v-else
             v-model:sample="sample"
-            v-model:currency="sampleCurrency"
             :design="design"
             :fields="draft.fields"
             :ready="ready"

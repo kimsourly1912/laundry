@@ -1,10 +1,12 @@
 import type { SlipData } from '#shared/contracts/slip-design'
 import { CANVAS_MAX_SIDE, CANVAS_MIN_SIDE } from '#shared/contracts/slip-design'
-import type { SvgSlipField } from '#shared/contracts/svg-slip-template'
+import type { SvgAppValue, SvgSlipField } from '#shared/contracts/svg-slip-template'
 import { byteLength, fieldSchemaProblem, SVG_SOURCE_MAX, SVG_SYSTEM_FIELDS } from '#shared/contracts/svg-slip-template'
 import { formatMoney } from '#shared/format'
 import { totalIn } from './currency'
 import { formatSlipDate } from './fields'
+import { fitText, LINE_HEIGHT } from './fit-text'
+import type { TextBox } from './fit-text'
 import type { SlipText } from './text'
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
@@ -20,7 +22,9 @@ const DRAWING: Record<string, string[]> = {
   polygon: ['points', ...PAINT_ATTRS],
   polyline: ['points', ...PAINT_ATTRS],
 }
-const TEXT_ATTRS = ['x', 'y', 'fill', 'font-size', 'font-weight', 'text-anchor', 'data-field']
+const TEXT_ATTRS = ['x', 'y', 'fill', 'font-size', 'font-weight', 'text-anchor', 'data-field', 'data-width', 'data-lines']
+/** At most this many lines in a text's box (D60). */
+export const TEXT_LINES_MAX = 10
 const TAG = /^<(\/?)([a-z][a-zA-Z]*)([^<>]*)>/
 const ATTRIBUTE = /^\s+([a-zA-Z][a-zA-Z\d-]*)\s*=\s*(?:"([^"<]*)"|'([^'<]*)')/
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'' }
@@ -34,10 +38,12 @@ interface Label {
   anchor: string
   content: string
   field?: string
+  /** Where the text must fit (D60); without one, it's drawn on one line as it is. */
+  box?: TextBox
 }
 
 export interface SvgIssue {
-  kind: 'format' | 'size' | 'empty' | 'schema' | 'canvas' | 'tag' | 'attribute' | 'value' | 'missing' | 'duplicate' | 'unknown'
+  kind: 'format' | 'size' | 'empty' | 'schema' | 'canvas' | 'tag' | 'attribute' | 'value' | 'missing' | 'duplicate' | 'unknown' | 'appMissing' | 'unchosen'
   key?: string
 }
 
@@ -74,15 +80,28 @@ function validAttribute(key: string, value: string): boolean {
   if (key === 'data-field') return /^[a-z][a-z\d_]{0,39}$/.test(value)
   if (key === 'font-weight') return ['normal', 'bold', '400', '700'].includes(value)
   if (key === 'text-anchor') return ['start', 'middle', 'end'].includes(value)
+  if (key === 'data-lines') return /^\d{1,2}$/.test(value) && Number(value) >= 1 && Number(value) <= TEXT_LINES_MAX
   if (!NUMERIC.test(value)) return false
   const number = Number(value)
   if (key === 'font-size') return number >= 6 && number <= 200
+  if (key === 'data-width') return number > 0 && number <= CANVAS_MAX_SIDE
   if (['width', 'height', 'rx', 'ry', 'r', 'stroke-width'].includes(key)) return number >= 0
   return true
 }
 
+interface InspectOptions {
+  source: string
+  fields: readonly SvgSlipField[]
+  /**
+   * The template's chosen app values (D57): each needs a binding (`appMissing`), and a binding of one
+   * not chosen is `unchosen`. Absent when drawing a saved version: any app binding draws.
+   */
+  appValues?: readonly SvgAppValue[]
+}
+
 /** Parse the accepted subset and rebuild shapes from allowed attributes. Pasted markup is never emitted. */
-export function inspectNativeSvg(source: string, fields: readonly SvgSlipField[]): SvgInspection {
+export function inspectNativeSvg(options: InspectOptions): SvgInspection {
+  const { source, fields, appValues } = options
   const failure = (issue: SvgIssue): SvgInspection => ({ issues: [issue] })
   if (fieldSchemaProblem(fields)) return failure({ kind: 'schema' })
   if (!source.trim()) return failure({ kind: 'empty' })
@@ -131,6 +150,8 @@ export function inspectNativeSvg(source: string, fields: readonly SvgSlipField[]
       const content = decodeText(rawText.trim())
       if (content === undefined || [...content].length > 200) return failure({ kind: 'format' })
       if (!selfClosing) rest = rest.slice(end + '</text>'.length).trimStart()
+      // A number of lines needs the width they wrap at.
+      if (attrs.has('data-lines') && !attrs.has('data-width')) return failure({ kind: 'value', key: 'data-lines' })
       const field = attrs.get('data-field')
       if (field) {
         if (!acceptedFields.has(field)) return failure({ kind: 'unknown', key: field })
@@ -146,6 +167,7 @@ export function inspectNativeSvg(source: string, fields: readonly SvgSlipField[]
         anchor: attrs.get('text-anchor') ?? 'start',
         content,
         field,
+        box: attrs.has('data-width') ? { width: Number(attrs.get('data-width')), lines: Number(attrs.get('data-lines') ?? 1) } : undefined,
       })
       continue
     }
@@ -158,8 +180,16 @@ export function inspectNativeSvg(source: string, fields: readonly SvgSlipField[]
   }
   if (stack.length) return failure({ kind: 'format' })
   if (!parts.length) return failure({ kind: 'empty' })
-  const missing = fields.filter(field => !seen.has(field.key)).map(field => ({ kind: 'missing', key: field.key } as const))
-  return { drawing: { width, height, parts }, issues: missing }
+  const issues: SvgIssue[] = fields.filter(field => !seen.has(field.key)).map(field => ({ kind: 'missing', key: field.key }))
+  if (appValues) {
+    for (const value of appValues) {
+      if (!seen.has(value)) issues.push({ kind: 'appMissing', key: value })
+    }
+    for (const value of SVG_SYSTEM_FIELDS) {
+      if (seen.has(value) && !appValues.includes(value)) issues.push({ kind: 'unchosen', key: value })
+    }
+  }
+  return { drawing: { width, height, parts }, issues }
 }
 
 function fieldText(key: string, fields: readonly SvgSlipField[], data: SlipData): string {
@@ -171,7 +201,7 @@ function fieldText(key: string, fields: readonly SvgSlipField[], data: SlipData)
     case 'shop_address': return data.shop.address ?? ''
     case 'shop_contact': return data.shop.contact ?? ''
     case 'shop_note': return data.shop.note ?? ''
-    case 'slip_number': return data.order.number === null ? '' : String(data.order.number)
+    case 'slip_number': return data.order.code ?? ''
     case 'slip_date': return data.order.date ? formatSlipDate(data.order.date) : ''
     // The total in each currency (D56): the slip's own, the other at the rate it was saved with.
     case 'total_khr':
@@ -192,16 +222,38 @@ function fieldText(key: string, fields: readonly SvgSlipField[], data: SlipData)
   return String(value)
 }
 
-export function drawNativeSvg(options: { drawing: ParsedSvg, fields: readonly SvgSlipField[], data: SlipData, text: SlipText }) {
+interface DrawOptions {
+  drawing: ParsedSvg
+  fields: readonly SvgSlipField[]
+  data: SlipData
+  text: SlipText
+}
+
+/** Each text's value fitted into its box (D60); an empty value has nothing to draw. */
+function fittedTexts(options: DrawOptions) {
   const { drawing, fields, data, text } = options
-  const { width, height, parts } = drawing
-  const markup = parts.map((part) => {
+  return drawing.parts.map((part) => {
     if (typeof part === 'string') return part
     const value = part.field ? fieldText(part.field, fields, data) : part.content
-    if (!value) return ''
     const style = { size: part.size, bold: part.bold }
-    const offset = part.anchor === 'start' ? 0 : text.advance(value, style) / (part.anchor === 'middle' ? 2 : 1)
-    return '<g fill="' + part.fill + '">' + text.paths(value, style, part.x - offset, part.y) + '</g>'
+    return { part, fitted: value ? fitText({ value, box: part.box, style, text }) : undefined }
+  })
+}
+
+export function drawNativeSvg(options: DrawOptions) {
+  const { drawing, text } = options
+  const { width, height } = drawing
+  const markup = fittedTexts(options).map((item) => {
+    if (typeof item === 'string') return item
+    const { part, fitted } = item
+    if (!fitted) return ''
+    const style = { size: fitted.size, bold: part.bold }
+    // Each line is anchored on its own; the next baseline is a line height lower.
+    const lines = fitted.lines.map((line, index) => {
+      const offset = part.anchor === 'start' ? 0 : text.advance(line, style) / (part.anchor === 'middle' ? 2 : 1)
+      return text.paths(line, style, part.x - offset, part.y + index * fitted.size * LINE_HEIGHT)
+    })
+    return '<g fill="' + part.fill + '">' + lines.join('') + '</g>'
   }).join('')
   return [
     '<svg xmlns="' + SVG_NAMESPACE + '" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '">',
@@ -209,4 +261,22 @@ export function drawNativeSvg(options: { drawing: ParsedSvg, fields: readonly Sv
     markup,
     '</svg>',
   ].join('')
+}
+
+/** The bindings whose value didn't fit its box and ends in `…` (D60): the counter says so before Save. */
+export function shortenedBindings(options: DrawOptions): string[] {
+  return fittedTexts(options).flatMap(item => typeof item !== 'string' && item.fitted?.cut && item.part.field ? [item.part.field] : [])
+}
+
+/** The app values whose length is the shop's to choose (D56). */
+const OPEN_LENGTH_VALUES: readonly string[] = ['shop_name', 'shop_address', 'shop_contact', 'shop_note']
+
+/**
+ * The bindings of values of open length (the shop's name, address, contact and note, and Text
+ * fields) drawn without `data-width` (D60): a long value runs past the design. The editor warns;
+ * it doesn't block Publish, so versions published before D60 still activate and draw.
+ */
+export function unboxedBindings(drawing: ParsedSvg, fields: readonly SvgSlipField[]): string[] {
+  const open = new Set([...OPEN_LENGTH_VALUES, ...fields.flatMap(field => field.type === 'text' ? [field.key] : [])])
+  return drawing.parts.flatMap(part => typeof part !== 'string' && part.field && !part.box && open.has(part.field) ? [part.field] : [])
 }

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { OrderDetail, TotalSource } from '#shared/contracts/orders'
-import type { Currency } from '#shared/contracts/shop-settings'
-import { drawNativeSvg, inspectNativeSvg } from '#shared/slip/native-svg'
+import { drawNativeSvg, inspectNativeSvg, shortenedBindings } from '#shared/slip/native-svg'
 import { svgTemplateFields } from '#shared/slip/svg-template-design'
 import type { SlipFill } from '#shared/slip/values'
 import { checkFill } from '#shared/slip/values'
@@ -32,7 +31,7 @@ const native = computed(() => {
   const design = template.value?.design
   if (design?.svgSource === undefined) return undefined
   const fields = svgTemplateFields(design)
-  const result = inspectNativeSvg(design.svgSource, fields)
+  const result = inspectNativeSvg({ source: design.svgSource, fields })
   return { ...result, fields }
 })
 const slipText = useSlipText(() => Boolean(native.value))
@@ -41,41 +40,46 @@ const steps = computed(() => template.value ? fillSteps(template.value.design) :
 const fill = ref<SlipFill>(emptyFill())
 /** Total follows the shop's prices until the owner types over it (D56); a correction keeps the original's amount. */
 const totalSource = ref<TotalSource>(replacementId ? 'manual' : 'calculated')
-/** The prices by item key, when they're in the shop's currency (a list read before a currency change isn't). */
+/** The prices in cents by item key (D59: dollars only). */
 const prices = computed(() => {
   const list = priceList.data.value
-  if (!list || list.currency !== settings.data.value?.currency) return undefined
+  if (!list) return undefined
   return new Map(list.items.flatMap(item => item.amount === null ? [] : [[item.key, item.amount] as const]))
 })
 const pricesUpdated = ref(false)
-/** The slip's currency (D56): the shop's main one until the owner switches it on Total. */
-const chosenCurrency = ref<Currency>()
-const slipCurrency = computed<Currency>({
-  get: () => chosenCurrency.value ?? settings.data.value?.currency ?? 'KHR',
-  set: (currency) => {
-    chosenCurrency.value = currency
-  },
-})
-/** "6 pcs · 3.5 kg" in the action bar, once something is counted. */
+/** "6 pcs · 3.5 kg" in the action bar, once something is counted, and the Total under it (D61). */
 const summary = computed(() => {
   const { pieces, kg } = fillTotals(steps.value, fill.value)
   return [pieces ? t('slipFill.pieces', { count: pieces }, pieces) : '', kg ? t('slipFill.kilograms', { count: kg }) : ''].filter(Boolean).join(' · ')
+})
+const summaryTotal = computed(() => {
+  const amount = fill.value.amount
+  return amount !== null && amount >= 0 ? formatMoney(amount, 'USD') : undefined
 })
 const showProblems = ref(false)
 const serverErrors = ref<Record<string, string>>({})
 const slipUpdated = ref(false)
 const form = useTemplateRef('form')
 const previewHeading = useTemplateRef('previewHeading')
-const problems = computed(() => template.value && showProblems.value ? checkFill(template.value.design, fill.value) : {})
+/** A dollar Total is at most 100 dollars (10,000 cents); shown as soon as it's typed, and it blocks Save. */
+const TOTAL_MAX_CENTS = 10_000
+const overTotalMax = computed(() => (fill.value.amount ?? 0) > TOTAL_MAX_CENTS)
+const problems = computed(() => {
+  const found = template.value && showProblems.value ? checkFill(template.value.design, fill.value) : {}
+  return overTotalMax.value ? { ...found, amount: { code: 'range' as const, min: 0, max: TOTAL_MAX_CENTS / 100 } } : found
+})
 
 const previewing = ref(false)
+const previewFailed = ref(false)
 const previewUrl = ref<string>()
+/** The values the preview cut to fit with `…` (D60), by name: the owner sees it before Save. */
+const shortened = ref<string[]>([])
 const copiedOriginal = ref(false)
 
 const shop = computed(() => {
   const value = settings.data.value
-  // The whole profile (D56), as the saved slip's copy will have it.
-  return value && { name: value.name, phone: value.phone, phone2: value.phone2, address: value.address, contact: value.contact, note: value.note, exchangeRate: value.exchangeRate, logoImageId: null, currency: slipCurrency.value }
+  // The whole profile (D56), as the saved slip's copy will have it: dollars, at the platform's rate (D59).
+  return value && { name: value.name, phone: value.phone, phone2: value.phone2, address: value.address, contact: value.contact, note: value.note, exchangeRate: value.exchangeRate, logoImageId: null, currency: 'USD' as const }
 })
 const draft = computed(() => shop.value && fillData(fill.value, { shop: shop.value, date: shopToday() }))
 
@@ -94,14 +98,15 @@ watch(template, (current, previous) => {
 
 watch([original.data, template, settings.data], ([savedSlip, current, shopSettings]) => {
   if (!savedSlip || !current || !shopSettings || copiedOriginal.value) return
+  // The replacement is in dollars (D59): a riel original's amount isn't carried, and Total is calculated again.
+  const inDollars = savedSlip.shop.currency === 'USD'
   fill.value = carryFill({
     values: savedSlip.values,
     phone: savedSlip.phone ?? '',
-    amount: savedSlip.amount,
+    amount: inDollars ? savedSlip.amount : null,
     paid: false,
   }, current.design)
-  // The replacement keeps the original's amount in the original's currency.
-  slipCurrency.value = savedSlip.shop.currency
+  if (!inDollars) totalSource.value = 'calculated'
   copiedOriginal.value = true
 }, { immediate: true })
 
@@ -137,11 +142,29 @@ async function openPreview() {
   const text = slipText.text.value
   if (!template.value || !draft.value || !vector?.drawing || !text) return
   showProblems.value = true
+  previewFailed.value = false
   if (Object.keys(problems.value).length || Object.keys(serverErrors.value).length) {
     await focusProblem()
+    // A problem on a value the form has no field for can't be fixed here: say so instead of doing nothing.
+    const placed = steps.value.some(step => problems.value[problemKey(step)] || serverErrors.value[problemKey(step)])
+    if (!placed) previewFailed.value = true
     return
   }
-  const svg = drawNativeSvg({ drawing: vector.drawing, fields: vector.fields, data: draft.value, text })
+  let svg: string
+  try {
+    const drawn = { drawing: vector.drawing, fields: vector.fields, data: draft.value, text }
+    svg = drawNativeSvg(drawn)
+    const elements = template.value.design.elements
+    shortened.value = shortenedBindings(drawn).map((key) => {
+      const element = elements.find(item => item.id === key)
+      if (element && 'label' in element && element.label) return element.label
+      return te(`orders.preview.values.${key}`) ? t(`orders.preview.values.${key}`) : key
+    })
+  }
+  catch {
+    previewFailed.value = true
+    return
+  }
   if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
   previewUrl.value = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
   previewing.value = true
@@ -180,7 +203,7 @@ async function submit() {
   const previous = original.data.value
   if (replacementId && (!previous || previous.status === 'cancelled')) return
   const replaces = previous ? { id: previous.id, version: previous.version } : undefined
-  const result = await save.execute({ ...toCreateRequest({ fill: fill.value, template: current, totalSource: prices.value ? totalSource.value : 'manual', currency: shop.value?.currency }), replaces })
+  const result = await save.execute({ ...toCreateRequest({ fill: fill.value, template: current, totalSource: prices.value ? totalSource.value : 'manual' }), replaces })
   if (result.ok) {
     saved.value = true
     await router.replace(`/orders/${result.data.id}`)
@@ -217,10 +240,28 @@ function retryLoad() {
 <template>
   <UDashboardPanel id="fill-slip">
     <template #header>
-      <UDashboardNavbar
-        :toggle="false"
-        :title="t(previewing ? 'orders.preview.title' : replacementId ? 'orders.correction.action' : 'orders.new.title')"
-      />
+      <UDashboardNavbar :toggle="false">
+        <template #leading>
+          <!-- In the preview, Back returns to the form, not the page. -->
+          <UButton
+            v-if="previewing"
+            :label="t('orders.preview.title')"
+            icon="i-lucide-arrow-left"
+            color="neutral"
+            variant="ghost"
+            class="text-base font-semibold text-highlighted"
+            :aria-label="`${t('common.actions.back')}: ${t('orders.preview.title')}`"
+            :disabled="save.pending.value"
+            @click="clearPreview"
+          />
+          <!-- Always the Today page, not the previous history entry. -->
+          <BackButton
+            v-else
+            to="/"
+            :title="t(replacementId ? 'orders.correction.action' : 'orders.new.title')"
+          />
+        </template>
+      </UDashboardNavbar>
     </template>
 
     <template #body>
@@ -253,7 +294,7 @@ function retryLoad() {
             v-if="original.data.value"
             color="warning"
             variant="subtle"
-            :title="t('orders.correction.hint', { number: original.data.value.number })"
+            :title="t('orders.correction.hint', { code: original.data.value.code })"
           />
           <UAlert
             v-if="failure"
@@ -290,17 +331,16 @@ function retryLoad() {
               <SlipFillForm
                 v-model="fill"
                 v-model:total-source="totalSource"
-                v-model:currency="slipCurrency"
+                currency="USD"
                 :design="template.design"
                 :problems="problems"
                 :server-errors="serverErrors"
                 :prices="prices"
-                :price-currency="settings.data.value?.currency"
                 :rate="settings.data.value?.exchangeRate"
               />
             </div>
             <UAlert
-              v-if="assetError"
+              v-if="assetError || previewFailed"
               color="error"
               variant="subtle"
               :title="t('orders.preview.failed')"
@@ -312,18 +352,26 @@ function retryLoad() {
             class="space-y-3"
             data-testid="unsaved-slip-preview"
           >
-            <p
+            <UAlert
+              v-if="shortened.length"
+              color="warning"
+              variant="subtle"
+              icon="i-lucide-scissors"
+              :title="t('orders.preview.shortened.title')"
+              :description="t('orders.preview.shortened.description', { list: shortened.join(', ') })"
+              data-testid="slip-shortened"
+            />
+            <div
               ref="previewHeading"
               tabindex="-1"
-              class="text-sm text-muted"
+              class="outline-none"
             >
-              {{ t('orders.preview.description') }}
-            </p>
-            <SlipDraftPreview
-              v-if="previewUrl"
-              :design="template.design"
-              :url="previewUrl"
-            />
+              <SlipDraftPreview
+                v-if="previewUrl"
+                :design="template.design"
+                :url="previewUrl"
+              />
+            </div>
           </section>
         </template>
       </div>
@@ -350,13 +398,22 @@ function retryLoad() {
         </template>
         <template v-else>
           <!-- What's entered so far, to check against the bag before Preview (D53). -->
-          <p
-            v-if="summary"
-            class="mr-auto text-sm font-medium text-highlighted tabular-nums"
-            data-testid="slip-summary"
-          >
-            {{ summary }}
-          </p>
+          <div class="mr-auto flex min-w-0 flex-col">
+            <p
+              v-if="summaryTotal"
+              class="font-semibold text-highlighted tabular-nums"
+              data-testid="slip-summary-total"
+            >
+              {{ summaryTotal }}
+            </p>
+            <p
+              v-if="summary"
+              class="text-sm text-muted tabular-nums"
+              data-testid="slip-summary"
+            >
+              {{ summary }}
+            </p>
+          </div>
           <UButton
             :label="t('orders.preview.title')"
             icon="i-lucide-scan-eye"

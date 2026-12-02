@@ -54,7 +54,7 @@ All · Active · Suspended                  status tabs
 A record row has **two sibling targets**, never nested:
 
 1. **The record target:** the record's name or number as a `ULink` to its route, stretched over the block that holds the name, a status badge and the meta line (`relative` on the block, `after:absolute after:inset-0` on the link). The block is tall because of its content, so the whole block is the target. The link holds **only the name**, so its accessible name is short and true.
-2. **The actions trigger** (only when the row has actions): an icon-only `UButton` (`i-lucide-ellipsis-vertical`, `color="neutral" variant="ghost"`, `aria-label="Actions for slip No. 61"`) opening a `UDropdownMenu` (or a bottom sheet on a phone).
+2. **The actions trigger** (only when the row has actions): an icon-only `UButton` (`i-lucide-ellipsis-vertical`, `color="neutral" variant="ghost"`, `aria-label="Actions for slip #K7M4Q"`) opening a `UDropdownMenu` (or a bottom sheet on a phone).
 
 ```vue
 <li class="flex items-center gap-2">
@@ -78,7 +78,7 @@ This is a composition of Nuxt UI components with Tailwind layout classes, **not 
 
 ```
 [←]  Slip #61                        [⋮]   level 2: Back, no tab bar
-#61  Saved · 16 Nov 2026, 14:05
+#61  Saved · 16 Nov 2026, 2:05 PM
 ──────────────────────────
 [ paper slip image ]
 ──────────────────────────
@@ -127,11 +127,14 @@ Fix the SVG problems…   [Save] [Publish v2]   ← action bar: only what applie
 Today
 [ + Create ]
 Mon 16 Nov
-┌ Slips saved 12 ┐ ┌ Total charged 96,000៛ ┐
-Saved slips →
+┌ Orders 12 ┐ ┌ Sales 96,000៛ ┐
+Recent orders
+#K7M4Q   Dara · 8,000៛  >
+#R3WXA   …  (the five newest)
 ```
 
-- **Counts first**, a few numbers the owner reads at a glance, then a link to the full list.
+- **Counts first**: a few numbers the owner reads at a glance, in the owner's words ("Orders", "Sales"), not system words ("slips saved", "total charged"). Number tiles use `bg-elevated/50` with `ring ring-default`, a small primary icon beside the muted label and a `text-2xl` number.
+- **Recent orders:** the five newest saved slips (`OrderRows`, from the existing list endpoint), hidden while there are none. The full list is the Saved slips tab, so the dashboard has no link to it.
 - **The main action stays on top** (a new slip), so the dashboard never slows the counter down.
 - **"Today" is Phnom Penh's day**, not UTC (spec T14), computed by the server.
 - Each section loads in its own place with its own skeleton; a slow section never holds back the others.

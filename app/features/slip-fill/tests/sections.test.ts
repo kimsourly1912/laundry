@@ -9,6 +9,7 @@ const field = (key: string, type: SvgSlipField['type'], catalogKey?: string): Sv
 // Template order is deliberately mixed: the form puts it in counter order.
 const design = svgTemplateDesign({
   name: 'Test',
+  appValues: [],
   svg: '',
   fields: [
     field('total', 'money'),

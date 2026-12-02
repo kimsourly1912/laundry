@@ -7,9 +7,9 @@ import type { Currency } from './contracts/shop-settings'
  */
 
 const TIME_ZONE = 'Asia/Phnom_Penh'
-/** `16 Nov 2026, 14:05`: 24-hour time, in the shop's time zone. */
+/** `16 Nov 2026, 2:05 PM`: 12-hour time with AM/PM, in the shop's time zone. */
 export function formatDateTime(iso: string): string {
-  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: TIME_ZONE }).format(new Date(iso))
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hourCycle: 'h12', timeZone: TIME_ZONE }).format(new Date(iso)).replace(/\b([ap])m\b/, (_, letter: string) => `${letter.toUpperCase()}M`)
 }
 
 /** Minor units per major unit: riel have no decimals, dollars have cents (spec T12). */

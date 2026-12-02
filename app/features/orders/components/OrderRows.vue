@@ -14,14 +14,14 @@ const { t } = useI18n()
       class="relative flex items-center gap-3 px-4 py-3.5 hover:bg-elevated/50"
     >
       <div class="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-6">
-        <div class="flex flex-col gap-0.5 sm:w-40 sm:shrink-0">
+        <div class="flex flex-col gap-0.5 sm:w-48 sm:shrink-0">
           <ULink
             :to="`/orders/${order.id}`"
             class="text-base font-semibold text-highlighted tabular-nums after:absolute after:inset-0"
           >
-            {{ t('orders.latest.number', { number: order.number }) }}
+            {{ t('orders.latest.code', { code: order.code }) }}
           </ULink>
-          <span class="text-sm text-muted">{{ formatDate(order.date) }}</span>
+          <span class="text-sm text-muted">{{ formatDateTime(order.createdAt) }}</span>
           <UBadge
             v-if="order.status === 'cancelled'"
             :label="t('orders.correction.voided')"

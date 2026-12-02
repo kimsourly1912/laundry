@@ -64,12 +64,22 @@ erDiagram
 | `address` | text null | `shop_address` |
 | `contact` | text null | A Telegram or Facebook line. `shop_contact` (migration `0010`) |
 | `note` | text null | The slip's footer. `shop_note` (migration `0010`) |
-| `exchange_rate` | integer null | Whole riel per dollar, the shop's own (D56, migration `0013`): a slip in the other currency is calculated at it, and `total_khr` / `total_usd` print both. 1,000 to 10,000, checked by the contract |
+| `exchange_rate` | integer null | **Unused since [D59](../decisions.md#d59-dollars-only-the-platforms-exchange-rate-shows-riel)** (the platform's one rate, `exchange_rate` table); cleared by migration `0015`, dropped by a later migration. Was the shop's own rate (D56, migration `0013`) |
 | `logo_image_id` | text null | FK → `images.id`, restrict. Unused since D35 (the artwork carries the shop's look); kept for the order's copy of the shop's details |
-| `currency` | text | `KHR` (default) \| `USD`. May change at any time: each order keeps a copy ([D33](../decisions.md#d33-studio-scope-photo-first-english-only-shop-details-copied-to-the-order)) |
+| `currency` | text | **Unused since D59** (dollars only); set to `USD` by migration `0015`, dropped by a later migration. Was the shop's main currency (D56) |
 | `language` | text, default `en` | **Unused since D36** (English only); dropped by a later migration |
 | `status` | text | `active` \| `suspended` |
 | `version`, `created_at`, `updated_at` | | |
+
+## `exchange_rate` (owner: `exchange-rate`)
+
+**Status:** built ([D59](../decisions.md#d59-dollars-only-the-platforms-exchange-rate-shows-riel), migration `0015`). The platform's one exchange rate, used by every shop: prices and slips are in dollars, and the rate only works out a total's riel figure. One row, made by its migration; not shop-owned (the platform sets it, every shop reads it through `GET /api/shop/settings`). Each saved slip keeps the rate in its shop copy and `pricing.rate`.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | text PK | Always `platform` (CHECK): one row |
+| `rate` | integer null | Whole riel per dollar, 1,000 to 10,000 (CHECK); `null`: none set, so no riel figure |
+| `version`, `updated_at` | | A change is conditional on `version`, audited as `exchange_rate.update` (platform action, `shop_id` null) |
 
 ## `templates`, `template_versions`, `template_shops`, `images` (owner: `templates`)
 
@@ -77,7 +87,7 @@ The platform stores drafts and immutable published versions; each shop's activat
 
 **Retired by cutover ([D54](../decisions.md#d54-cutover-the-legacy-template-system-is-removed)):** `template_shops` and `images`, and the artwork and HTML parts of a design, belong to the templates used before SVG templates. No code reads or writes them now; the tables and columns stay, because slips saved then point at those versions. Dropping them is a later migration with its own decision.
 
-`templates` (platform): `id`, `name`, `status` (`draft` \| `published` \| `archived`), `design` (JSON: the draft being edited; an SVG template keeps its source in `svgSource` and its fields as elements, D49), `version`, `created_by` (→ `user.id`), timestamps.
+`templates` (platform): `id`, `name`, `status` (`draft` \| `published` \| `archived`), `design` (JSON: the draft being edited; an SVG template keeps its source in `svgSource`, its fields as elements (D49) and the app values it prints in `appValues` (D57; absent before D57, when its SVG's app bindings are the choice)), `version`, `created_by` (→ `user.id`), timestamps.
 - A pre-cutover design may carry `paper`, `html`, `background` and placed fields; they are kept as data only.
 - A field from the laundry item list carries `item` (the list's key, D42).
 - UNIQUE `lower(name)`: the platform finds a template by name. Index `(status, updated_at)`.
@@ -104,8 +114,8 @@ Migration `0007_drop_prices_requests` drops them (`order_items` first: it pointe
 |---|---|---|
 | `shop_id`, `key` | text | Primary key `(shop_id, key)`. `key` is the field's catalog key (`shirt`, `wash_kg`), or a custom field's own key, so a price outlives the template it was set on |
 | `unit` | text | `piece` | `kg` | `flat` (a ticked service, per slip), from the field's type when last saved |
-| `amount` | integer null | Minor units of `currency`, ≥ 0; `null` once cleared |
-| `currency` | text | `KHR` | `USD`: the shop's main currency when saved. A price in another currency than the shop's counts as unset |
+| `amount` | integer null | Cents, ≥ 0; `null` once cleared |
+| `currency` | text | `KHR` | `USD`: always `USD` since D59. Migration `0015` cleared the riel prices (amount `null`, `USD`, version + 1); a riel row is never read as cents |
 | `version`, `created_at`, `updated_at` | | A first price is version 1 (insert, nothing on conflict, then `requireOneChange`); a change is conditional on `version` |
 
 - Read whole (a shop has at most one row per catalog item and custom field): the Prices page lists the active version's priced items with their rows. Several rows save in one batch with one `price.set` audit row.
@@ -115,21 +125,22 @@ Migration `0007_drop_prices_requests` drops them (`order_items` first: it pointe
 
 These tables store saved slips. The owner creates, reads and shares them. Retired workflow fields remain in the database for historical records (D47); a new slip stores no customer, due day or payment (`customer_id`, `customer_name`, `due_date` null, `paid` false, D54).
 
-`order_counters`: `shop_id` PK, `last_number` (≥ 0). Raised (an upsert: the first order makes the row) in the same batch as the order insert, which reads it back for `number`. Two shops count on their own: the same number in two shops is two orders.
+`order_counters`: `shop_id` PK, `last_number` (≥ 0). Raised (an upsert: the first order makes the row) in the same batch as the order insert, which reads it back for `number`. Two shops count on their own. Since [D58](../decisions.md#d58-a-slip-is-named-by-a-short-random-code-not-a-running-number) the number is internal (never shown or searched); people use `code`.
 
 `orders`: a filled slip ([D31](../decisions.md#d31-the-slip-studio-a-template-is-the-paper-slip)).
 
 | Column | Type | Notes |
 |---|---|---|
 | `id`, `shop_id` | | |
-| `number` | integer | Per shop, set by the server. UNIQUE `(shop_id, number)` |
+| `number` | integer | The shop's running count, internal, set by the server. UNIQUE `(shop_id, number)` |
+| `code` | text | The slip's short code (`K7M4Q`): 5 symbols of `23456789ABCDEFGHJKMNPQRTUVWXYZ` (no `0 O 1 I L S`), random, set by the server. UNIQUE `(shop_id, code)` (migration `0014`). Two shops may share a code |
 | `date` | text | The shop's day the order was made (`YYYY-MM-DD`), set by the server. CHECK on the format |
 | `template_version_id` | text | FK → `template_versions.id`, restrict. The version the owner filled, accepted only while it is the latest of a template attached to the shop (guarded in the order's batch); the order keeps it forever, so preview and Telegram use the original artwork |
 | `values` | JSON | The owner's values by element id, checked by the server against the template version |
-| `shop` | JSON | **A copy of the shop's details when the order was saved**: name, phone, second phone, contact, note, exchange rate (the last four from D56, missing on older slips), address, logo image id, and `currency`: **the slip's own currency** (D56: the shop's main one, or the other the owner switched to), which the amount is in and Today groups by ([D33](../decisions.md#d33-studio-scope-photo-first-english-only-shop-details-copied-to-the-order)). The slip is drawn from it, so it never changes |
+| `shop` | JSON | **A copy of the shop's details when the order was saved**: name, phone, second phone, contact, note, exchange rate (the last four from D56, missing on older slips; the rate is the platform's since D59), address, logo image id, and `currency`: **the slip's own currency**, which the amount is in and Today groups by: `USD` for every slip since D59 (a slip saved before may be `KHR`) ([D33](../decisions.md#d33-studio-scope-photo-first-english-only-shop-details-copied-to-the-order)). The slip is drawn from it, so it never changes |
 | `phone` | text null | Text as entered in the slip’s Phone field |
-| `amount` | integer null | Minor units of the copy's currency: the slip's total, calculated from the shop's prices or typed by the owner (D56); `null` when the slip has no total |
-| `pricing` | JSON null | How the total was made (D56, migration `0012`, added in place with its `json_valid` check): `source` (`calculated` | `manual`), the `calculated` amount, the priced `lines` (key, label, unit, quantity, unit price in `priceCurrency`), the `unpriced` items, `priceCurrency` (the shop's main currency) and the `rate` used when the slip is in the other currency. Worked out by the server from its own prices at save; `null` without a total and on older slips |
+| `amount` | integer null | Minor units of the copy's currency (cents since D59): the slip's total, calculated from the shop's prices or typed by the owner (D56); `null` when the slip has no total |
+| `pricing` | JSON null | How the total was made (D56, migration `0012`, added in place with its `json_valid` check): `source` (`calculated` | `manual`), the `calculated` amount, the priced `lines` (key, label, unit, quantity, unit price in `priceCurrency`), the `unpriced` items, `priceCurrency` (`USD` since D59) and `rate` (since D59 the platform's riel per dollar at save, for the riel figure; before, the rate a slip in the shop's other currency was converted at). Worked out by the server from its own prices at save; `null` without a total and on older slips |
 | `paid` | bool | Default false |
 | `status` | text | `open` \| `picked_up` \| `cancelled` |
 | `stage` | text | `received` \| `in_progress` \| `ready` (D39): legacy work stage, retained for historical rows. Default `received` |
@@ -141,7 +152,7 @@ These tables store saved slips. The owner creates, reads and shares them. Retire
 
 - A correction updates the original to `cancelled` and inserts its numbered replacement in one batch. The audit records both IDs. Today totals count non-void slips and their recorded charges.
 - Indexes: `(shop_id, status, stage)` legacy workflow index (migration `0003`); `(shop_id, date, created_at)` Today totals; `(shop_id, created_at)` the list; `(shop_id, phone)` saved-slip lookup by phone (migration `0002`). The search by number uses UNIQUE `(shop_id, number)`. UNIQUE `(shop_id, id)`: the target of the Telegram tables' composite FKs.
-- CHECKs on `status`, `number >= 1`, `amount >= 0`, the date's format, `json_valid` of `values` and `shop`.
+- CHECKs on `status`, `number >= 1` (none on `code`: migration `0014` adds the column in place, which SQLite can't do with a CHECK), `amount >= 0`, the date's format, `json_valid` of `values` and `shop`.
 - The receipt backfill uses an index on `(receipt_snapshot_retry_at, id)` for slips with no snapshot timestamp. Updating snapshot progress does not change the slip's business version.
 - **Saved slips are retained.**
 
@@ -162,13 +173,13 @@ These tables store saved slips. The owner creates, reads and shares them. Retire
 
 ## `telegram_links`, `notifications` (owner: `notifications`)
 
-**Status:** built. A scan links the chat and queues `slip:<order>:<chat>` in one batch (D38); the webhook delivers it at once and `notifications:deliver` sends what's left.
+**Status:** built. A scan links the chat and queues `slip:<order>:<update>:<chat>` in one batch (D38); the webhook delivers it at once and `notifications:deliver` sends what's left.
 
 `telegram_links`: `id`, `shop_id`, `order_id` (composite FK `(shop_id, order_id)` → the shop's order, **cascade**), `telegram_user_id`, `chat_id` (Telegram's ids as text: up to 52 bits, only compared), `linked_at`, `revoked_at`.
 - **One saved slip per link**. Partial UNIQUE `(shop_id, order_id, telegram_user_id)` where live: a second scan keeps the one link (insert or nothing). Index `(chat_id)`.
 - **Revoked, never deleted,** when Telegram says the person blocked the bot (every link to that chat, in every shop).
 
-`notifications` (the outbox, spec §8.3): `id` (**the dedupe key**: `slip:<order>:<chat>`), `shop_id`, `order_id` (composite FK, **cascade**), `chat_id`, `kind` (`slip` is active, `ready` is historical), `status` (`pending` \| `sent` \| `skipped` \| `failed`), `attempts`, `last_error`, `next_attempt_at`, `created_at`, `sent_at`.
+`notifications` (the outbox, spec §8.3): `id` (**the dedupe key**: `slip:<order>:<update>:<chat>`, one per scan), `shop_id`, `order_id` (composite FK, **cascade**), `chat_id`, `kind` (`slip` is active, `ready` is historical), `status` (`pending` \| `sent` \| `skipped` \| `failed`), `attempts`, `last_error`, `next_attempt_at`, `created_at`, `sent_at`.
 - The Telegram webhook queues the slip in the same batch as the chat link.
 - A sender **claims** a row before sending (`attempts` + 1, hidden for a 5-minute lease), so overlapping runs never send the same row at once. At least once: a sender that dies mid-send leaves it to be sent again. Backoff 1, 5, 15, 60 minutes, or the channel's own wait; failed after 5 attempts.
 - Index `(status, next_attempt_at)` for the delivery job's scan across shops; `(shop_id, order_id)` for an order's messages.

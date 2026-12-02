@@ -19,8 +19,9 @@ export const shopSettings = sqliteTable('shop_settings', {
   note: text(),
   /** No screen sets it since D35 (the artwork carries the shop's look); kept for the order's copy. */
   logoImageId: text().references(() => images.id, { onDelete: 'restrict' }),
+  // No longer read or written since D59 (dollars only, the platform's one rate): migration `0015`
+  // set them to `USD` and none. Dropped by a later migration (operations.md → Migrations).
   currency: text({ enum: ['KHR', 'USD'] }).notNull().default('KHR'),
-  /** The shop's own rate, whole riel per dollar (D56); `null`: none. */
   exchangeRate: integer(),
   // No longer read or written: the app is English only (D36). Dropped by a later migration
   // (operations.md → Migrations: expand, then contract).

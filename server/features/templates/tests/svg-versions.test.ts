@@ -31,14 +31,14 @@ function refusal(promise: Promise<unknown>) {
 }
 
 async function publishNext(saved: SvgTemplateDetail, x: number) {
-  const { name, fields, version } = saved
-  const updated = await updateSvgTemplate(db, admin, { id: saved.id, input: { name, fields, version, svg: svg.replace('x="40"', `x="${x}"`) } })
+  const { name, fields, appValues, version } = saved
+  const updated = await updateSvgTemplate(db, admin, { id: saved.id, input: { name, fields, appValues, version, svg: svg.replace('x="40"', `x="${x}"`) } })
   return publishSvgTemplate(db, admin, { id: updated.id, version: updated.version })
 }
 
 /** Template with v1 and v2; both shops on v1. */
 async function setUp() {
-  const draft = await createSvgTemplate(db, admin, { name: 'City Wash', svg, fields })
+  const draft = await createSvgTemplate(db, admin, { name: 'City Wash', svg, fields, appValues: [] })
   const first = await publishSvgTemplate(db, admin, { id: draft.id, version: draft.version })
   const v1 = first.published!.id
   await activateSvgTemplate(db, admin, { shopId: shopA, input: { versionId: v1, activeVersionId: null } })
@@ -58,7 +58,7 @@ it('lists versions newest first with the shops on each, and shows each version r
   expect((await getSvgVersion(db, { templateId: id, versionId: v2 })).svg).toContain('x="45"')
 
   // A version of another template answers 404, as a missing one.
-  const other = await createSvgTemplate(db, admin, { name: 'Other', svg, fields })
+  const other = await createSvgTemplate(db, admin, { name: 'Other', svg, fields, appValues: [] })
   expect(await refusal(getSvgVersion(db, { templateId: other.id, versionId: v1 }))).toBe('404 NOT_FOUND')
 })
 

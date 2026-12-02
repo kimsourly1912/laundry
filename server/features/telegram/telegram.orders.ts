@@ -1,5 +1,6 @@
 import type { OrderTelegram } from '#shared/contracts/telegram'
 import { formatMoney } from '#shared/format'
+import { rielOf } from '#shared/slip/currency'
 import type { Db } from '#server/utils/batch'
 import { log } from '#server/utils/log'
 import type { ShopActor } from '#server/features/identity'
@@ -72,7 +73,7 @@ export const BOT_TEXT = {
 /**
  * One update from the webhook: `/start <token>` in a private chat links that chat to the token's
  * order and queues its slip, in one batch. Telegram sends an update again until it gets a 200, so
- * this is safe to repeat: the link and the message are each once per order and chat. Returns the
+ * this is safe to repeat: the link is once per order and chat, and the message once per scan (the update's id), so scanning again sends the slip again. Returns the
  * order whose slip is now queued, for the caller to deliver at once.
  */
 export async function handleUpdate(db: Db, update: TelegramUpdate, options: { bot: TelegramBot, now?: Date }): Promise<{ orderId: string } | undefined> {
@@ -99,7 +100,7 @@ export async function handleUpdate(db: Db, update: TelegramUpdate, options: { bo
   }
   await db.batch([
     linkStatement(db, { shopId, orderId, telegramUserId: String(message.from.id), chatId }, now),
-    queueChatMessageStatement(db, { shopId, orderId, chatId, kind: 'slip' }, now),
+    queueChatMessageStatement(db, { shopId, orderId, chatId, kind: 'slip', scan: update.update_id }, now),
   ])
   await reply(BOT_TEXT.sending)
   return { orderId }
@@ -115,8 +116,11 @@ export async function sendSlipMessage(db: Db, bot: TelegramBot, message: OutboxM
     const png = snapshots
       ? await savedReceiptPng(db, { shopId: message.shopId, orderId: message.orderId, slip, store: snapshots })
       : await renderSlipPng(slip)
-    const amount = slip.data.order.amount === null ? '' : ` · ${formatMoney(slip.data.order.amount, slip.data.shop.currency)}`
-    const caption = `${slip.data.shop.name} · Slip No. ${slip.number}${amount}`
+    const { order, shop } = slip.data
+    // A dollar slip also says its riel figure at the rate it was saved with (D59): `$12.50 (51,300៛)`.
+    const riel = shop.currency === 'USD' ? rielOf(order.amount, shop.exchangeRate) : null
+    const amount = order.amount === null ? '' : ` · ${formatMoney(order.amount, shop.currency)}${riel === null ? '' : ` (${formatMoney(riel, 'KHR')})`}`
+    const caption = `${slip.data.shop.name} · Slip #${slip.code}${amount}`
     await bot.sendPhoto(message.chatId, png, caption)
     return { status: 'sent' }
   }

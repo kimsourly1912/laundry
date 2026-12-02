@@ -2,6 +2,7 @@
 import { digitsOnly } from '#shared/contracts/phone'
 import type { TotalSource } from '#shared/contracts/orders'
 import type { SlipDesign, SlipElement, SlipShop } from '#shared/contracts/slip-design'
+import { rielOf } from '#shared/slip/currency'
 import type { SlipTotal } from '#shared/slip/total'
 import type { FillProblems, SlipFill } from '#shared/slip/values'
 import { fillSteps, problemKey, problemMessage, SlipCountInput } from '~/features/slip-fill'
@@ -15,13 +16,14 @@ const props = defineProps<{
   selectedKey: string
   plain?: boolean
   /**
-   * How the form shows this field (D53): a row (label and control), a tile in a count grid, or a
-   * chip among the services. Rows are the default.
+   * How the form shows this field (D53, D61): a row (label and control), an item in a section's
+   * count list, or a chip among the services. Rows are the default.
    */
-  layout?: 'row' | 'tile' | 'chip'
+  layout?: 'row' | 'item' | 'chip'
+  /** What Total is typed in: dollars for every new slip (D59). */
   currency: SlipShop['currency']
-  /** Total offers ៛ / $ (D56): the slip's own currency, the shop's main one to start with. */
-  currencySwitch?: boolean
+  /** The platform's riel per dollar (D59): a dollar Total shows its riel figure under it. */
+  rate?: number | null
   /** The field has a value but its item has no price (D56): left out of the total, marked "No price". */
   noPrice?: boolean
   /** Problems to show (empty until the owner tries to save). */
@@ -35,8 +37,6 @@ const emit = defineEmits<{
   typedAmount: []
   /** Use calculated: back to the total the prices make. */
   useCalculated: []
-  /** ៛ or $ for this slip. */
-  switchCurrency: [currency: SlipShop['currency']]
 }>()
 
 const { t } = useI18n()
@@ -98,7 +98,18 @@ watch(() => props.currency, (currency) => {
   amountText.value = amount === null || amount < 0 ? '' : moneyInput(amount, currency)
 })
 const SYMBOLS = { KHR: '៛', USD: '$' } as const
-function setAmount(text: string) {
+/** Digits only, plus one decimal point for dollars. */
+function numbersOnly(text: string): string {
+  if (props.currency === 'KHR') return text.replace(/\D/g, '')
+  const [whole = '', ...rest] = text.replace(/[^\d.]/g, '').split('.')
+  return rest.length ? `${whole}.${rest.join('')}` : whole
+}
+/** Stops a letter or symbol before it reaches the box (typing and pasting). */
+function blockNonNumbers(event: InputEvent) {
+  if (event.data && numbersOnly(event.data) !== event.data) event.preventDefault()
+}
+function setAmount(typed: string) {
+  const text = numbersOnly(typed)
   amountText.value = text
   fill.value = { ...fill.value, amount: text.trim() ? parseMoney(text, props.currency) ?? -1 : null }
   emit('typedAmount')
@@ -113,6 +124,12 @@ const totalHint = computed(() => {
 const calculatedOffer = computed(() => {
   const amount = props.total?.amount
   return props.totalSource === 'manual' && amount != null && amount !== fill.value.amount ? formatMoney(amount, props.currency) : undefined
+})
+/** The dollar Total in riel at the platform's rate (D59): `≈ 51,300៛`; none without a rate or an amount. */
+const rielText = computed(() => {
+  const amount = fill.value.amount
+  const riel = props.currency === 'USD' && amount !== null && amount >= 0 ? rielOf(amount, props.rate) : null
+  return riel === null ? undefined : t('orders.total.riel', { amount: formatMoney(riel, 'KHR') })
 })
 const noPriceText = computed(() => (props.noPrice ? t('orders.total.noPrice') : undefined))
 const unpricedText = computed(() => props.total?.unpriced.length ? t('orders.total.unpriced', { items: props.total.unpriced.map(item => item.label).join(', ') }) : undefined)
@@ -138,17 +155,18 @@ defineExpose({ focusField })
       :key="step.key"
       :data-field="step.key"
     >
+      <!-- In a list, the row is tinted once counted and red on a problem, so the filled ones stand out. -->
       <div
-        v-if="layout === 'tile' && step.kind === 'number' && step.element.type === 'number'"
-        class="rounded-xl border p-3 transition-colors"
-        :class="errorOf(step) ? 'border-error bg-error/5' : countOf(step.key) !== undefined ? 'border-primary bg-primary/5' : 'border-default bg-elevated/30'"
+        v-if="step.kind === 'number' && step.element.type === 'number'"
+        :class="layout === 'item' && ['px-3 py-2 motion-safe:transition-colors', errorOf(step) ? 'bg-error/5' : countOf(step.key) !== undefined ? 'bg-primary/5' : '']"
       >
         <UFormField
           :label="labelOf(step)"
           :hint="noPriceText"
           :required="isRequired(step)"
           :error="errorOf(step)"
-          :ui="{ label: 'font-medium wrap-anywhere', container: 'mt-1.5', error: 'text-xs' }"
+          orientation="horizontal"
+          class="flex-wrap items-center justify-between gap-x-3 gap-y-1 wrap-anywhere"
         >
           <SlipCountInput
             :model-value="countOf(step.key)"
@@ -156,32 +174,11 @@ defineExpose({ focusField })
             :label="labelOf(step)"
             :required="isRequired(step)"
             :test-id="`field-${step.key}`"
-            block
-            :ui="{ base: 'text-sm font-medium tabular-nums' }"
+            :step="step.element.unit === 'kg' ? 0.5 : 1"
             @update:model-value="setValue(step.key, $event)"
           />
         </UFormField>
       </div>
-
-      <UFormField
-        v-else-if="step.kind === 'number' && step.element.type === 'number'"
-        :label="labelOf(step)"
-        :hint="noPriceText"
-        :required="isRequired(step)"
-        :error="errorOf(step)"
-        orientation="horizontal"
-        class="flex-wrap items-center justify-between gap-3 wrap-anywhere"
-      >
-        <SlipCountInput
-          :model-value="countOf(step.key)"
-          :range="step.element"
-          :label="labelOf(step)"
-          :required="isRequired(step)"
-          :test-id="`field-${step.key}`"
-          :step="step.element.unit === 'kg' ? 0.5 : 1"
-          @update:model-value="setValue(step.key, $event)"
-        />
-      </UFormField>
 
       <template v-else-if="layout === 'chip' && step.kind === 'checkbox'">
         <UButton
@@ -275,6 +272,7 @@ defineExpose({ focusField })
           inputmode="numeric"
           maxlength="30"
           autocomplete="off"
+          icon="i-lucide-phone"
           class="w-full"
           :placeholder="t('orders.new.phoneExample')"
           data-testid="field-phone"
@@ -291,42 +289,28 @@ defineExpose({ focusField })
         :help="unpricedText"
         data-testid="total-field"
       >
-        <div class="flex gap-2">
-          <UInput
-            :model-value="amountText"
-            :inputmode="currency === 'KHR' ? 'numeric' : 'decimal'"
-            :placeholder="t(currency === 'KHR' ? 'orders.new.amountExampleKhr' : 'orders.new.amountExampleUsd')"
-            autocomplete="off"
-            class="min-w-0 flex-1 tabular-nums"
-            data-testid="field-amount"
-            @update:model-value="setAmount(String($event))"
-          >
-            <template
-              v-if="!currencySwitch"
-              #trailing
-            >
-              <span class="text-muted">{{ SYMBOLS[currency] }}</span>
-            </template>
-          </UInput>
-          <UFieldGroup
-            v-if="currencySwitch"
-            role="group"
-            :aria-label="t('orders.total.currency')"
-          >
-            <UButton
-              v-for="(symbol, code) in SYMBOLS"
-              :key="code"
-              :label="symbol"
-              :aria-label="t(`shopProfile.currencies.${code}`)"
-              :aria-pressed="currency === code"
-              :color="currency === code ? 'primary' : 'neutral'"
-              :variant="currency === code ? 'solid' : 'outline'"
-              class="w-10 justify-center"
-              :data-testid="'currency-' + code"
-              @click="currency !== code && emit('switchCurrency', code)"
-            />
-          </UFieldGroup>
-        </div>
+        <UInput
+          :model-value="amountText"
+          :inputmode="currency === 'KHR' ? 'numeric' : 'decimal'"
+          :maxlength="12"
+          :placeholder="t(currency === 'KHR' ? 'orders.new.amountExampleKhr' : 'orders.new.amountExampleUsd')"
+          autocomplete="off"
+          class="w-full tabular-nums"
+          data-testid="field-amount"
+          @beforeinput="blockNonNumbers"
+          @update:model-value="setAmount(String($event))"
+        >
+          <template #trailing>
+            <span class="text-muted">{{ SYMBOLS[currency] }}</span>
+          </template>
+        </UInput>
+        <p
+          v-if="rielText"
+          class="mt-1 text-sm text-muted tabular-nums"
+          data-testid="total-riel"
+        >
+          {{ rielText }}
+        </p>
         <UButton
           v-if="calculatedOffer"
           :label="t('orders.total.useCalculated', { amount: calculatedOffer })"

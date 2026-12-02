@@ -203,9 +203,22 @@
     "supportDescription": "A change to your slip, a problem: message us and we'll set it up for you.",
     "contactSupport": "Contact support"
   },
+  "exchangeRate": {
+    "title": "Exchange rate",
+    "label": "Riel per dollar",
+    "leading": "$1 =",
+    "placeholder": "4,100",
+    "help": "Every shop uses it. Prices and slips are in dollars, and this shows each total in riel too. Saved slips keep the rate they had. Leave it blank to show no riel.",
+    "invalid": "Whole riel from {min} to {max}",
+    "saved": "Exchange rate saved."
+  },
   "shopProfile": {
     "title": "Shop profile",
     "description": "Printed on every slip. A change shows on new slips; saved slips keep what they had.",
+    "sections": {
+      "shop": "Your shop",
+      "slip": "Bottom of the slip"
+    },
     "saved": "Shop profile saved.",
     "name": "Shop name",
     "phone": "Phone",
@@ -215,17 +228,6 @@
     "contactHelp": "For example {'@'}citylaundry or facebook.com/citylaundry",
     "note": "Note at the bottom of the slip",
     "noteHelp": "For example: We keep clothes for 30 days.",
-    "currency": "Currency",
-    "currencyHelp": "Your prices are in it, and new slips start in it.",
-    "currencies": {
-      "KHR": "Riel (៛)",
-      "USD": "US dollar ($)"
-    },
-    "rate": "Exchange rate",
-    "rateLeading": "$1 =",
-    "ratePlaceholder": "4,100",
-    "rateHelp": "Optional. With a rate, a slip in the other currency is worked out too, and a slip can show its total in both.",
-    "rateInvalid": "Whole riel from {min} to {max}",
     "setup": {
       "title": "Before your first slip",
       "phone": "Add your shop phone",
@@ -235,12 +237,11 @@
   },
   "prices": {
     "title": "Prices",
-    "description": "New slips add these up into the total. You can still change a slip's total by hand.",
+    "description": "Prices are in US dollars. New slips add them up into the total. You can still change a slip's total by hand.",
     "missing": "1 item has no price yet: it's left out of the total. | {count} items have no price yet: they're left out of the total.",
     "saved": "Prices saved.",
     "none": "No price",
-    "invalidKhr": "Whole riel only, like 1500",
-    "invalidUsd": "An amount like 1.50",
+    "invalid": "An amount up to 100, like 1.50",
     "noSlip": "No slip yet",
     "noSlipDescription": "Prices are set for the items on your slip. Ask us to set up your slip first.",
     "units": {
@@ -297,7 +298,7 @@
       "unpriced": "Not counted, no price: {items}",
       "noPrice": "No price",
       "pricesUpdated": "Prices changed. Check the new total and preview again.",
-      "currency": "Currency of this slip"
+      "riel": "≈ {amount}"
     },
     "new": {
       "title": "New slip",
@@ -306,7 +307,7 @@
       "slipUpdated": "The template changed. Review the slip and save again.",
       "noSlipTitle": "No paper slip yet",
       "noSlipDescription": "Your shop’s paper slip is being set up. Contact support for help.",
-      "save": "Save slip",
+      "save": "Save",
       "quantityWithUnit": "{label} ({unit})",
       "phoneExample": "012345678",
       "amountExampleKhr": "e.g. 7,000",
@@ -317,19 +318,21 @@
       "label": "Paper slip"
     },
     "order": {
-      "title": "Slip No. {number}",
+      "title": "Slip #{code}",
       "loadingTitle": "Saved slip",
-      "notFound": "This slip couldn’t be found"
+      "notFound": "This slip couldn’t be found",
+      "download": "Download slip",
+      "downloadFailed": "Couldn’t download the slip. Try again."
     },
     "latest": {
-      "number": "No. {number}",
+      "code": "#{code}",
       "emptyTitle": "No saved slips yet",
       "emptyDescription": "Slips you save appear here."
     },
     "list": {
       "nav": "Saved slips",
       "title": "Saved slips",
-      "search": "Slip No. or phone",
+      "search": "Slip code or phone",
       "noMatch": "No slips match"
     },
     "slips": {
@@ -345,29 +348,39 @@
       "changeDescription": "To change a price, add an item or move a box on your slip, message us on Telegram. We update the slip for you."
     },
     "telegram": {
-      "title": "Send this slip to Telegram",
-      "hint": "Scan this QR with your phone and tap Start in Telegram to get a copy of this slip.",
+      "hint": "Scan to get this slip on Telegram, or send the link if they can't scan.",
       "qrLabel": "QR code for the customer's Telegram",
+      "copyLink": "Copy link",
+      "copied": "Link copied.",
+      "copyFailed": "Couldn't copy the link. Select it and copy it by hand.",
       "refresh": "New QR code"
     },
     "preview": {
-      "title": "Preview slip",
-      "description": "Check the paper slip before saving. The slip number and Telegram QR appear after Save.",
-      "edit": "Edit details",
+      "title": "Preview",
+      "edit": "Back",
+      "rotate": "Rotate",
       "failed": "The slip preview could not load.",
-      "zoomIn": "Zoom in",
-      "zoomOut": "Zoom out",
-      "fit": "Fit"
+      "shortened": {
+        "title": "Shortened to fit the slip",
+        "description": "{list} ends with “…” on the slip. To print it all, write it shorter here, or in Shop profile for your shop’s details."
+      },
+      "values": {
+        "shop_name": "Shop name",
+        "shop_address": "Address",
+        "shop_contact": "Telegram or Facebook",
+        "shop_note": "Note at the bottom"
+      }
     },
     "today": {
       "title": "Today",
-      "slips": "Slips saved",
-      "charged": "Total charged",
+      "slips": "Orders",
+      "charged": "Sales",
+      "recent": "Recent orders",
       "noCharges": "No amounts entered"
     },
     "correction": {
       "action": "Correct slip",
-      "hint": "Saving the replacement will void slip No. {number}.",
+      "hint": "Saving the replacement will void slip #{code}.",
       "voided": "Voided",
       "alreadyVoided": "This slip has already been voided"
     }
@@ -391,13 +404,45 @@
     "fieldsCount": "Fields · {count}",
     "fieldsEmpty": "No fields yet",
     "fieldsHint": "Add the fields the owner fills out at the counter, in the order they should appear.",
-    "systemFields": "Shop name, slip number and date are printed automatically. Don't add them as fields.",
+    "appValuesTitle": "Printed by the app · {count}",
+    "appValuesHint": "Tick what this slip shows. The app fills it in from the shop’s profile and the slip itself, so don't add these as fields. The AI prompt asks only for what's ticked.",
+    "appValuesTotalHint": "To print the total, first add the built-in Total field in Fields.",
+    "appValueGroups": {
+      "shop": "Shop profile",
+      "slip": "Slip",
+      "total": "Total in both currencies"
+    },
+    "appValues": {
+      "shop_name": "Shop name",
+      "shop_phone": "Phone",
+      "shop_phone_2": "Second phone",
+      "shop_address": "Address",
+      "shop_contact": "Telegram or Facebook",
+      "shop_note": "Note at the bottom",
+      "slip_number": "Slip code",
+      "slip_date": "Date",
+      "total_khr": "Total in riel (៛)",
+      "total_usd": "Total in dollars ($)"
+    },
     "addField": "Add field",
-    "addFieldHint": "Add a field of your own or clothing from the catalog.",
+    "addFieldHint": "Add a field of your own, a built-in one, or clothing from the catalog.",
     "editField": "Edit field",
     "editFieldHint": "Changes are kept when you save the template.",
     "custom": "Custom",
     "fromCatalog": "From catalog",
+    "builtinTab": "Built-in",
+    "builtin": {
+      "phone": {
+        "label": "Phone",
+        "description": "The customer's phone number. Saved slips can be found by it."
+      },
+      "money": {
+        "label": "Total",
+        "description": "The slip's total in dollars, added up from your prices. Lets the slip print its total in riel and dollars."
+      }
+    },
+    "builtinEmpty": "This slip already has both built-in fields.",
+    "typeBuiltin": "A built-in field keeps its type.",
     "catalogItem": "Catalog",
     "fieldsFull": "A slip has at most {max} fields.",
     "searchCatalog": "Search the catalog",
@@ -444,6 +489,32 @@
       "heading": "1 thing to fix before publishing | {count} things to fix before publishing",
       "removeField": "Remove field",
       "removed": "“{label}” removed from the fields. Save to keep it.",
+      "dontPrint": "Don't print it",
+      "dontPrintNamed": "Stop printing {label}",
+      "dontPrintHint": "Tap × on one this slip doesn’t need to stop printing it.",
+      "notPrinted": "“{label}” is no longer printed. Save to keep it.",
+      "appMissing": {
+        "title": "“{label}” is ticked but has no place on the paper",
+        "detail": "The slip should print “{label}”, but the SVG has no spot for it. Ask AI to add one, or untick it if this slip doesn’t need it.",
+        "action": "Ask AI to add it",
+        "ask": "Add an empty binding for {label} (data-field=\"{key}\").",
+        "titleMany": "{count} ticked app values have no place on the paper",
+        "detailMany": "The slip should print these, but the SVG has no spot for them. Ask AI to add one for each, or untick the ones this slip doesn’t need.",
+        "actionMany": "Ask AI to add them all",
+        "askMany": "Add an empty binding for each of these app values: {list}."
+      },
+      "unchosen": {
+        "title": "The SVG prints “{label}”, but it isn’t ticked",
+        "detail": "Tick it in Printed by the app if this slip should show it, or ask AI to remove it.",
+        "choose": "Tick it",
+        "action": "Ask AI to remove it",
+        "ask": "Remove data-field=\"{key}\": this slip doesn’t print {label}.",
+        "titleMany": "The SVG prints {count} app values that aren’t ticked",
+        "detailMany": "Tick them in Printed by the app if this slip should show them, or ask AI to remove them.",
+        "chooseMany": "Tick them all",
+        "actionMany": "Ask AI to remove them all",
+        "askMany": "Remove these, this slip doesn’t print them: {list}."
+      },
       "missing": {
         "title": "“{label}” has no place on the paper",
         "detail": "The owner fills in “{label}”, but the SVG doesn’t print it anywhere. Ask AI to add a spot for it, or remove the field if this slip doesn’t need it.",
@@ -532,6 +603,15 @@
     "sampleContact": "{'@'}sampleshop",
     "sampleFooter": "We keep clothes for 30 days.",
     "sampleText": "Sample",
+    "longSample": "Longest values",
+    "longSampleHint": "Fill the shop’s name, address, contact, note and Text fields to the most each can hold.",
+    "longSampleText": "Longest sample text",
+    "unboxed": {
+      "title": "1 value can run past the design | {count} values can run past the design",
+      "detail": "A long one draws on one line, however long it is. Give each a box: data-width for how wide it may draw, and data-lines for how many lines it may wrap to. Publishing still works.",
+      "action": "Ask AI to add boxes",
+      "ask": "Give these bindings a box that ends at the edge of their own area: data-width, and data-lines where more than one line fits: {list}."
+    },
     "previewEmpty": "Paste SVG to see the paper design.",
     "tryNeedsDesign": "Paste a working SVG in Design to try the owner's form.",
     "goDesign": "Go to Design",
@@ -541,7 +621,6 @@
     "checkLikeSave": "Check like Save",
     "checkPassed": "The owner can save this slip.",
     "checkProblems": "Fields to fix: {count}",
-    "sampleCurrency": "Sample currency",
     "save": "Save",
     "publish": "Publish v{version}",
     "publishTitle": "Publish version {version}?",
@@ -623,7 +702,9 @@
       "value": "Attribute {key} has an unsupported value.",
       "missing": "Add a text element with data-field=\"{key}\".",
       "duplicate": "Use data-field=\"{key}\" exactly once.",
-      "unknown": "Remove or correct the unknown field key {key}."
+      "unknown": "Remove or correct the unknown field key {key}.",
+      "appMissing": "Add an empty text element with data-field=\"{key}\".",
+      "unchosen": "Remove the text element with data-field=\"{key}\": this slip doesn't print it."
     },
     "prompt": "Design a laundry receipt using the layout instructions and field schema below.",
     "revisionPrompt": "Revise the current SVG using the requested changes and any validation messages below. Preserve the parts of the layout that already work. Use the exact field keys from the schema. Return the entire corrected SVG.",

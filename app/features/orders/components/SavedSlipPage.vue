@@ -7,22 +7,38 @@ const props = defineProps<{ orderId: string }>()
 const { t } = useI18n()
 const { can } = useSession()
 const order = useApiQuery(() => `orders:order:${props.orderId}`, () => apiFetch<OrderDetail>(`/shop/orders/${props.orderId}`))
+const toast = useToast()
+const downloading = ref(false)
+
+/** Saves the slip's PNG (the image Telegram sends) to the device. */
+async function download() {
+  if (!order.data.value) return
+  downloading.value = true
+  try {
+    const url = URL.createObjectURL(await apiBlob(`/shop/orders/${props.orderId}/slip`))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `slip-${order.data.value.code}.png`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+  catch {
+    toast.add({ title: t('orders.order.downloadFailed'), color: 'error', icon: 'i-lucide-circle-alert' })
+  }
+  finally {
+    downloading.value = false
+  }
+}
 </script>
 
 <template>
   <UDashboardPanel id="saved-slip">
     <template #header>
-      <UDashboardNavbar
-        :toggle="false"
-        :title="t('orders.order.loadingTitle')"
-      >
+      <UDashboardNavbar :toggle="false">
         <template #leading>
-          <UButton
-            icon="i-lucide-arrow-left"
-            color="neutral"
-            variant="ghost"
-            to="/orders"
-            :aria-label="t('orders.list.title')"
+          <BackButton
+            fallback="/orders"
+            :title="t('orders.order.loadingTitle')"
           />
         </template>
       </UDashboardNavbar>
@@ -51,10 +67,10 @@ const order = useApiQuery(() => `orders:order:${props.orderId}`, () => apiFetch<
               class="text-lg font-semibold text-highlighted"
               data-testid="slip-number"
             >
-              {{ t('orders.order.title', { number: order.data.value.number }) }}
+              {{ t('orders.order.title', { code: order.data.value.code }) }}
             </h1>
             <p class="text-sm text-muted">
-              {{ formatDate(order.data.value.date) }}
+              {{ formatDateTime(order.data.value.createdAt) }}
             </p>
           </div>
           <div class="rounded-sm bg-white shadow-sm ring-1 ring-default">
@@ -64,6 +80,17 @@ const order = useApiQuery(() => `orders:order:${props.orderId}`, () => apiFetch<
               :height="order.data.value.design.height"
             />
           </div>
+          <UButton
+            icon="i-lucide-download"
+            color="neutral"
+            variant="outline"
+            block
+            :loading="downloading"
+            data-testid="download-slip"
+            @click="download"
+          >
+            {{ t('orders.order.download') }}
+          </UButton>
           <UAlert
             v-if="order.data.value.status === 'cancelled'"
             color="warning"
@@ -74,27 +101,8 @@ const order = useApiQuery(() => `orders:order:${props.orderId}`, () => apiFetch<
             v-if="can('order:share') && order.data.value.status !== 'cancelled'"
             :order-id="orderId"
           />
-          <UButton
-            v-if="can('order:create') && order.data.value.status !== 'cancelled'"
-            :label="t('orders.correction.action')"
-            icon="i-lucide-pencil"
-            :to="{ path: '/', query: { replace: orderId, template: order.data.value.templateId } }"
-            color="neutral"
-            variant="outline"
-          />
         </template>
       </div>
-    </template>
-
-    <template #footer>
-      <BottomBar v-if="can('order:create') && order.data.value">
-        <UButton
-          :label="t('common.actions.create')"
-          icon="i-lucide-plus"
-          to="/"
-          data-testid="next-slip"
-        />
-      </BottomBar>
     </template>
   </UDashboardPanel>
 </template>

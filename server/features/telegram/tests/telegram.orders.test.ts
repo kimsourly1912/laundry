@@ -7,6 +7,7 @@ import { orders } from '#server/features/orders/orders.schema'
 import { telegramInvites } from '#server/features/telegram/telegram.schema'
 import { notifications, telegramLinks } from '#server/features/notifications/notifications.schema'
 import { shopSettings } from '#server/features/shops/shops.schema'
+import { exchangeRate } from '#server/features/exchange-rate/exchange-rate.schema'
 import type { ShopActor } from '#server/features/identity'
 import type { Db } from '#server/utils/batch'
 import { newId } from '#server/utils/ids'
@@ -22,6 +23,7 @@ let db: Db
 let a: ShopActor
 let b: ShopActor
 let orderId: string
+let orderCode: string
 let sent: { chatId: string, photo: Uint8Array, caption: string }[]
 let replies: { chatId: string, text: string }[]
 let failWith: (Error & { status: number, retryAfterMs?: number }) | undefined
@@ -47,7 +49,11 @@ beforeEach(async () => {
   b = actorOf(ownerB)
   const template = await createTestTemplate(db, ownerA.userId)
   await activateTestTemplate(db, { shopId: a.shopId, versionId: template.versionId })
-  orderId = (await createOrder(db, a, { input: { templateVersionId: template.versionId, values: { shirt: 2 }, phone: '', amount: 7000, totalSource: 'manual' }, key: newId(), now: NOW })).order.id
+  // The platform's rate (D59): the slip keeps it, and the message gives the riel figure.
+  await db.update(exchangeRate).set({ rate: 4100 })
+  const { order } = await createOrder(db, a, { input: { templateVersionId: template.versionId, values: { shirt: 2 }, phone: '', amount: 1250, totalSource: 'manual' }, key: newId(), now: NOW })
+  orderId = order.id
+  orderCode = order.code
   sent = []
   replies = []
   failWith = undefined
@@ -57,7 +63,7 @@ function refusal(promise: Promise<unknown>) {
   return promise.then(() => 'allowed', (error: { statusCode?: number, data?: { code?: string } }) => `${error.statusCode} ${error.data?.code}`)
 }
 
-const start = (text: string, chat = 501, from = 701) => ({ update_id: 1, message: { chat: { id: chat, type: 'private' }, from: { id: from }, text } })
+const start = (text: string, chat = 501, from = 701, updateId = 1) => ({ update_id: updateId, message: { chat: { id: chat, type: 'private' }, from: { id: from }, text } })
 const tokenOf = (url: string) => new URL(url).searchParams.get('start')!
 
 describe('createOrderInvite', () => {
@@ -88,8 +94,17 @@ describe('handleUpdate', () => {
     expect(await handleUpdate(db, start(`/start ${token}`), { bot, now: NOW })).toEqual({ orderId })
     expect(await handleUpdate(db, start(`/start ${token}`), { bot, now: NOW })).toEqual({ orderId })
     expect(await db.select({ shopId: telegramLinks.shopId, orderId: telegramLinks.orderId, chatId: telegramLinks.chatId }).from(telegramLinks)).toEqual([{ shopId: a.shopId, orderId, chatId: '501' }])
-    expect(await db.select({ id: notifications.id, status: notifications.status }).from(notifications)).toEqual([{ id: `slip:${orderId}:501`, status: 'pending' }])
+    expect(await db.select({ id: notifications.id, status: notifications.status }).from(notifications)).toEqual([{ id: `slip:${orderId}:1:501`, status: 'pending' }])
     expect(replies.map(reply => reply.text)).toEqual(['Thank you. Your slip is on its way.', 'Thank you. Your slip is on its way.'])
+  })
+
+  it('queues the slip again for a new scan of the same QR in the same chat, but links once', async () => {
+    const token = tokenOf((await createOrderInvite(db, a, { orderId, botUsername: 'bot', now: NOW })).url)
+    await handleUpdate(db, start(`/start ${token}`, 501, 701, 10), { bot, now: NOW })
+    await handleUpdate(db, start(`/start ${token}`, 501, 701, 11), { bot, now: NOW })
+    await handleUpdate(db, start(`/start ${token}`, 501, 701, 11), { bot, now: NOW })
+    expect(await db.select({ id: telegramLinks.id }).from(telegramLinks)).toHaveLength(1)
+    expect((await db.select({ id: notifications.id }).from(notifications)).map(row => row.id).sort()).toEqual([`slip:${orderId}:10:501`, `slip:${orderId}:11:501`])
   })
 
   it('answers an expired or unknown token and a bare message with a hint, and links nothing', async () => {
@@ -122,12 +137,12 @@ describe('sending the slip', () => {
     await handleUpdate(db, start(`/start ${token}`), { bot, now: NOW })
   }
 
-  it('sends the filled slip as a PNG with the shop, number and amount; the order shows it sent', async () => {
+  it('sends the filled slip as a PNG with the shop, code and amount; the order shows it sent', async () => {
     await queued()
     expect(await deliverSlips(db, { bot, orderId, now: NOW })).toEqual({ sent: 1, retried: 0, skipped: 0, failed: 0 })
     expect(sent).toHaveLength(1)
     expect([...sent[0]!.photo.slice(1, 4)].map(byte => String.fromCharCode(byte)).join('')).toBe('PNG')
-    expect(sent[0]).toMatchObject({ chatId: '501', caption: 'Linda Laundry · Slip No. 1 · 7,000៛' })
+    expect(sent[0]).toMatchObject({ chatId: '501', caption: `Linda Laundry · Slip #${orderCode} · $12.50 (51,300៛)` })
     const invite = await createOrderInvite(db, a, { orderId, botUsername: 'bot', now: NOW })
     expect(invite.messages).toEqual([{ status: 'sent', createdAt: NOW.toISOString(), sentAt: NOW.toISOString() }])
     // Sent once: a second run has nothing due.

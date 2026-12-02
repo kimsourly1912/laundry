@@ -43,7 +43,7 @@ const { renderSlipPng } = await onWorkers(() => import('#server/features/templat
 
 const data: SlipData = {
   values: { name: 'ដារ៉ា Dara', shirt: 3, wash: true },
-  order: { number: 61, date: '2026-11-19', phone: '012345678', amount: 13500, paid: null },
+  order: { code: 'K7M4Q', date: '2026-11-19', phone: '012345678', amount: 13500, paid: null },
   shop: { name: 'បោកអ៊ុត ស្ត្រី', phone: null, address: null, logoImageId: null, currency: 'KHR' },
 }
 

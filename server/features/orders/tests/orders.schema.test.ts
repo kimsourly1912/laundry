@@ -22,13 +22,20 @@ beforeEach(async () => {
   versionId = (await createTestTemplate(db, a.userId)).versionId
 })
 
-const order = (shop: { shopId: string, userId: string }, number: number) => createTestOrder(db, { ...shop, versionId, number })
+const order = (shop: { shopId: string, userId: string }, number: number, code?: string) => createTestOrder(db, { ...shop, versionId, number, code })
 
 describe('orders', () => {
   it('numbers are unique per shop; two shops count on their own', async () => {
     await order(a, 1)
     await expect(order(a, 1)).rejects.toThrow()
     await order(b, 1)
+    expect(await db.$count(orders)).toBe(2)
+  })
+
+  it('codes are unique per shop; two shops may share one', async () => {
+    await order(a, 1, 'K7M4Q')
+    await expect(order(a, 2, 'K7M4Q')).rejects.toThrow()
+    await order(b, 1, 'K7M4Q')
     expect(await db.$count(orders)).toBe(2)
   })
 

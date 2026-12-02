@@ -163,6 +163,8 @@ export default defineNuxtConfig({
   vite: {
     // Shared contracts reach the app through auto-imports, which Vite's start-up scan can't see.
     optimizeDeps: { include: ['valibot'] },
+    // Dev only: lets a Cloudflare quick tunnel reach the local Telegram webhook (operations.md).
+    server: { allowedHosts: ['.trycloudflare.com'] },
   },
   hooks: {
     // Through nitro:init, not `nitro.hooks`: a `compiled` key there would replace the Cloudflare

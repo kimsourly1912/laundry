@@ -25,6 +25,7 @@ describe('platform roles', () => {
   it('give the super admin the platform statements and nothing of Better Auth\'s admin endpoints', () => {
     expect(grantedPlatformStatements('superadmin').sort()).toEqual([
       'owner:create', 'owner:reset-password', 'owner:revoke-sessions',
+      'rate:read', 'rate:update',
       'shop:create', 'shop:read', 'shop:suspend', 'shop:update',
       'template:read', 'template:write',
     ])

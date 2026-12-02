@@ -12,6 +12,7 @@ import type { FillProblems, SlipFill } from '#shared/slip/values'
 import { emptyFill, fillSteps, fillTotals } from '~/features/slip-fill'
 import { SlipFillForm } from '~/features/orders'
 import { sampleFill } from '../template-fields'
+import { SAMPLE_RATE } from '../sample-shop'
 
 const props = defineProps<{
   design: SlipDesign
@@ -23,10 +24,8 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ reloadPreview: [], openDesign: [] }>()
 const sample = defineModel<SlipFill>('sample', { required: true })
-const currency = defineModel<'KHR' | 'USD'>('currency', { required: true })
 const { t } = useI18n()
 const steps = computed(() => props.ready ? fillSteps(props.design) : [])
-const hasTotal = computed(() => props.fields.some(field => field.type === 'money'))
 /** Required fields are asked for only after Check like Save, as the owner's Save does. */
 const checked = ref(false)
 const problems = computed((): FillProblems => {
@@ -52,10 +51,6 @@ const problemCount = computed(() => Object.keys(problems.value).length)
 const summary = computed(() => {
   const { pieces, kg } = fillTotals(steps.value, sample.value)
   return [pieces ? t('slipFill.pieces', { count: pieces }, pieces) : '', kg ? t('slipFill.kilograms', { count: kg }) : ''].filter(Boolean).join(' · ')
-})
-
-watch(currency, () => {
-  sample.value = { ...sample.value, amount: null }
 })
 
 function useSample() {
@@ -140,21 +135,11 @@ function clear() {
       {{ t('svgTemplates.tryHint') }}
     </p>
 
-    <UFormField
-      v-if="hasTotal"
-      :label="t('svgTemplates.sampleCurrency')"
-      orientation="horizontal"
-    >
-      <USelect
-        v-model="currency"
-        :items="['KHR', 'USD']"
-      />
-    </UFormField>
-
     <SlipFillForm
       v-model="sample"
       :design="design"
-      :currency="currency"
+      currency="USD"
+      :rate="SAMPLE_RATE"
       :problems="problems"
       :server-errors="{}"
     />

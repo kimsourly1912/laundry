@@ -25,8 +25,6 @@ const profileColumns = {
   address: shopSettings.address,
   contact: shopSettings.contact,
   note: shopSettings.note,
-  currency: shopSettings.currency,
-  exchangeRate: shopSettings.exchangeRate,
 }
 
 /** A shop as the platform sees it: its profile, short name and status. */

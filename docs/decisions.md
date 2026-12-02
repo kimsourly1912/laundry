@@ -271,7 +271,7 @@ Add a decision when a choice has real alternatives or tradeoffs. Don't add one f
 **Consequences.** A shop that wants another currency archives nothing: it needs an empty list, so in practice the currency is chosen before the first price. A shop with more than 300 active prices is refused with `409 PRICE_LIST_FULL`; raise the cap if a real shop needs it.
 
 ## D23. Customers
-**Replaced by D31** (the slip studio). Kept for history. **Phone normalization later dropped:** `libphonenumber-js` is removed; a phone is free digits only (up to 30), stored and shown as typed, with no E.164 or region check.
+**Replaced by D31** (the slip studio). Kept for history. **Phone normalization later dropped:** `libphonenumber-js` is removed; a phone is free digits only (shop profile: up to 11), stored and shown as typed, with no E.164 or region check.
 
 **Context.** Spec M2.2: search, create, edit, anonymize, phone normalization, one customer per phone in a shop (spec §6, §16). The spec says phones are normalized "on the server" and that a duplicate phone offers the existing customer.
 
@@ -599,7 +599,7 @@ The owner pointed to [opentempl](https://github.com/noah-thing/opentempl) (MIT) 
 
 **Telegram** (plan step 4, §8; Q11: no phone check).
 - **The QR is made per view.** `POST /api/shop/orders/:id/telegram` makes a new token each time the order page shows the card (valid a day, only its hash stored; the daily purge removes it). That's a write, so the statement is `order:share` (owner and staff), and the answer also lists what the order's chats were sent. No bot name in the deployment: 409 `TELEGRAM_NOT_SET_UP`, and the app hides the card.
-- **The scan is idempotent.** `/start <token>` links the chat to that order and queues `slip:<order>:<chat>` in one batch, both "insert or nothing", so Telegram's repeats change nothing. The webhook answers at once and delivers that order's slip after the answer (`waitUntil`); `notifications:deliver` (every minute) sends what's left, with backoff.
+- **The scan is idempotent.** `/start <token>` links the chat to that order and queues `slip:<order>:<update>:<chat>` in one batch, both "insert or nothing", so Telegram's repeats of one update change nothing. **A new scan is a new message** (the key has the update's id), so a customer who lost the picture scans again and gets it again. The webhook answers at once and delivers that order's slip after the answer (`waitUntil`); `notifications:deliver` (every minute) sends what's left, with backoff.
 - **The picture is the order's own slip**: its version, its values and its shop copy, rendered by the same SVG builder (`renderFilledSlip`), with the shop's name, the number and the amount as the caption. A suspended shop or a missing order: skipped. A blocked bot: skipped, and every link to that chat ends.
 - **The QR on screen** is drawn from `uqr`'s matrix as SVG rects (no `v-html`). It has not yet been scanned from a real phone.
 
@@ -870,7 +870,7 @@ The platform defines the owner fields, asks AI to draw SVG with those field keys
 
 **Decision.**
 - **Sections in counter order, worked out from what each field is:** Customer (phone and custom text fields) · the catalog groups in catalog order (By weight, Tops, Bottoms, Dresses and formal wear, Small items, Bedding, Bath and home, Other things) · Other items (custom counts) · Services (checkboxes) · Notes (the catalog's text items) · Total. A custom weight goes to By weight. Older slip designs' choices and Paid go to More. Within a section, the template's order. Empty sections don't show. No template change: every published version gets it.
-- **Counts are tiles,** two per row: the label, a full-width − / + with the number between (a dash when empty, typing allowed), highlighted once counted, red with its message on a problem.
+- **Counts are tiles,** two per row: the label, a full-width − / + with the number between (a dash when empty, typing allowed), highlighted once counted, red with its message on a problem. *Replaced by one list per section ([D61](#d61-counts-are-one-list-per-section-and-the-action-bar-shows-the-total)).*
 - **Weights move by 0.5 kg** with − / +.
 - **Services are chips** you tap on and off (`aria-pressed`).
 - **Running totals:** each laundry section's header shows what's entered ("4 pcs", "3.5 kg"); the action bar shows the slip's ("6 pcs · 3.5 kg") beside Preview, to check against the bag. A section with a problem turns its header red; Preview focuses the first problem **in page order**.
@@ -948,3 +948,107 @@ The platform defines the owner fields, asks AI to draw SVG with those field keys
 - The shop statements table gains `shop:update` (owner) and `price:read|write`.
 - `SVG_SYSTEM_FIELDS` grows, so the new names become reserved field keys. The migration PR checks that no template uses one as a custom field.
 - Delivered as one PR, one commit per step: profile, prices, calculated total, currency ([plan → Verification](plan.md#5-implementation-and-verification)).
+
+## D57. The platform chooses the app values a template prints
+
+**Owner, 2026-12-02.** Not every slip prints the shop's details, its number or its date. Until now Copy AI prompt offered the AI all ten app values (D56) as optional, so the AI decided what a slip showed, and nothing said what a template was meant to print. The owner asked that the platform admin choose them per template and that the prompt carry only those.
+
+**Decision.**
+- **Printed by the app** on the template's Fields tab ticks the app values the slip prints: shop name, phone, second phone, address, contact, note (the profile, D56), slip number, date, and the total in ៛ and in $. A new template starts with shop name, slip number and date ticked.
+- **Saved with the template** as `appValues` in the design JSON, beside the fields, and frozen in each published version. A change to them is an unpublished change. The save contract refuses a repeat and a total in ៛ or $ without a Total field.
+- **The SVG check follows the choice.** A ticked value without a binding (`appMissing`) or a binding of an unticked one (`unchosen`) blocks Publish, both in the editor and on the server (`422 SLIP_SVG_INVALID`). Neither stops the preview. The Design tab's cards offer **Tick it**, **Don't print it** and Ask AI.
+- **The AI prompt** lists only the ticked values, each with where it goes, and tells the AI to use no other; with none ticked it says the slip prints no shop details.
+- **A design saved before D57** has no `appValues`: the app bindings its SVG has are its choice (`svgAppValuesOf`). Drawing a saved version accepts any app binding, as before. No migration.
+
+**Alternatives.**
+- **Read the choice from the SVG each time:** nothing could say that the AI left out a value the admin wanted once the template was reloaded.
+- **Keep offering all of them:** the AI decides what a slip prints.
+
+**Consequences.**
+- `inspectNativeSvg` takes `{ source, fields, appValues }`. The editor and Publish pass `appValues`; drawing a slip doesn't.
+- The template detail and version detail answer `appValues`; `POST` and `PATCH /api/platform/slip-templates` require it.
+- The owner side can now read what the active slip prints from its version. Next (Open questions): mark the profile values the active slip doesn't print, skip Today's phone step when it doesn't print the shop's phone, and the prices step and Prices page when it has no Total field.
+
+## D58. A slip is named by a short random code, not a running number
+
+**Owner, 2026-12-02.** Saved slips were named "No. 1", "No. 2", … from a per-shop counter. A customer holding "No. 10" learns how few orders the shop has had, and anyone can guess the next one. The owner asked for a short random id.
+
+**Decision.**
+- **Five symbols from `23456789ABCDEFGHJKMNPQRTUVWXYZ`** (30 symbols, 24.3 million codes; no `0 O 1 I L S`, so a code survives handwriting and a phone call), shown as `#K7M4Q`. The server picks it with the secure random source (`newOrderCode`, rejection-sampled so every symbol is equally likely); the client never sends one.
+- **Unique per shop, never duplicated.** `orders` gains `code` with a UNIQUE `(shop_id, code)` index. A taken code fails the order's whole batch (nothing is written), and `createOrder` runs the batch again with a new code, up to five times, then fails. Two shops may share a code.
+- **Search** takes a code (any case, with or without `#`) or a phone, exactly. A text of five alphabet symbols is a code; anything else is a phone.
+- **The old number stays** in `orders.number` and `order_counters` as the internal running count: never shown, never searched, no longer in the API (`code` replaces `number` in `OrderListItem` and `SlipData.order`). Dropping it would rebuild `orders` (see migration `0003`).
+- **The template placeholder keeps its name** `slip_number`, so saved templates still work; it prints the code. Its label reads "Slip code".
+- **Orders saved before** get a code in migration `0014`: the order's number times 7919, modulo 30^5, written in the alphabet. That map is one-to-one, so the shop's old codes can't repeat. The multiplier shares no factor with 30^5.
+
+**Alternatives.**
+- **Three digits:** 1,000 codes; a busy shop would collide within days.
+- **A date prefix plus a short sequence (`1202-07`):** still shows how busy the shop is.
+- **A UUID or nanoid:** too long to write on a bag.
+- **Codes derived from the counter (a scrambled count) for new orders too:** unique with no retry, but the pattern can be worked out from a few codes.
+
+**Consequences.**
+- Schema: `orders.code` text NOT NULL (migration `0014`, added in place with `DEFAULT ''` so `orders` isn't rebuilt; the unique index follows the backfill). No CHECK on `code` for the same reason.
+- The Saved slips list, the slip's title, the Telegram caption (`Slip #K7M4Q`) and the slip artwork show the code. Strings: `orders.latest.code`, `orders.order.title`, `orders.correction.hint`, `orders.list.search`.
+- `isUniqueViolation(error, column?)` can name the column, so a duplicate `Idempotency-Key` isn't mistaken for a taken code.
+
+## D59. Dollars only; the platform's exchange rate shows riel
+
+**Owner, 2026-12-02.** D56 let each shop pick riel or dollars for its prices, switch a slip between ៛ and $, and keep its own exchange rate. The owner chose one currency: prices and slips in US dollars, with the exchange rate only converting a total into riel. The rate is set once by the platform admin and used by every shop. **This replaces D56's "Currency" rule, the profile's main currency and exchange rate, and the ៛ / $ switch.**
+
+**Decision.**
+- **Dollars only.** Prices are cents (at most $100.00 each). A new slip's amount is cents, and its shop copy says `USD`. The shop profile has no currency, and the create-slip request has no `currency` (the strict contract refuses one).
+- **One exchange rate, the platform's.** One-row table `exchange_rate` (whole riel per dollar, 1,000 to 10,000, or none), set at **More → Exchange rate** (`GET` / `PUT /api/platform/exchange-rate` with `version`, platform statements `rate: ['read', 'update']`, audited as `exchange_rate.update`). A shop reads it in `GET /api/shop/settings` as `exchangeRate`, and never sets it.
+- **The rate only shows riel.** A dollar amount's riel figure is cents × rate ÷ 100, rounded to the nearest 100 ៛, half up (`rielOf`). It shows under Total on New slip (`≈ 51,300៛`), in the Telegram caption (`$12.50 (51,300៛)`), under Today's dollar total (at the rate now), and in a template's `total_khr`. Without a rate, none shows and `total_khr` prints blank.
+- **Each slip keeps the rate it was saved with,** in its shop copy and its `pricing.rate`. A later rate never changes a saved slip.
+- **Old data.** Migration `0015` clears each shop's `currency` (to `USD`) and `exchange_rate`, and clears every riel price (amount none, `USD`, version + 1), so an owner types it again in dollars. A riel price is never read as cents. Saved riel slips keep their copy and draw and count in riel. A correction of one is a dollar slip with its total worked out again.
+
+**Alternatives.**
+- **Convert riel prices at each shop's rate:** gives odd cents ($3.29), and shops without a rate lose them anyway. Only staging has D56 data.
+- **A rate per shop:** what D56 had. The owner wants one rate across shops.
+- **A live market rate:** the counter uses a posted rate, and an outside one disagrees with it (D56).
+
+**Consequences.**
+- Schema: new `exchange_rate` table. `shop_settings.currency` and `exchange_rate` are no longer read or written, and a later migration drops them (with `language`). `shop_prices.currency` is always `USD`.
+- `slipTotal({ fields, prices, values })` has no currency or rate. Studio previews draw dollars at a sample rate of 4,100, so `total_khr` and `total_usd` both print.
+- Strings: `exchangeRate.*`, `orders.total.riel`, `prices.invalid`. The profile's Money section, `orders.total.currency` and `svgTemplates.sampleCurrency` are gone.
+
+## D60. A long value fits the box its template gives it
+
+**Owner, 2026-12-02.** A slip's bound text had only an `x` and a `y`. A long value (an address of up to 200 characters, a shop name of 80, a Text field of 40) ran on past its panel and over the next one. The owner asked how a slip should hold long values.
+
+**Decision.**
+- **A bound text may declare its box:** `data-width` (greater than 0, at most 2000) is the widest it may draw, measured from `x` in the direction of its `text-anchor`. `data-lines` (1 to 10, default 1) is how many lines it may wrap to. A `data-lines` without `data-width` is refused. A text without a box draws on one line as it is, as before, so every published version draws the same.
+- **Fitting, in one shared function (`fitText`, `shared/slip/fit-text.ts`):** one line if it fits; otherwise wrapped at spaces (and zero-width spaces), then between clusters when a single word is longer than a line, up to the box's lines; otherwise the same at 95%, 90%, … down to 75% of the font size; and last, cut at 75% with `…`. Each line is anchored on its own, each baseline `1.25 × size` below the one before.
+- **Breaks follow a fixed rule, not `Intl.Segmenter`.** A cluster is a character with its marks, and a coeng (U+17D2) keeps the consonant it joins. Node's and workerd's ICU split Khmer words differently (`ខណ្ឌមានជ័យ` is one word in Node, two in workerd, checked 2026-12-02). Dictionary breaks would let the browser's preview and the Worker's PNG wrap differently, which D32 forbids.
+- **A binding of open length without a box is a warning, not an issue:** the shop's name, address, contact and note, and Text fields (`unboxedBindings`). The Design view lists them with Ask AI to add boxes, and has a **Longest values** switch that fills each to its limit. Publish still runs, so templates published before D60 stay valid; the counter treats any SVG issue as a broken template.
+- **The counter says when a value was cut.** New slip's preview names each value ending in `…` (`shortenedBindings`) before Save. A cut value is saved whole; only its drawing is shortened.
+- **The AI prompt asks for a box** around each Text field and each chosen app value of open length.
+
+**Alternatives.**
+- **Infer the box from the shapes around a text:** guesses wrong when panels overlap or a value sits on the background.
+- **Refuse a value that doesn't fit:** the counter can't save a slip because of the artwork, and the server would need the fonts to check every save.
+- **Shrink without a floor:** a long note becomes unreadable on a phone.
+- **SVG's own `textLength`:** stretches or squeezes glyphs, and a slip's text is drawn as glyph paths (D32), with no `<text>` left to apply it to.
+
+**Consequences.**
+- The SVG contract gains `data-width` and `data-lines` on `<text>` ([SVG slip template](reference/svg-slip-template.md)). No schema change; the attributes are saved in the SVG.
+- `drawNativeSvg` draws each text through `fitText`: the preview, the saved PNG and Telegram fit alike.
+- Strings: `svgTemplates.longSample*`, `svgTemplates.unboxed.*`, `orders.preview.shortened.*`, `orders.preview.values.*`.
+
+## D61. Counts are one list per section, and the action bar shows the Total
+
+**Owner, 2026-12-02.** D53's count tiles put a box (the tile) around a box (the stepper), two per row: the − / + sat inside each tile, the empty ones were hard to tell from the counted ones at a glance, and weights were rows while pieces were tiles. The section headings were small capitals, against [ui §5](standards/ui.md#5-typography). Total sat at the end of a long form, out of view while counting. **This changes D53's tiles and headings; the sections, order, running totals and chips stay.**
+
+**Decision.**
+- **A section of counts or weights is one list:** a bordered `ul` with `divide-y`, one row per item, its name on the left and − / + on the right (the thumb's side). The numbers line up in one column to check against the bag. A counted row is tinted `bg-primary/5`; a row with a problem `bg-error/5` with its message.
+- **Section headings** are `font-semibold text-highlighted` in sentence case, the running total beside them.
+- **The action bar shows the Total** (`$12.50`) above the pieces and kilograms, once there is one, beside Preview.
+- **The stepper isn't a boxed input:** the number is bold text between a grey − and a blue +, both small soft buttons (`size="sm"`, the owner's choice: the default size read as too big beside each item). An empty row shows only + (no dash, − invisible), so counted rows stand out. − down to 0 (or a 0 left in the box) empties the row again; a 0 never prints. The field style is set once in `app.config.ts` (`inputNumber`: variant `none`, a `focus-visible` ring so keyboard focus stays visible).
+- The phone field has the Phone icon.
+
+**Alternatives.**
+- **Keep tiles, lighter:** still two layouts for counts, and a two-up grid squeezes long names at 320px.
+- **A sticky Total bar of its own:** a second bar; the action bar already has room.
+
+**Consequences.** `SlipFieldEditor`'s `tile` layout became `item`; `isCountStep` was removed. Try it in the template editor shares the form and gets the same look. Strings: none new.

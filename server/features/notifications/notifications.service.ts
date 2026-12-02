@@ -31,8 +31,8 @@ export async function orderMessages(db: Db, order: { shopId: string, orderId: st
   return repo.orderMessages(db, order)
 }
 
-/** One message to one chat: the slip for someone who just linked. Once per order and chat. */
-export function queueChatMessageStatement(db: Db, message: { shopId: string, orderId: string, chatId: string, kind: NotificationKind }, now: Date): Statement {
+/** One message to one chat: the slip for someone who just scanned. Once per order, chat and scan (`scan` is the update id). */
+export function queueChatMessageStatement(db: Db, message: { shopId: string, orderId: string, chatId: string, kind: NotificationKind, scan?: number }, now: Date): Statement {
   return repo.queueChatMessageStatement(db, { ...message, now })
 }
 

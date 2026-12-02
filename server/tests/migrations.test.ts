@@ -49,3 +49,37 @@ describe('0003_order_stages and later', () => {
     expect((await client.execute('PRAGMA foreign_key_check')).rows).toEqual([])
   })
 })
+
+describe('0015_dollars_only', () => {
+  it('clears each shop\'s currency, rate and riel prices, keeps the rows and saved slips, and adds the platform\'s rate unset', async () => {
+    const client = await createTestClient()
+    const files = migrationFiles()
+    for (const file of files.filter(file => file < '0015')) await applyMigration(client, file)
+    const db = drizzle({ client, casing: 'snake_case' }) as unknown as Db
+    const owner = { ...await createTestShop(db), ...await createTestUser(db) }
+    await addMember(db, owner.shopId, owner.userId)
+    const { versionId } = await createTestTemplate(db, owner.userId)
+    await client.execute({ sql: `UPDATE shop_settings SET currency = 'KHR', exchange_rate = 4100 WHERE shop_id = ?`, args: [owner.shopId] })
+    await client.execute({
+      sql: `INSERT INTO shop_prices (shop_id, key, unit, amount, currency) VALUES (?, 'shirt', 'piece', 2000, 'KHR'), (?, 'wash_kg', 'kg', 150, 'USD')`,
+      args: [owner.shopId, owner.shopId],
+    })
+    const shopCopy = '{"name":"Shop","phone":null,"address":null,"logoImageId":null,"currency":"KHR","exchangeRate":4100}'
+    await client.execute({
+      sql: `INSERT INTO orders (id, shop_id, number, code, date, template_version_id, "values", shop, amount, created_by) VALUES (?, ?, 1, 'K7M4Q', '2026-12-01', ?, '{}', ?, 13500, ?)`,
+      args: [newId(), owner.shopId, versionId, shopCopy, owner.userId],
+    })
+
+    await applyMigration(client, files.find(file => file.startsWith('0015'))!)
+
+    expect((await client.execute('SELECT currency, exchange_rate, version FROM shop_settings')).rows[0]).toMatchObject({ currency: 'USD', exchange_rate: null, version: 2 })
+    expect((await client.execute('SELECT key, amount, currency, version FROM shop_prices ORDER BY key')).rows.map(row => ({ ...row }))).toEqual([
+      { key: 'shirt', amount: null, currency: 'USD', version: 2 },
+      { key: 'wash_kg', amount: 150, currency: 'USD', version: 1 },
+    ])
+    expect((await client.execute('SELECT shop, amount FROM orders')).rows[0]).toMatchObject({ shop: shopCopy, amount: 13500 })
+    expect((await client.execute('SELECT id, rate, version FROM exchange_rate')).rows.map(row => ({ ...row }))).toEqual([{ id: 'platform', rate: null, version: 1 }])
+    await expect(client.execute(`INSERT INTO exchange_rate (id) VALUES ('other')`)).rejects.toThrow()
+    await expect(client.execute(`UPDATE exchange_rate SET rate = 50`)).rejects.toThrow()
+  })
+})
