@@ -43,17 +43,11 @@ const conflict = computed(() => save.error.value?.code === 'VERSION_CONFLICT')
 <template>
   <UDashboardPanel id="shop-profile">
     <template #header>
-      <UDashboardNavbar
-        :toggle="false"
-        :title="t('shopProfile.title')"
-      >
+      <UDashboardNavbar :toggle="false">
         <template #leading>
-          <UButton
-            icon="i-lucide-arrow-left"
-            color="neutral"
-            variant="ghost"
+          <BackButton
             to="/more"
-            :aria-label="t('common.actions.back')"
+            :title="t('shopProfile.title')"
           />
         </template>
       </UDashboardNavbar>

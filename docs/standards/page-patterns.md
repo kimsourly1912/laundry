@@ -54,7 +54,7 @@ All · Active · Suspended                  status tabs
 A record row has **two sibling targets**, never nested:
 
 1. **The record target:** the record's name or number as a `ULink` to its route, stretched over the block that holds the name, a status badge and the meta line (`relative` on the block, `after:absolute after:inset-0` on the link). The block is tall because of its content, so the whole block is the target. The link holds **only the name**, so its accessible name is short and true.
-2. **The actions trigger** (only when the row has actions): an icon-only `UButton` (`i-lucide-ellipsis-vertical`, `color="neutral" variant="ghost"`, `aria-label="Actions for slip No. 61"`) opening a `UDropdownMenu` (or a bottom sheet on a phone).
+2. **The actions trigger** (only when the row has actions): an icon-only `UButton` (`i-lucide-ellipsis-vertical`, `color="neutral" variant="ghost"`, `aria-label="Actions for slip #K7M4Q"`) opening a `UDropdownMenu` (or a bottom sheet on a phone).
 
 ```vue
 <li class="flex items-center gap-2">
@@ -129,8 +129,8 @@ Today
 Mon 16 Nov
 ┌ Orders 12 ┐ ┌ Sales 96,000៛ ┐
 Recent orders
-No. 12   Dara · 8,000៛  >
-No. 11   …  (the five newest)
+#K7M4Q   Dara · 8,000៛  >
+#R3WXA   …  (the five newest)
 ```
 
 - **Counts first**: a few numbers the owner reads at a glance, in the owner's words ("Orders", "Sales"), not system words ("slips saved", "total charged"). Number tiles use `bg-elevated/50` with `ring ring-default`, a small primary icon beside the muted label and a `text-2xl` number.

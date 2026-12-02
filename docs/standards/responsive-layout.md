@@ -58,7 +58,7 @@ Pages are built with Nuxt UI's dashboard parts: `UDashboardGroup` (from the shel
 | Tab bar | Shown | Hidden |
 | Action bar | Optional, docked above the tab bar | Optional, at the bottom of the screen |
 
-**A task page** (New slip, `/`) is still a tab's destination but hides the tab bar so the counter task has the whole screen: it sets `definePageMeta({ tabs: false })` and its app bar has Back (`<BackButton fallback="/today" />`). A level-2 page never shows the tabs: leaving it is Back. Back returns to the page it came from in history when it came from there (filters in the URL survive), otherwise to its parent route. Every Back is the shared `<BackButton fallback="…">` ([app-shell](../reference/app-shell.md#layouts-and-navigation)), never a `UButton` with a fixed `to`. There is no level 3; a deeper step is an overlay or a tab inside the page.
+**A task page** (New slip, `/new`) is still a tab's destination but hides the tab bar so the counter task has the whole screen: it sets `definePageMeta({ tabs: false })` and its app bar has Back, always to Today (`/`), not the previous page (a plain `UButton to="/"`). A level-2 page never shows the tabs: leaving it is Back. Back returns to the page it came from in history when it came from there (filters in the URL survive), otherwise to its parent route. Every Back is the shared `<BackButton fallback="…">` ([app-shell](../reference/app-shell.md#layouts-and-navigation)), never a `UButton` with a fixed `to`. There is no level 3; a deeper step is an overlay or a tab inside the page.
 
 ### The tab bar
 

@@ -83,12 +83,12 @@ const conflict = computed(() => [saveDetails.error.value, setStatus.error.value]
 <template>
   <UDashboardPanel id="platform-shop">
     <template #header>
-      <UDashboardNavbar
-        :toggle="false"
-        :title="current?.name ?? t('platform.shop.title')"
-      >
+      <UDashboardNavbar :toggle="false">
         <template #leading>
-          <BackButton fallback="/platform/shops" />
+          <BackButton
+            fallback="/platform/shops"
+            :title="current?.name ?? t('platform.shop.title')"
+          />
         </template>
       </UDashboardNavbar>
     </template>

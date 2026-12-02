@@ -1,13 +1,10 @@
 import * as v from 'valibot'
 import { versionSchema } from './common'
-import type { Currency } from './shop-settings'
 import { svgFieldKeySchema } from './svg-slip-template'
-import { AMOUNT_MAX } from '#shared/slip/values'
 
 /**
- * The shop's prices (D56): the owner types an amount for each item the active slip can price. A
- * price is in the shop's main currency; one in another currency counts as unset. Prices make the
- * counter's calculated total; a missing one never blocks a slip.
+ * The shop's prices (D56): the owner types an amount for each item the active slip can price, in
+ * dollars (D59). Prices make the counter's calculated total; a missing one never blocks a slip.
  */
 
 export const PRICE_UNITS = ['piece', 'kg', 'flat'] as const
@@ -16,20 +13,22 @@ export type PriceUnit = typeof PRICE_UNITS[number]
 /** At most one row per field of a template (60), so one save holds them all. */
 export const PRICE_ITEMS_MAX = 60
 
+/** The dearest one price can be, in cents: $100.00. */
+export const PRICE_MAX = 10_000
+
 /** One priced item of the active slip, with its price when it has one. */
 export interface PriceItem {
   key: string
   label: string
   unit: PriceUnit
-  /** Minor units of the list's currency; `null`: no price yet. */
+  /** Cents; `null`: no price yet. */
   amount: number | null
   /** Send it back to change the price; `null` before the first price. */
   version: number | null
 }
 
-/** `GET /api/shop/prices`: the active slip's items in fill order, priced in `currency`. */
+/** `GET /api/shop/prices`: the active slip's items in fill order, priced in dollars. */
 export interface PriceList {
-  currency: Currency
   items: PriceItem[]
 }
 
@@ -41,7 +40,7 @@ export const savePricesSchema = v.strictObject({
   items: v.pipe(
     v.array(v.strictObject({
       key: svgFieldKeySchema,
-      amount: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(AMOUNT_MAX))),
+      amount: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(PRICE_MAX))),
       version: v.nullable(versionSchema),
     })),
     v.minLength(1),

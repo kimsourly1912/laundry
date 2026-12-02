@@ -50,7 +50,7 @@ Check every changed screen at **320, 390 and 1440 px**, plus one landscape phone
 - [ ] Controls keep Nuxt UI's default sizes; targets ≥ 24×24px with `gap-2` between; a record row is large by its content ([ui §6](./ui.md#6-density-and-touch-targets)).
 - [ ] Everything works by keyboard in a logical order; focus is visible.
 - [ ] Focus lands sensibly after open, close, save, removal and a failed submit.
-- [ ] Icon-only controls and row actions have names that include the record ("Actions for slip No. 61").
+- [ ] Icon-only controls and row actions have names that include the record ("Actions for slip #K7M4Q").
 - [ ] Bars never hide the focused field or the last content; bottom bars pad the safe area.
 
 ## States

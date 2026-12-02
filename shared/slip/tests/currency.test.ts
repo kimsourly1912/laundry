@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { convertMinor, roundMinor, totalIn } from '../currency'
+import { convertMinor, rielOf, roundMinor, totalIn } from '../currency'
 
 describe('riel and dollars at the shop\'s rate (D56)', () => {
   it('converts minor units both ways', () => {
@@ -22,5 +22,14 @@ describe('riel and dollars at the shop\'s rate (D56)', () => {
     expect(totalIn('KHR', { amount: 366, currency: 'USD', rate: 4100 })).toBe(15000) // 15,006 → 15,000
     expect(totalIn('USD', { ...riel, rate: null })).toBeNull()
     expect(totalIn('KHR', { ...riel, amount: null })).toBeNull()
+  })
+
+  it('a dollar amount\'s riel figure at the platform\'s rate (D59), to the nearest 100 ៛; none without a rate or amount', () => {
+    expect(rielOf(1250, 4100)).toBe(51300) // 51,250 → 51,300
+    expect(rielOf(1249, 4100)).toBe(51200) // 51,209 → 51,200
+    expect(rielOf(0, 4100)).toBe(0)
+    expect(rielOf(1250, null)).toBeNull()
+    expect(rielOf(1250, undefined)).toBeNull()
+    expect(rielOf(null, 4100)).toBeNull()
   })
 })

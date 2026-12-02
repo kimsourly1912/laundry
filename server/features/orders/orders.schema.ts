@@ -19,7 +19,10 @@ import type { SlipShop, SlipValues } from '#shared/contracts/slip-design'
  */
 export type OrderShopCopy = SlipShop
 
-/** The last order number each shop gave out: raised and used in the order's own batch. */
+/**
+ * The last internal number each shop gave out: raised and used in the order's own batch. The
+ * number is the order's running count, kept for the record; people see the order's `code`.
+ */
 export const orderCounters = sqliteTable('order_counters', {
   shopId: shopId().primaryKey(),
   lastNumber: integer().notNull(),
@@ -30,7 +33,10 @@ export const orderCounters = sqliteTable('order_counters', {
 export const orders = sqliteTable('orders', {
   id: text().primaryKey(),
   shopId: shopId(),
+  /** The shop's running count of orders, internal (D58): never shown, never searched. */
   number: integer().notNull(),
+  /** The short random code people use (D58): unique in the shop, set by the server. */
+  code: text().notNull(),
   /** The shop's day the order was made (`YYYY-MM-DD`, the shop's time zone), set by the server. */
   date: text().notNull(),
   templateVersionId: text().notNull().references(() => templateVersions.id, { onDelete: 'restrict' }),
@@ -66,6 +72,7 @@ export const orders = sqliteTable('orders', {
   updatedAt: timestamp().notNull().default(nowMs),
 }, table => [
   uniqueIndex('orders_shop_number_unique').on(table.shopId, table.number),
+  uniqueIndex('orders_shop_code_unique').on(table.shopId, table.code),
   // The target of the Telegram tables' composite foreign keys: a row there names an order of its own shop.
   uniqueIndex('orders_shop_id_id_unique').on(table.shopId, table.id),
   // Overview (today's orders) and the list, newest first.

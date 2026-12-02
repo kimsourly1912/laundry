@@ -5,6 +5,7 @@ import type { PlatformShop } from '#shared/contracts/platform-shops'
 import type { Page } from '#shared/contracts/common'
 import type { SvgTemplateDetail } from '#shared/contracts/svg-slip-template'
 import { launchBrowser, newDevice, signIn } from './support/browser'
+import { boundAppValues } from './support/templates'
 
 const host = inject('e2eHost')
 const accounts = inject('e2eAccounts')
@@ -49,6 +50,11 @@ it('creates a standalone template, corrects the SVG, activates it, and saves a p
   await admin.getByRole('button', { name: 'Add field' }).last().click()
   await admin.getByTestId('svg-field-required-0').click()
   await expect.poll(() => admin.getByTestId('svg-field-required-0').getAttribute('aria-checked')).toBe('true')
+  // This slip prints only its number (D57): a new template starts with name, number and date ticked.
+  const appValues = admin.getByTestId('app-values')
+  await appValues.getByRole('checkbox', { name: 'Shop name', exact: true }).click()
+  await appValues.getByRole('checkbox', { name: 'Date', exact: true }).click()
+  await expect.poll(() => appValues.getByRole('checkbox', { name: 'Slip number', exact: true }).getAttribute('aria-checked')).toBe('true')
   // Nothing to publish yet: the reason is said, and it opens the tab that fixes it.
   const publish = admin.getByRole('button', { name: 'Publish v1', exact: true })
   expect(await publish.isDisabled()).toBe(true)
@@ -64,6 +70,10 @@ it('creates a standalone template, corrects the SVG, activates it, and saves a p
   expect(generationPrompt).toContain('"key": "customer_name"')
   expect(generationPrompt).toContain('"type": "text"')
   expect(generationPrompt).toContain('"required": true')
+  // The prompt asks for the ticked app values only.
+  expect(generationPrompt).toContain('slip_number (')
+  expect(generationPrompt).not.toContain('shop_name')
+  expect(generationPrompt).not.toContain('slip_date')
   const paste = admin.getByTestId('svg-code')
   const invalidSource = source.replace('data-field="customer_name"', 'data-field="unknown"')
   await paste.fill(invalidSource)
@@ -137,6 +147,7 @@ it('creates a standalone template, corrects the SVG, activates it, and saves a p
   await owner.goto(host + '/sign-in')
   await signIn(owner, accounts.pilotOwner.username, accounts.pilotOwner.password)
   await owner.waitForURL(host + '/')
+  await owner.goto(host + '/new')
   const calls: string[] = []
   owner.on('request', (request) => {
     if (request.url().includes('/api/shop/') && request.method() === 'POST') calls.push(request.url())
@@ -196,6 +207,6 @@ it('saves a large Khmer SVG: the save takes the SVG\'s own limit, not the 64 KB 
   const status = await admin.evaluate(async (body) => {
     const response = await fetch('/api/platform/slip-templates', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
     return response.status
-  }, { name: 'Large Khmer fixture', fields: [{ key: 'customer_name', label: 'អតិថិជន', type: 'text', required: false }], svg })
+  }, { name: 'Large Khmer fixture', fields: [{ key: 'customer_name', label: 'អតិថិជន', type: 'text', required: false }], appValues: boundAppValues(svg), svg })
   expect(status).toBe(201)
 })

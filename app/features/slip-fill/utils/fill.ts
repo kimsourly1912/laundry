@@ -8,12 +8,12 @@ export function emptyFill(): SlipFill {
   return { values: {}, phone: '', amount: null, paid: false }
 }
 
-/** What the slip draws while it's being filled: the server sets the order number and date on save. */
-export function fillData(fill: SlipFill, options: { shop: SlipShop, date: string | null, number?: number | null }): SlipData {
-  const { shop, date, number = null } = options
+/** What the slip draws while it's being filled: the server sets the slip's code and date on save. */
+export function fillData(fill: SlipFill, options: { shop: SlipShop, date: string | null, code?: string | null }): SlipData {
+  const { shop, date, code = null } = options
   return {
     values: fill.values,
-    order: { number, date, phone: fill.phone.trim() || null, amount: fill.amount, paid: fill.paid },
+    order: { code, date, phone: fill.phone.trim() || null, amount: fill.amount, paid: fill.paid },
     shop,
   }
 }

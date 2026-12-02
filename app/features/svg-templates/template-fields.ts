@@ -30,7 +30,7 @@ export function sampleFill(fields: readonly SvgSlipField[], text: string): SlipF
   const sample = { whole_number: 2, weight: 1.5, text, checkbox: true } as const
   for (const field of fields) {
     if (field.type === 'phone') fill.phone = '012345678'
-    else if (field.type === 'money') fill.amount = 12000
+    else if (field.type === 'money') fill.amount = 1250
     else fill.values[field.key] = sample[field.type]
   }
   return fill

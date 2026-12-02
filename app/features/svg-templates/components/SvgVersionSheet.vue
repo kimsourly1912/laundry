@@ -26,12 +26,12 @@ const text = useSlipText(() => open.value)
 const markup = computed(() => {
   const detail = version.data.value
   if (!detail || !text.text.value) return undefined
-  const drawing = inspectNativeSvg(detail.svg, detail.fields).drawing
+  const drawing = inspectNativeSvg({ source: detail.svg, fields: detail.fields }).drawing
   if (!drawing) return undefined
   const data = fillData(sampleFill(detail.fields, t('svgTemplates.sampleText')), {
-    number: 42,
+    code: 'K7M4Q',
     date: '2026-11-30',
-    shop: sampleShop(t, { currency: 'KHR' }),
+    shop: sampleShop(t),
   })
   return drawNativeSvg({ drawing, fields: detail.fields, data, text: text.text.value })
 })

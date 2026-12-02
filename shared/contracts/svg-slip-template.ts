@@ -4,6 +4,17 @@ import { idSchema, nameSchema, pageQuerySchema, versionSchema } from './common'
 export const SVG_FIELD_TYPES = ['whole_number', 'weight', 'text', 'checkbox', 'phone', 'money'] as const
 /** Values the app fills, never the owner: the shop's profile (D56), the slip's number and date, its total in each currency. */
 export const SVG_SYSTEM_FIELDS = ['shop_name', 'shop_phone', 'shop_phone_2', 'shop_address', 'shop_contact', 'shop_note', 'slip_number', 'slip_date', 'total_khr', 'total_usd'] as const
+export type SvgAppValue = typeof SVG_SYSTEM_FIELDS[number]
+/** The total in each currency prints the slip's Total: only a template with a Total field chooses them. */
+export const SVG_TOTAL_VALUES: readonly SvgAppValue[] = ['total_khr', 'total_usd']
+/**
+ * The app values a template prints (D57), each once: the platform's choice, saved with the fields.
+ * The SVG has a binding for each chosen one and none for the others; the AI prompt offers only these.
+ */
+export const svgAppValuesSchema = v.pipe(
+  v.array(v.picklist(SVG_SYSTEM_FIELDS)),
+  v.check(items => new Set(items).size === items.length, 'Choose each app value once.'),
+)
 /**
  * The SVG source's size, in UTF-8 bytes (a Khmer letter is 3): room for detailed vector artwork,
  * since a template draws no images. Each version stores it in a D1 row (2 MB at most).
@@ -45,10 +56,22 @@ export function fieldSchemaProblem(fields: readonly SvgSlipField[]) {
 const entries = {
   name: nameSchema(80, 'Template name'),
   fields: v.pipe(v.array(field), v.maxLength(60), v.check(items => !fieldSchemaProblem(items), 'Field keys must be unique and available. Use at most one phone field and one total.')),
+  appValues: svgAppValuesSchema,
   svg: v.pipe(v.string(), v.check(text => byteLength(text) <= SVG_SOURCE_MAX, `At most ${SVG_SOURCE_MAX / 1024} KB of SVG`)),
 }
-export const createSvgTemplateSchema = v.strictObject(entries)
-export const updateSvgTemplateSchema = v.strictObject({ ...entries, version: versionSchema })
+/** A total in ៛ or $ needs the Total field it prints. */
+function totalsHaveTotal(input: { fields: readonly SvgSlipField[], appValues: readonly SvgAppValue[] }) {
+  return !input.appValues.some(value => SVG_TOTAL_VALUES.includes(value)) || input.fields.some(item => item.type === 'money')
+}
+const TOTALS_NEED_TOTAL = 'Add a Total field to print the total in ៛ or $.'
+export const createSvgTemplateSchema = v.pipe(
+  v.strictObject(entries),
+  v.forward(v.partialCheck([['fields'], ['appValues']], totalsHaveTotal, TOTALS_NEED_TOTAL), ['appValues']),
+)
+export const updateSvgTemplateSchema = v.pipe(
+  v.strictObject({ ...entries, version: versionSchema }),
+  v.forward(v.partialCheck([['fields'], ['appValues']], totalsHaveTotal, TOTALS_NEED_TOTAL), ['appValues']),
+)
 export const publishSvgTemplateSchema = v.strictObject({ version: versionSchema })
 export const svgTemplateListQuerySchema = v.object(pageQuerySchema)
 export const activateSvgTemplateSchema = v.strictObject({ versionId: idSchema, activeVersionId: v.nullable(idSchema) })
@@ -100,11 +123,12 @@ export interface SvgTemplateVersionItem extends SvgTemplateVersion {
   publishedAt: string
   shops: SvgVersionShop[]
 }
-/** What a version froze: its fields and SVG, read-only. */
+/** What a version froze: its fields, app values and SVG, read-only. */
 export interface SvgTemplateVersionDetail extends SvgTemplateVersion {
   templateId: string
   publishedAt: string
   fields: SvgSlipField[]
+  appValues: SvgAppValue[]
   svg: string
 }
 export interface ShopSlipStatus extends ActiveSvgTemplate {

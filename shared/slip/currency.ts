@@ -1,8 +1,9 @@
 import type { Currency } from '#shared/contracts/shop-settings'
 
 /**
- * Riel and dollars at the shop's own rate (D56): whole riel per dollar, e.g. 4,100. Nothing here
- * reads a live rate: a shop's counter uses the rate it posts.
+ * Riel and dollars at a set rate: whole riel per dollar, e.g. 4,100. Since D59 slips are in dollars
+ * and the platform's rate only works out their riel figure; a slip saved before D59 may be in riel
+ * at its shop's own rate (D56). Nothing here reads a live rate.
  */
 
 /** Riel: no coin below 100 ៛. Dollars: the cent. */
@@ -31,4 +32,9 @@ export function totalIn(currency: Currency, slip: { amount: number | null, curre
   if (amount === null) return null
   if (slip.currency === currency) return amount
   return rate ? roundMinor(convertMinor(amount, { from: slip.currency, to: currency, rate }), currency) : null
+}
+
+/** A dollar amount's riel figure (D59): cents at `rate`, to the nearest 100 ៛; `null` without both. */
+export function rielOf(cents: number | null, rate: number | null | undefined): number | null {
+  return totalIn('KHR', { amount: cents, currency: 'USD', rate: rate ?? null })
 }

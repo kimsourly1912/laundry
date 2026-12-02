@@ -35,7 +35,7 @@ The palette is set once in `app.config.ts` (`primary`, `neutral`). Laundry uses 
 
 | Text | Use |
 |---|---|
-| `text-highlighted` | Headings, names, the main value in a row (an order number, a total) |
+| `text-highlighted` | Headings, names, the main value in a row (a slip code, a total) |
 | `text-default` | Body text |
 | `text-muted` | Supporting text, meta lines, help |
 | `text-dimmed` | Placeholders and disabled-looking content only |
@@ -68,7 +68,7 @@ Use Nuxt UI's `--ui-radius`. Don't set `rounded-*` on Nuxt UI components. Plain 
 | Level | Style | Where |
 |---|---|---|
 | Page title | `UDashboardNavbar` `title` | One per page |
-| Record title on a detail page | `text-xl font-semibold text-highlighted` (`h2`) | Slip No. 61, a template's name |
+| Record title on a detail page | `text-xl font-semibold text-highlighted` (`h2`) | Slip #K7M4Q, a template's name |
 | Section heading | `font-semibold text-highlighted` (`h2`/`h3`) | Card and form sections |
 | Body | `text-sm` | Lists, forms |
 | Supporting | `text-sm text-muted` | Meta lines, help |
@@ -188,7 +188,7 @@ A switch that saves at once (a shop setting toggle) **never blocks the others**:
 
 - **Contrast:** text 4.5:1 (3:1 for large text and UI boundaries), in light and dark mode. Fix a failing shade with one theme variable, never per page.
 - **Focus:** never remove focus outlines. After an action, focus goes somewhere sensible: the next row after a removal, the trigger after a dialog closes, the first error after a failed submit.
-- **Names:** every control has a visible label or `aria-label`; row actions name their record ("Actions for slip No. 61").
+- **Names:** every control has a visible label or `aria-label`; row actions name their record ("Actions for slip #K7M4Q").
 - **Structure:** landmarks from the shell (the tab bar is a labelled `nav`, the current tab has `aria-current="page"`), headings in order, lists as `ul`/`ol`.
 - **Announcements:** async results reach screen readers (toasts, inline alerts, `role="status"` for "Saving… / Saved"). A loading skeleton is `role="status"` with `aria-busy="true"` and an `aria-label`.
 - **Input:** everything works by keyboard; nothing is hover-only; gestures have button alternatives.

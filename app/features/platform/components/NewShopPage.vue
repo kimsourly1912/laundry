@@ -43,12 +43,12 @@ async function onSubmit(event: FormSubmitEvent<NewShopForm>) {
 <template>
   <UDashboardPanel id="platform-new-shop">
     <template #header>
-      <UDashboardNavbar
-        :toggle="false"
-        :title="t('platform.newShop.title')"
-      >
+      <UDashboardNavbar :toggle="false">
         <template #leading>
-          <BackButton fallback="/platform/shops" />
+          <BackButton
+            fallback="/platform/shops"
+            :title="t('platform.newShop.title')"
+          />
         </template>
       </UDashboardNavbar>
     </template>

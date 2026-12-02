@@ -51,9 +51,10 @@ Shop records are always scoped to the active session. Staff remains a reserved r
 
 | Resource | Actions |
 |---|---|
-| shop | create, read, update (its details: name, phone, address, currency, D46), suspend |
+| shop | create, read, update (its details: name, phone, address, D46), suspend |
 | owner | create, reset-password, revoke-sessions |
 | template | read, write: slip templates and their versions, activating a version for a shop ([D49](../decisions.md#d49-a-standalone-svg-slip-template), [D52](../decisions.md#d52-versions-and-the-shops-on-them)) |
+| rate | read, update: the one exchange rate every shop uses (`/api/platform/exchange-rate`, [D59](../decisions.md#d59-dollars-only-the-platforms-exchange-rate-shows-riel)). Shops read it through `GET /api/shop/settings` (`shop: ['read']`) and never set it |
 
 Rules:
 - **Platform statements never grant shop statements.** A super admin calling `/api/shop/**` gets `403 NO_SHOP`. The platform touches a shop's profile (during setup, D56), owner and slip template through `/api/platform/shops/:shopId/…` (the shop from the path, 404 when missing, audited); **never its orders** (plan §4). The template editor's preview and Try it draw made-up values.
@@ -133,7 +134,7 @@ Built (D38):
 - **The QR** carries a 256-bit random token (base64url, 43 characters), new for each request, valid a day. Only its SHA-256 is stored. Whoever scans it gets **that one order's slip**, nothing more: links are per order (current plan), so a photo of a QR never gives anyone another order.
 - Links are per shop and per order: a row can't pair one shop with another shop's order (composite foreign keys, two-shop tests).
 - A blocked bot revokes every link to that chat.
-- Messages carry the slip (shop name, order number, amount, amount if present); never the phone in text. Logs never carry chat ids (an outbox row's id ends with one, so it isn't logged either).
+- Messages carry the slip (shop name, slip code, amount, amount if present); never the phone in text. Logs never carry chat ids (an outbox row's id ends with one, so it isn't logged either).
 
 ## Secrets
 
@@ -160,7 +161,7 @@ Every route:
 
 - [ ] Calls **exactly one access helper first**, or is listed as public / webhook / health.
 - [ ] Validates params, query and body with a strict shared contract.
-- [ ] Never reads `shopId`, `userId`, role, ownership, order numbers, dates or template versions from the client.
+- [ ] Never reads `shopId`, `userId`, role, ownership, slip codes, dates or template versions from the client.
 - [ ] Edits send `version`; saving a slip takes an `Idempotency-Key`.
 - [ ] Another shop's record answers `404`.
 - [ ] Privileged writes add an audit row in the same batch.

@@ -83,16 +83,6 @@ watch(() => fields.value.length, (length) => {
     >
       {{ t('svgTemplates.reorderHint') }}
     </p>
-    <p
-      v-else
-      class="flex items-start gap-2 text-sm text-muted"
-    >
-      <UIcon
-        name="i-lucide-sparkles"
-        class="mt-0.5 size-4 shrink-0"
-      />
-      {{ t('svgTemplates.systemFields') }}
-    </p>
 
     <UAlert
       v-if="listProblem"

@@ -26,7 +26,7 @@ const tabs = computed(() => props.links.map(link => ({
   ...link,
   label: t(link.label),
   active: link.to === '/' ? route.path === '/' : route.path === link.to || route.path.startsWith(`${link.to}/`),
-  testId: `tab-${link.to === '/' ? 'fill-slip' : link.to.split('/').at(-1)}`,
+  testId: `tab-${link.to === '/' ? 'today' : link.to.split('/').at(-1)}`,
 })))
 const showTabs = computed(() => route.meta.tabs !== false && props.links.some(link => link.to === route.path))
 </script>

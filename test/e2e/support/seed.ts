@@ -22,7 +22,7 @@ export const E2E_ACCOUNTS = {
   otherOwner: { username: 'e2e_other_owner', password: 'e2e other password 1', shop: 'Beta Wash' },
   /** A disposable shop with no slips: the platform sets one up from the shop (shop-setup.test.ts, pilot plan §2). */
   pilotOwner: { username: 'e2e_pilot_owner', password: 'e2e pilot password 1', shop: 'Pilot Test Laundry' },
-  /** Prices their slip's items, in riel (prices.test.ts, D56). */
+  /** Prices their slip's items, in dollars (prices.test.ts, D56, D59). */
   pricesOwner: { username: 'e2e_prices_owner', password: 'e2e prices password 1', shop: 'Battambang Fresh' },
 } as const
 

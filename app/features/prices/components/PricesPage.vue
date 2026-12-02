@@ -2,19 +2,20 @@
 /**
  * More → Prices (D56): the owner types a price for each item the active slip can price; the counter
  * adds them up into the slip's total. A settings page: one draft, the changed rows saved together,
- * each at the version it opened with. Blank is no price: that item is left out of the total.
+ * each at the version it opened with. Blank is no price: that item is left out of the total. Prices
+ * are in dollars (D59).
  */
 import type { FormSubmitEvent } from '@nuxt/ui'
 import type { PriceList, PriceUnit } from '#shared/contracts/prices'
 import { usePriceList } from '../composables/usePriceList'
 import type { PricesForm } from '../schemas/prices-form'
-import { pricesFormSchema, toPricesForm, toSavePricesRequest } from '../schemas/prices-form'
+import { priceText, pricesFormSchema, toPricesForm, toSavePricesRequest } from '../schemas/prices-form'
 
 const { t } = useI18n()
 const prices = usePriceList()
 const current = computed(() => prices.data.value)
 
-const schema = computed(() => pricesFormSchema(t, current.value?.currency ?? 'KHR'))
+const schema = computed(() => pricesFormSchema(t))
 const state = ref<PricesForm>({})
 const baseline = ref('')
 const form = useTemplateRef('form')
@@ -42,23 +43,16 @@ function onSubmit(event: FormSubmitEvent<PricesForm>) {
 const conflict = computed(() => save.error.value?.code === 'VERSION_CONFLICT')
 
 const unitLabel = (unit: PriceUnit) => t(`prices.units.${unit}`)
-const symbol = computed(() => (current.value?.currency === 'USD' ? '$' : '៛'))
 </script>
 
 <template>
   <UDashboardPanel id="prices">
     <template #header>
-      <UDashboardNavbar
-        :toggle="false"
-        :title="t('prices.title')"
-      >
+      <UDashboardNavbar :toggle="false">
         <template #leading>
-          <UButton
-            icon="i-lucide-arrow-left"
-            color="neutral"
-            variant="ghost"
+          <BackButton
             to="/more"
-            :aria-label="t('common.actions.back')"
+            :title="t('prices.title')"
           />
         </template>
       </UDashboardNavbar>
@@ -124,14 +118,17 @@ const symbol = computed(() => (current.value?.currency === 'USD' ? '$' : '៛'))
               :ui="{ container: 'w-36 shrink-0' }"
             >
               <UInput
-                v-model="state[item.key]"
-                :inputmode="current.currency === 'KHR' ? 'numeric' : 'decimal'"
+                :model-value="state[item.key] ?? ''"
+                inputmode="decimal"
+                maxlength="6"
                 :placeholder="t('prices.none')"
                 autocomplete="off"
                 class="w-full tabular-nums"
+                @update:model-value="state[item.key] = priceText(String($event))"
+                @blur="state[item.key] = priceText(state[item.key] ?? '', true)"
               >
-                <template #trailing>
-                  <span class="text-muted">{{ symbol }}</span>
+                <template #leading>
+                  <span class="text-muted">$</span>
                 </template>
               </UInput>
             </UFormField>

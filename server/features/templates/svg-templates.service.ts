@@ -3,7 +3,7 @@ import { toPage } from '#shared/contracts/common'
 import type { PageQuery } from '#shared/contracts/common'
 import type { ActiveSvgTemplate, ShopSlipStatus, SvgTemplateDetail, SvgTemplateDraft, SvgTemplateVersionDetail, SvgTemplateVersionItem, activateSvgTemplateSchema, moveShopsSchema } from '#shared/contracts/svg-slip-template'
 import { inspectNativeSvg } from '#shared/slip/native-svg'
-import { svgTemplateDesign, svgTemplateFields } from '#shared/slip/svg-template-design'
+import { svgAppValuesOf, svgTemplateDesign, svgTemplateFields } from '#shared/slip/svg-template-design'
 import type { SlipDesign } from '#shared/contracts/slip-design'
 import type { PlatformActor } from '#server/features/identity'
 import { auditStatement } from '#server/features/platform'
@@ -26,9 +26,9 @@ function recordAudit(db: Db, options: { actor: PlatformActor, id: string, shopId
   return auditStatement(db, { userId: actor.userId, requestId: actor.requestId, shopId: shopId ?? null }, { action, targetType: 'template', targetId: id, data }, now)
 }
 
-/** What Publish freezes: the SVG and the fields (the paper size follows from the SVG). */
+/** What Publish freezes: the SVG, the fields and the app values (the paper size follows from the SVG). */
 function publishedPart(design: SlipDesign) {
-  return JSON.stringify({ svg: design.svgSource, fields: svgTemplateFields(design) })
+  return JSON.stringify({ svg: design.svgSource, fields: svgTemplateFields(design), appValues: svgAppValuesOf(design) })
 }
 
 function publishState(draft: SlipDesign, latest: repo.VersionRow | undefined) {
@@ -51,6 +51,7 @@ export async function getSvgTemplate(db: Db, id: string): Promise<SvgTemplateDet
     name: row.name,
     svg: row.svg,
     fields: svgTemplateFields(row.design),
+    appValues: svgAppValuesOf(row.design),
     version: row.version,
     ...publishState(row.design, await repo.findLatestVersion(db, id)),
   }
@@ -95,13 +96,14 @@ export async function publishSvgTemplate(db: Db, actor: PlatformActor, options: 
   const row = await loadSvgTemplate(db, id)
   if (row.version !== version) throw templateChanged()
   const fields = svgTemplateFields(row.design)
-  const { drawing, issues } = inspectNativeSvg(row.svg, fields)
+  const appValues = svgAppValuesOf(row.design)
+  const { drawing, issues } = inspectNativeSvg({ source: row.svg, fields, appValues })
   if (!drawing || issues.length || !fields.length) {
     throw apiError(422, 'SLIP_SVG_INVALID', 'Check the SVG and field bindings before publishing.')
   }
-  const design = svgTemplateDesign({ name: row.name, svg: row.svg, fields }, drawing)
+  const design = svgTemplateDesign({ name: row.name, svg: row.svg, fields, appValues }, drawing)
   const latest = await repo.findLatestVersion(db, id)
-  if (latest && JSON.stringify(latest.design) === JSON.stringify(design)) throw nothingToPublish(latest.number)
+  if (latest && publishedPart(latest.design) === publishedPart(design)) throw nothingToPublish(latest.number)
   const number = (latest?.number ?? 0) + 1
   const now = new Date()
   await runBatch(db, [
@@ -161,6 +163,7 @@ export async function getSvgVersion(db: Db, options: { templateId: string, versi
     templateId: version.templateId,
     publishedAt: version.createdAt.toISOString(),
     fields: svgTemplateFields(version.design),
+    appValues: svgAppValuesOf(version.design),
     svg: version.svg,
   }
 }

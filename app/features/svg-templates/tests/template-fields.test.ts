@@ -26,6 +26,6 @@ describe('typeTaken', () => {
 describe('sampleFill', () => {
   it('gives every field a value for the Design preview', () => {
     const fill = sampleFill([field('shirt', 'whole_number'), field('kg', 'weight'), field('note', 'text'), field('wash', 'checkbox'), field('phone', 'phone'), field('total', 'money')], 'Sample')
-    expect(fill).toEqual({ values: { shirt: 2, kg: 1.5, note: 'Sample', wash: true }, phone: '012345678', amount: 12000, paid: false })
+    expect(fill).toEqual({ values: { shirt: 2, kg: 1.5, note: 'Sample', wash: true }, phone: '012345678', amount: 1250, paid: false })
   })
 })

@@ -15,6 +15,16 @@ export default defineAppConfig({
         root: 'min-h-0',
       },
     },
+    // The count stepper (SlipCountInput, the app's only InputNumber, D61): the number is bold text
+    // between two buttons, never a box, even on hover. A keyboard focus still draws a ring.
+    inputNumber: {
+      slots: {
+        base: 'font-semibold tabular-nums focus-visible:ring-2 focus-visible:ring-primary',
+      },
+      defaultVariants: {
+        variant: 'none',
+      },
+    },
     // Overlay headers size to their content: no fixed min height, and the close button
     // sits in the flex row beside the title instead of absolutely over it.
     modal: {

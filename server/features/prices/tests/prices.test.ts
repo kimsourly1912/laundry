@@ -1,12 +1,13 @@
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { PRICE_MAX } from '#shared/contracts/prices'
 import type { SavePricesInput } from '#shared/contracts/prices'
 import type { SvgSlipField } from '#shared/contracts/svg-slip-template'
 import { svgTemplateDesign } from '#shared/slip/svg-template-design'
 import { authorizeShop } from '#server/features/identity'
 import type { ShopActor } from '#server/features/identity'
-import { getPriceList, priceProgress, savePrices } from '#server/features/prices'
-import { getSettings, updateSettings } from '#server/features/shops'
+import { getPriceList, priceProgress, savePrices, shopPriceMap } from '#server/features/prices'
+import { shopPrices } from '#server/features/prices/prices.schema'
 import { auditEvents } from '#server/features/platform/platform.schema'
 import type { Db } from '#server/utils/batch'
 import { createTestDb } from '#server/tests/support/db'
@@ -31,7 +32,7 @@ const FIELDS: SvgSlipField[] = [
   { key: 'total', label: 'Total', type: 'money', required: false },
 ]
 
-const design = (fields: SvgSlipField[]) => svgTemplateDesign({ name: 'Slip', fields, svg: '<svg viewBox="0 0 800 560"></svg>' })
+const design = (fields: SvgSlipField[]) => svgTemplateDesign({ name: 'Slip', fields, appValues: [], svg: '<svg viewBox="0 0 800 560"></svg>' })
 
 async function shopWithSlip(name: string, fields = FIELDS) {
   const owner = await createOwner(db, { name })
@@ -54,7 +55,6 @@ describe('getPriceList', () => {
   it('lists what the active slip can price, in fill order, by catalog key, none priced yet', async () => {
     const { actor } = await shopWithSlip('Shop A')
     expect(await getPriceList(db, actor)).toEqual({
-      currency: 'KHR',
       items: [
         { key: 'wash_kg', label: 'Wash & fold', unit: 'kg', amount: null, version: null },
         { key: 'shirt', label: 'Shirt', unit: 'piece', amount: null, version: null },
@@ -67,7 +67,7 @@ describe('getPriceList', () => {
   it('is empty before the platform activates a slip', async () => {
     const owner = await createOwner(db)
     const actor = await authorizeShop({ db, user: { id: owner.userId, role: 'user' }, permissions: { price: ['read'] } })
-    expect(await getPriceList(db, actor)).toEqual({ currency: 'KHR', items: [] })
+    expect(await getPriceList(db, actor)).toEqual({ items: [] })
   })
 })
 
@@ -81,7 +81,7 @@ describe('savePrices', () => {
       { key: 'shirt', label: 'Shirt', unit: 'piece', amount: 2000, version: 1 },
     ])
     expect(await amounts(b.actor)).toEqual({ wash_kg: null, shirt: null, rug: null, express: null })
-    expect(await priceAudit(a.actor)).toMatchObject([{ actorUserId: a.userId, targetId: a.shopId, data: { currency: 'KHR', items: [{ key: 'wash_kg', from: null, to: 1500 }, { key: 'shirt', from: null, to: 2000 }] } }])
+    expect(await priceAudit(a.actor)).toMatchObject([{ actorUserId: a.userId, targetId: a.shopId, data: { currency: 'USD', items: [{ key: 'wash_kg', from: null, to: 1500 }, { key: 'shirt', from: null, to: 2000 }] } }])
     expect(await priceAudit(b.actor)).toEqual([])
   })
 
@@ -106,6 +106,14 @@ describe('savePrices', () => {
     const results = await Promise.all([refusal(savePrices(db, actor, first({ shirt: 1000 }))), refusal(savePrices(db, actor, first({ shirt: 2000 })))])
     expect(results.sort()).toEqual(['409 VERSION_CONFLICT', 'allowed'])
     expect(await priceAudit(actor)).toHaveLength(1)
+  })
+
+  it('422 for a price over $100.00; the limit itself saves', async () => {
+    const { actor } = await shopWithSlip('Shop A')
+    expect(await refusal(savePrices(db, actor, first({ shirt: PRICE_MAX + 1 })))).toBe('422 VALIDATION_FAILED')
+    expect(await amounts(actor)).toMatchObject({ shirt: null })
+    await savePrices(db, actor, first({ shirt: PRICE_MAX }))
+    expect((await amounts(actor)).shirt).toBe(PRICE_MAX)
   })
 
   it('404 for a key the active slip doesn\'t price: text, total, or another slip\'s item', async () => {
@@ -141,14 +149,14 @@ describe('savePrices', () => {
     ])
   })
 
-  it('a change of the main currency converts nothing: old prices show unset until typed again', async () => {
-    const { actor } = await shopWithSlip('Shop A')
-    await savePrices(db, actor, first({ shirt: 2000 }))
-    const settings = await getSettings(db, actor)
-    await updateSettings(db, actor, { ...settings, currency: 'USD' })
-    expect(await getPriceList(db, actor)).toMatchObject({ currency: 'USD', items: expect.arrayContaining([{ key: 'shirt', label: 'Shirt', unit: 'piece', amount: null, version: 1 }]) })
+  it('a riel price left from D56 is never read as cents: unset until typed again, then saved in dollars (D59)', async () => {
+    const { actor, shopId } = await shopWithSlip('Shop A')
+    await db.insert(shopPrices).values({ shopId, key: 'shirt', unit: 'piece', amount: 2000, currency: 'KHR' })
+    expect((await amounts(actor)).shirt).toBeNull()
+    expect((await shopPriceMap(db, shopId)).has('shirt')).toBe(false)
     await savePrices(db, actor, { items: [{ key: 'shirt', amount: 50, version: 1 }] })
     expect((await amounts(actor)).shirt).toBe(50)
+    expect(await db.select({ currency: shopPrices.currency }).from(shopPrices).where(eq(shopPrices.shopId, shopId))).toEqual([{ currency: 'USD' }])
   })
 
   it('staff can read prices, never set them (403)', async () => {
@@ -162,7 +170,7 @@ describe('savePrices', () => {
 })
 
 describe('priceProgress (the platform\'s view)', () => {
-  it('counts the active slip\'s items and those priced in the main currency, never amounts', async () => {
+  it('counts the active slip\'s items and those priced, never amounts', async () => {
     const a = await shopWithSlip('Shop A')
     await savePrices(db, a.actor, first({ shirt: 2000, express: 5000 }))
     expect(await priceProgress(db, a.shopId)).toEqual({ needed: 4, set: 2 })

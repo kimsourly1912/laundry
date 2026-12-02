@@ -1,7 +1,9 @@
 import { blankDesign } from '#shared/contracts/slip-design'
 import type { SlipDesign } from '#shared/contracts/slip-design'
-import type { SvgSlipField, SvgTemplateDraft } from '#shared/contracts/svg-slip-template'
+import { SVG_SYSTEM_FIELDS } from '#shared/contracts/svg-slip-template'
+import type { SvgAppValue, SvgSlipField, SvgTemplateDraft } from '#shared/contracts/svg-slip-template'
 import { createElement } from './elements'
+import { inspectNativeSvg } from './native-svg'
 
 /** Uses the counter's existing validation and its standard phone and amount columns. */
 export function svgTemplateDesign(input: SvgTemplateDraft, size?: { width: number, height: number }): SlipDesign {
@@ -17,7 +19,18 @@ export function svgTemplateDesign(input: SvgTemplateDraft, size?: { width: numbe
       case 'money': return createElement('amount', { id }, base)
     }
   })
-  return { ...blankDesign(size?.width ?? 800, size?.height ?? 560), svgSource: input.svg, elements, fillOrder: elements.map(element => element.id) }
+  return { ...blankDesign(size?.width ?? 800, size?.height ?? 560), svgSource: input.svg, appValues: input.appValues, elements, fillOrder: elements.map(element => element.id) }
+}
+
+/**
+ * The app values a design prints (D57): its saved choice, or for a design saved before D57, the app
+ * bindings its SVG has, in the order the app lists them.
+ */
+export function svgAppValuesOf(design: SlipDesign): SvgAppValue[] {
+  if (design.appValues) return [...design.appValues]
+  const drawing = design.svgSource === undefined ? undefined : inspectNativeSvg({ source: design.svgSource, fields: svgTemplateFields(design) }).drawing
+  const bound = new Set(drawing?.parts.flatMap(part => typeof part === 'string' || !part.field ? [] : [part.field]))
+  return SVG_SYSTEM_FIELDS.filter(value => bound.has(value))
 }
 
 export function svgTemplateFields(design: SlipDesign): SvgSlipField[] {

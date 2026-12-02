@@ -19,7 +19,7 @@ const { t } = useI18n()
             :to="`/orders/${order.id}`"
             class="text-base font-semibold text-highlighted tabular-nums after:absolute after:inset-0"
           >
-            {{ t('orders.latest.number', { number: order.number }) }}
+            {{ t('orders.latest.code', { code: order.code }) }}
           </ULink>
           <span class="text-sm text-muted">{{ formatDateTime(order.createdAt) }}</span>
           <UBadge

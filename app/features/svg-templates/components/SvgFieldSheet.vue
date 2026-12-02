@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * Adds or edits one owner field in a bottom sheet (D51). Add offers a custom field or clothing from
- * the catalog; Edit changes or removes one field. Required is set on the list's rows only, and the
+ * Adds or edits one owner field in a bottom sheet (D51). Add offers a custom field, a built-in one
+ * the app understands (the customer's phone, the slip's total: one each), or clothing from the
+ * catalog; Edit changes or removes one field. Required is set on the list's rows only, and the
  * order in the list's Reorder mode, so the sheet keeps to what the field is.
  */
 import type { FormError } from '@nuxt/ui'
@@ -23,15 +24,25 @@ const fields = defineModel<SvgSlipField[]>('fields', { required: true })
 const { t } = useI18n()
 
 const editing = computed(() => props.index !== undefined ? fields.value[props.index] : undefined)
-const source = ref<'custom' | 'catalog'>('custom')
+const source = ref<'custom' | 'builtin' | 'catalog'>('custom')
 const state = reactive({ label: '', type: 'text' as SvgSlipField['type'], key: '' })
 const form = useTemplateRef('form')
 useFormErrorRecheck(form)
 
 const typeByIntake: Record<IntakeKind, SvgSlipField['type']> = { count: 'whole_number', weight: 'weight', checkbox: 'checkbox', text: 'text' }
+/** The fields the app itself reads, one each per slip: added from Built-in, never as a custom type. */
+const BUILTIN_TYPES: SvgSlipField['type'][] = ['phone', 'money']
+/** A built-in field keeps its type; a custom one picks from the plain types. */
 const types = computed(() => SVG_FIELD_TYPES
-  .filter(type => !typeTaken(fields.value, type, props.index))
+  .filter(type => editing.value && BUILTIN_TYPES.includes(editing.value.type) ? type === editing.value.type : !BUILTIN_TYPES.includes(type))
   .map(value => ({ value, label: t(`svgTemplates.types.${value}`) })))
+const isBuiltin = computed(() => !!editing.value && BUILTIN_TYPES.includes(editing.value.type))
+
+// Built-in: the phone and the total, while the slip has none.
+const pickedBuiltin = ref<SvgSlipField['type'][]>([])
+const builtins = computed(() => BUILTIN_TYPES
+  .filter(type => !typeTaken(fields.value, type))
+  .map(type => ({ value: type, label: t(`svgTemplates.builtin.${type}.label`), description: t(`svgTemplates.builtin.${type}.description`) })))
 const full = computed(() => !editing.value && fields.value.length >= MAX_FIELDS)
 
 // The catalog: clothing not on the slip yet, by group, with a search.
@@ -65,6 +76,7 @@ watch(open, (isOpen) => {
   source.value = 'custom'
   search.value = ''
   picked.value = []
+  pickedBuiltin.value = []
 })
 
 function validate(value: typeof state): FormError[] {
@@ -103,6 +115,15 @@ function addPicked() {
   open.value = false
 }
 
+function addBuiltin() {
+  for (const type of BUILTIN_TYPES.filter(type => pickedBuiltin.value.includes(type) && !typeTaken(fields.value, type))) {
+    if (fields.value.length >= MAX_FIELDS) break
+    const label = t(`svgTemplates.builtin.${type}.label`)
+    fields.value.push({ key: fieldKeyFromLabel(label, fields.value.map(field => field.key)), label, type, required: false })
+  }
+  open.value = false
+}
+
 function remove() {
   if (props.index === undefined) return
   fields.value.splice(props.index, 1)
@@ -111,6 +132,7 @@ function remove() {
 
 const sourceTabs = computed(() => [
   { label: t('svgTemplates.custom'), value: 'custom', icon: 'i-lucide-pencil-line' },
+  { label: t('svgTemplates.builtinTab'), value: 'builtin', icon: 'i-lucide-sparkles' },
   { label: t('svgTemplates.fromCatalog'), value: 'catalog', icon: 'i-lucide-shirt' },
 ])
 </script>
@@ -163,12 +185,12 @@ const sourceTabs = computed(() => [
           <UFormField
             :label="t('svgTemplates.type')"
             name="type"
-            :help="editing?.catalogKey ? t('svgTemplates.typeFromCatalog') : undefined"
+            :help="editing?.catalogKey ? t('svgTemplates.typeFromCatalog') : isBuiltin ? t('svgTemplates.typeBuiltin') : undefined"
           >
             <USelect
               v-model="state.type"
               :items="types"
-              :disabled="!!editing?.catalogKey"
+              :disabled="!!editing?.catalogKey || isBuiltin"
               class="w-full"
             />
           </UFormField>
@@ -216,6 +238,22 @@ const sourceTabs = computed(() => [
             />
           </div>
         </UForm>
+        <template v-else-if="source === 'builtin'">
+          <UCheckboxGroup
+            v-if="builtins.length"
+            v-model="pickedBuiltin"
+            :items="builtins"
+            variant="card"
+            :ui="{ item: 'rounded-lg p-3' }"
+            data-testid="svg-builtin-fields"
+          />
+          <p
+            v-else
+            class="text-sm text-muted"
+          >
+            {{ t('svgTemplates.builtinEmpty') }}
+          </p>
+        </template>
         <template v-else>
           <SearchInput
             v-model="search"
@@ -251,6 +289,12 @@ const sourceTabs = computed(() => [
         type="submit"
         form="svg-field-form"
         :label="t(editing ? 'svgTemplates.done' : 'svgTemplates.addThisField')"
+      />
+      <UButton
+        v-else-if="!full && source === 'builtin'"
+        :label="pickedBuiltin.length ? t('svgTemplates.addPicked', { count: pickedBuiltin.length }) : t('svgTemplates.addPickedNone')"
+        :disabled="!pickedBuiltin.length"
+        @click="addBuiltin"
       />
       <UButton
         v-else-if="!full"

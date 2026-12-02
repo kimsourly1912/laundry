@@ -45,7 +45,7 @@ export function renderSlipSvg(input: RenderInput): string {
   const { design, data } = input
   if (design.svgSource === undefined) throw legacySlipNotRendered()
   const fields = svgTemplateFields(design)
-  const { drawing, issues } = inspectNativeSvg(design.svgSource, fields)
+  const { drawing, issues } = inspectNativeSvg({ source: design.svgSource, fields })
   if (!drawing || issues.length) throw new Error('Published SVG is invalid')
   return drawNativeSvg({ drawing, fields, data, text: serverSlipText() })
 }

@@ -21,13 +21,13 @@ const signOutOthers = useMutation(() => apiFetch('/auth/revoke-other-sessions', 
 <template>
   <UDashboardPanel id="account">
     <template #header>
-      <UDashboardNavbar
-        :toggle="false"
-        :title="t('account.page.title')"
-      >
+      <UDashboardNavbar :toggle="false">
         <template #leading>
           <!-- Level 2 under More, in either area (D50). -->
-          <BackButton :fallback="me?.platformRole ? '/platform/more' : '/more'" />
+          <BackButton
+            :fallback="me?.platformRole ? '/platform/more' : '/more'"
+            :title="t('account.page.title')"
+          />
         </template>
       </UDashboardNavbar>
     </template>

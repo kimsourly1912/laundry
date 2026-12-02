@@ -1,5 +1,6 @@
 import type { OrderTelegram } from '#shared/contracts/telegram'
 import { formatMoney } from '#shared/format'
+import { rielOf } from '#shared/slip/currency'
 import type { Db } from '#server/utils/batch'
 import { log } from '#server/utils/log'
 import type { ShopActor } from '#server/features/identity'
@@ -115,8 +116,11 @@ export async function sendSlipMessage(db: Db, bot: TelegramBot, message: OutboxM
     const png = snapshots
       ? await savedReceiptPng(db, { shopId: message.shopId, orderId: message.orderId, slip, store: snapshots })
       : await renderSlipPng(slip)
-    const amount = slip.data.order.amount === null ? '' : ` · ${formatMoney(slip.data.order.amount, slip.data.shop.currency)}`
-    const caption = `${slip.data.shop.name} · Slip No. ${slip.number}${amount}`
+    const { order, shop } = slip.data
+    // A dollar slip also says its riel figure at the rate it was saved with (D59): `$12.50 (51,300៛)`.
+    const riel = shop.currency === 'USD' ? rielOf(order.amount, shop.exchangeRate) : null
+    const amount = order.amount === null ? '' : ` · ${formatMoney(order.amount, shop.currency)}${riel === null ? '' : ` (${formatMoney(riel, 'KHR')})`}`
+    const caption = `${slip.data.shop.name} · Slip #${slip.code}${amount}`
     await bot.sendPhoto(message.chatId, png, caption)
     return { status: 'sent' }
   }

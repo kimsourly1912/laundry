@@ -1,4 +1,6 @@
+import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
+import { createOrderSchema } from '#shared/contracts/orders'
 import type { OrderTemplate } from '#shared/contracts/orders'
 import { blankDesign } from '#shared/contracts/slip-design'
 import type { SlipDesign } from '#shared/contracts/slip-design'
@@ -24,10 +26,11 @@ describe('toCreateRequest', () => {
       .toEqual({ templateVersionId: 'a-v1', values: { shirt: 2 }, phone: '012345678', amount: 7000, totalSource: 'calculated' })
   })
 
-  it('names the slip\'s currency when the owner chose one (D56)', () => {
+  it('sends no currency: every new slip is in dollars, and the contract refuses one (D59)', () => {
     const filled = { ...template('a'), design: design([createElement('number', { id: 'shirt' }, { label })]) }
-    expect(toCreateRequest({ fill: { values: { shirt: 1 }, phone: '', amount: 250, paid: false }, template: filled, totalSource: 'manual', currency: 'USD' }))
-      .toMatchObject({ amount: 250, currency: 'USD' })
+    const request = toCreateRequest({ fill: { values: { shirt: 1 }, phone: '', amount: 250, paid: false }, template: filled, totalSource: 'manual' })
+    expect(request).not.toHaveProperty('currency')
+    expect(v.safeParse(createOrderSchema, { ...request, currency: 'KHR' }).success).toBe(false)
   })
 })
 

@@ -99,6 +99,20 @@
       "when": 1796180785869,
       "tag": "0013_exchange_rate",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796196312771,
+      "tag": "0014_order_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1796197699520,
+      "tag": "0015_dollars_only",
+      "breakpoints": true
     }
   ]
 }

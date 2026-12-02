@@ -43,7 +43,7 @@ describe('the app shell', () => {
 
     // Onward to the page asked for, then the shop's home.
     await page.waitForURL(`${host}/account`)
-    await page.goto(`${host}/`)
+    await page.goto(`${host}/new`)
     await expect.poll(() => page.getByRole('heading', { level: 1 }).textContent()).toBe('New slip')
     // An owner never reaches the platform's pages.
     await page.goto(`${host}/platform/shops`)
@@ -75,7 +75,7 @@ describe('the app shell', () => {
     await page.getByRole('link', { name: 'Account' }).click()
     await page.waitForURL(`${host}/account`)
     expect(await tabs.count()).toBe(0)
-    await page.getByRole('link', { name: 'Back' }).click()
+    await page.getByRole('button', { name: 'Back', exact: true }).click()
     await page.waitForURL(`${host}/platform/more`)
 
     // A shop's home sends the admin back to the platform.
@@ -89,7 +89,7 @@ describe('the app shell', () => {
     await phone.goto(`${host}/sign-in`)
     await signIn(phone, username, password)
     await phone.waitForURL(`${host}/`)
-    await expect.poll(() => phone.getByRole('heading', { level: 1 }).textContent()).toBe('New slip')
+    await expect.poll(() => phone.getByRole('heading', { level: 1 }).textContent()).toBe('Today')
 
     // The platform admin signs the owner out everywhere (the owner lost this phone).
     const admin = await newDevice(browser, { width: 1280, height: 800 })

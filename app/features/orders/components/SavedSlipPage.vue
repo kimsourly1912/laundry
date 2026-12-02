@@ -7,17 +7,39 @@ const props = defineProps<{ orderId: string }>()
 const { t } = useI18n()
 const { can } = useSession()
 const order = useApiQuery(() => `orders:order:${props.orderId}`, () => apiFetch<OrderDetail>(`/shop/orders/${props.orderId}`))
+const toast = useToast()
+const downloading = ref(false)
+
+/** Saves the slip's PNG (the image Telegram sends) to the device. */
+async function download() {
+  if (!order.data.value) return
+  downloading.value = true
+  try {
+    const url = URL.createObjectURL(await apiBlob(`/shop/orders/${props.orderId}/slip`))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `slip-${order.data.value.code}.png`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+  catch {
+    toast.add({ title: t('orders.order.downloadFailed'), color: 'error', icon: 'i-lucide-circle-alert' })
+  }
+  finally {
+    downloading.value = false
+  }
+}
 </script>
 
 <template>
   <UDashboardPanel id="saved-slip">
     <template #header>
-      <UDashboardNavbar
-        :toggle="false"
-        :title="t('orders.order.loadingTitle')"
-      >
+      <UDashboardNavbar :toggle="false">
         <template #leading>
-          <BackButton fallback="/orders" />
+          <BackButton
+            fallback="/orders"
+            :title="t('orders.order.loadingTitle')"
+          />
         </template>
       </UDashboardNavbar>
     </template>
@@ -45,7 +67,7 @@ const order = useApiQuery(() => `orders:order:${props.orderId}`, () => apiFetch<
               class="text-lg font-semibold text-highlighted"
               data-testid="slip-number"
             >
-              {{ t('orders.order.title', { number: order.data.value.number }) }}
+              {{ t('orders.order.title', { code: order.data.value.code }) }}
             </h1>
             <p class="text-sm text-muted">
               {{ formatDateTime(order.data.value.createdAt) }}
@@ -58,6 +80,17 @@ const order = useApiQuery(() => `orders:order:${props.orderId}`, () => apiFetch<
               :height="order.data.value.design.height"
             />
           </div>
+          <UButton
+            icon="i-lucide-download"
+            color="neutral"
+            variant="outline"
+            block
+            :loading="downloading"
+            data-testid="download-slip"
+            @click="download"
+          >
+            {{ t('orders.order.download') }}
+          </UButton>
           <UAlert
             v-if="order.data.value.status === 'cancelled'"
             color="warning"

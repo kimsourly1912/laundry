@@ -1,5 +1,6 @@
 import * as v from 'valibot'
 import { idSchema } from './common'
+import { svgAppValuesSchema } from './svg-slip-template'
 
 /**
  * A slip design: one JSON document, stored as a template's draft and fixed in each published
@@ -118,7 +119,7 @@ export const elementSchema = v.variant('type', [
   v.strictObject({ ...base, type: v.literal('option'), group: keySchema, label: labelSchema, ...border, color: colorSchema }),
 
   // --- Fixed-meaning fields, at most one of each (plan §5.3.3) ---
-  /** Filled by the server: the shop's order number. */
+  /** Filled by the server: the slip's short code. */
   v.strictObject({ ...base, type: v.literal('orderNo'), ...valueStyle, ...border }),
   /** Filled by the server: the shop's day the order was made. */
   v.strictObject({ ...base, type: v.literal('date'), ...valueStyle, ...border }),
@@ -172,6 +173,11 @@ export const designSchema = v.pipe(
      */
     html: v.optional(v.pipe(v.string(), v.maxLength(64 * 1024, 'At most 64 KB of markup'))),
     svgSource: v.optional(v.string()),
+    /**
+     * An SVG template's chosen app values (D57). Absent on a design saved before D57: the app
+     * bindings in its SVG are its choice (`svgAppValuesOf`).
+     */
+    appValues: v.optional(svgAppValuesSchema),
     htmlPreset: v.optional(v.picklist(HTML_INTAKE_PRESETS)),
     /** The artwork (plan §5.2, D35) over a colour; `null` only before one is uploaded (tests). */
     background: v.strictObject({ color: colorSchema, imageId: v.nullable(idSchema) }),
@@ -203,7 +209,8 @@ export type SlipValues = Record<string, number | string | boolean>
 
 /** The order's own data a slip draws (`orders` columns); `null` where it has none yet. */
 export interface SlipOrder {
-  number: number | null
+  /** The slip's short code (`K7M4Q`). */
+  code: string | null
   /** The shop's day, `YYYY-MM-DD`. */
   date: string | null
   /** E.164. */
@@ -223,12 +230,16 @@ export interface SlipShop {
   phone: string | null
   address: string | null
   logoImageId: string | null
+  /** What the amount is in: `USD` for every slip since D59; an older slip may be `KHR`. */
   currency: 'KHR' | 'USD'
   /** Profile fields (D56): missing on slips saved before them. */
   phone2?: string | null
   contact?: string | null
   note?: string | null
-  /** The shop's rate when the slip was saved: the other currency's total is drawn at it. */
+  /**
+   * Riel per dollar when the slip was saved: the platform's (D59), before that the shop's (D56).
+   * The other currency's total (`total_khr`, the riel figure) is drawn at it.
+   */
   exchangeRate?: number | null
 }
 

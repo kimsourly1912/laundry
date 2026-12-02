@@ -16,7 +16,7 @@ app/features/<f>/components/…          The form component: UForm + UFormField
 
 - **The request schema is the contract.** The form schema may be stricter for user messages (required fields, friendly messages), but it never accepts what the request schema rejects.
 - **Mapping is pure and tested:** `to<Feature>Form(record)` (record → form values) and `to<Feature>Request(form)` (form values → request body). Units are converted here, once: kg in the form ↔ grams in the request (spec T13); the money the user types ↔ minor units (spec T12).
-- **The client never sends authoritative values:** no shop id, user id, role, order number, date or template version. The server sets them and checks every slip value against the order's template version.
+- **The client never sends authoritative values:** no shop id, user id, role, slip code, date or template version. The server sets them and checks every slip value against the order's template version.
 
 ## 2. Validation timing
 

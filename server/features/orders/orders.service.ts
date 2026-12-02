@@ -6,7 +6,7 @@ import { checkFill, cleanValues } from '#shared/slip/values'
 import { svgTemplateFields } from '#shared/slip/svg-template-design'
 import { slipTotal } from '#shared/slip/total'
 import type { Db } from '#server/utils/batch'
-import { requireOneChange, runBatch } from '#server/utils/batch'
+import { isUniqueViolation, requireOneChange, runBatch } from '#server/utils/batch'
 import { versionConflict } from '#server/utils/errors'
 import { newId } from '#server/utils/ids'
 import { shopDate } from '#server/utils/time'
@@ -14,24 +14,23 @@ import { auditStatement, runIdempotent } from '#server/features/platform'
 import type { ShopActor } from '#server/features/identity'
 import { shopCopy } from '#server/features/shops'
 import type { ShopCopy } from '#server/features/shops'
-import type { Currency } from '#shared/contracts/shop-settings'
 import { shopPriceMap } from '#server/features/prices'
 import type { SlipData, SlipDesign, SlipValues } from '#shared/contracts/slip-design'
 import { orderableVersion, orderableVersionGuards, templateChangedForOrder, versionsById } from '#server/features/templates'
 import { orderNotFound, pricesChanged, slipAlreadyVoid, slipValuesInvalid } from './orders.errors'
 import * as repo from './orders.repository'
-import { parseOrderSearch } from './orders.rules'
+import { newOrderCode, parseOrderSearch } from './orders.rules'
 import type { OrderRow } from './orders.repository'
 
 /**
- * The shop's saved slips (plan §3): a filled slip, numbered by the shop. The shop and the person
- * come from the actor; the number, the day and the template version are the server's; every value
+ * The shop's saved slips (plan §3): a filled slip, named by a short code. The shop and the person
+ * come from the actor; the code, the day and the template version are the server's; every value
  * is checked against the version the slip is made on.
  */
 
 function toListItem(row: OrderRow): OrderListItem {
-  const { id, number, date, customerName, dueDate, phone, amount, paid, status, stage, createdAt } = row
-  return { id, number, date, customerName, dueDate, phone, amount, currency: row.shop.currency, paid, status, stage, createdAt: createdAt.toISOString() }
+  const { id, code, date, customerName, dueDate, phone, amount, paid, status, stage, createdAt } = row
+  return { id, code, date, customerName, dueDate, phone, amount, currency: row.shop.currency, paid, status, stage, createdAt: createdAt.toISOString() }
 }
 
 const iso = (date: Date | null) => date?.toISOString() ?? null
@@ -63,7 +62,7 @@ export async function getOrder(db: Db, actor: ShopActor, orderId: string): Promi
 }
 
 /**
- * The shop's orders, newest first. `search` is an exact order number or phone (`parseOrderSearch`);
+ * The shop's orders, newest first. `search` is an exact slip code or phone (`parseOrderSearch`);
  * text that is neither matches nothing.
  */
 export async function listOrders(db: Db, actor: ShopActor, query: OrderListQuery): Promise<Page<OrderListItem>> {
@@ -84,6 +83,9 @@ export async function todaySlips(db: Db, actor: ShopActor, now = new Date()): Pr
   }
 }
 
+/** How many codes one save tries: a taken code is one in millions, so a second try nearly always lands. */
+const CODE_ATTEMPTS = 5
+
 interface CreateOrderOptions {
   /** The validated request. */
   input: CreateOrderInput
@@ -100,8 +102,10 @@ interface CreateOrderOptions {
  * - Every value must fit it (422 `SLIP_VALUES_INVALID`, by field); only its keys are stored.
  * - A total is worked out again from the shop's prices (D56): a `calculated` one that differs is 409
  *   `PRICES_CHANGED`; a `manual` one is kept as typed. Either way the slip keeps how it was made.
- * - One batch: the guard that the activation didn't change, the counter, the order (numbered from
- *   the counter), the audit row and the idempotency key. A correction also voids the original.
+ * - One batch: the guard that the activation didn't change, the counter, the order (with its random
+ *   code), the audit row and the idempotency key. A correction also voids the original.
+ * - The code is unique in the shop (D58): when the `(shop_id, code)` index refuses one, the batch has
+ *   changed nothing and runs again with a new code, up to `CODE_ATTEMPTS` times.
  */
 export async function createOrder(db: Db, actor: ShopActor, options: CreateOrderOptions): Promise<{ order: OrderDetail, replayed: boolean }> {
   const { input, key, now = new Date() } = options
@@ -118,9 +122,8 @@ export async function createOrder(db: Db, actor: ShopActor, options: CreateOrder
       const shop = await shopCopy(db, shopId)
       if (!shop) throw orderNotFound()
       const cleaned = cleanValues(version.design, values)
-      // The slip's own currency (D56) is its copy's: what its amount is drawn in and Today adds up by.
-      const currency = input.currency ?? shop.currency
-      const pricing = await orderPricing(db, { shopId, shop, design: version.design, values: cleaned, amount, source: input.totalSource, currency })
+      // The copy says the slip is in dollars, at the platform's rate of the moment (D59).
+      const pricing = await orderPricing(db, { shopId, shop, design: version.design, values: cleaned, amount, source: input.totalSource })
       const orderId = newId()
       const actorContext = { userId, shopId, requestId: actor.requestId }
       if (replaces) {
@@ -129,7 +132,7 @@ export async function createOrder(db: Db, actor: ShopActor, options: CreateOrder
         if (original.status === 'cancelled') throw slipAlreadyVoid()
         if (original.version !== replaces.version) throw versionConflict('This slip')
       }
-      await runBatch(db, [
+      const save = (code: string) => runBatch(db, [
         ...orderableVersionGuards(db, shopId, version),
         ...(replaces
           ? [
@@ -141,11 +144,12 @@ export async function createOrder(db: Db, actor: ShopActor, options: CreateOrder
         repo.raiseCounterStatement(db, shopId),
         repo.insertOrderStatement(db, {
           id: orderId,
+          code,
           shopId,
           date: shopDate(now),
           templateVersionId: version.versionId,
           values: cleaned,
-          shop: { ...shop, currency },
+          shop,
           phone: toPhone(phone),
           amount,
           pricing,
@@ -155,7 +159,15 @@ export async function createOrder(db: Db, actor: ShopActor, options: CreateOrder
         auditStatement(db, actorContext, { action: 'order.create', targetType: 'order', targetId: orderId, data: { templateVersionId: version.versionId, ...(replaces && { replacesId: replaces.id }) } }, now),
         keyStatement(orderId),
       ], () => replaces ? versionConflict('This slip or its template') : templateChangedForOrder())
-      return orderId
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await save(newOrderCode())
+          return orderId
+        }
+        catch (error) {
+          if (attempt >= CODE_ATTEMPTS || !isUniqueViolation(error, 'orders.code')) throw error
+        }
+      }
     },
   })
   return { order: await getOrder(db, actor, id), replayed }
@@ -168,26 +180,23 @@ interface PricingInput {
   values: SlipValues
   amount: number | null
   source: CreateOrderInput['totalSource']
-  /** The slip's currency: the shop's main one, or the other (D56). */
-  currency: Currency
 }
 
 /**
  * How the slip's total was made (D56), from the server's own prices: `null` for a slip without a
- * total. Prices are in the shop's main currency; a slip in the other one is converted at the shop's
- * rate (no calculated total without one). A calculated total the form sent must be the one the
- * prices make now (409 otherwise, so the owner sees the new total before saving). The prices are
- * read before the batch: a price changed in between still leaves a slip whose lines and amount agree.
+ * total. Prices and the slip are in dollars (D59); the platform's rate is kept for the riel figure.
+ * A calculated total the form sent must be the one the prices make now (409 otherwise, so the owner
+ * sees the new total before saving). The prices are read before the batch: a price changed in
+ * between still leaves a slip whose lines and amount agree.
  */
 async function orderPricing(db: Db, input: PricingInput): Promise<OrderPricing | null> {
-  const { shopId, shop, design, values, amount, source, currency } = input
+  const { shopId, shop, design, values, amount, source } = input
   const fields = svgTemplateFields(design)
   if (!fields.some(field => field.type === 'money')) return null
-  const prices = await shopPriceMap(db, shopId, shop.currency)
-  const converted = currency !== shop.currency
-  const total = slipTotal({ fields, prices, values, currency, priceCurrency: shop.currency, rate: shop.exchangeRate })
+  const prices = await shopPriceMap(db, shopId)
+  const total = slipTotal({ fields, prices, values })
   if (source === 'calculated' && amount !== total.amount) throw pricesChanged()
-  return { source, calculated: total.amount, lines: total.lines, unpriced: total.unpriced, priceCurrency: shop.currency, rate: converted ? shop.exchangeRate : null }
+  return { source, calculated: total.amount, lines: total.lines, unpriced: total.unpriced, priceCurrency: 'USD', rate: shop.exchangeRate }
 }
 
 // --- For the slip sent on Telegram (plan step 4) ---
@@ -204,13 +213,13 @@ export async function orderSlip(db: Db, order: { shopId: string, orderId: string
   const version = versions.get(row.templateVersionId)
   if (!version) return undefined
   return {
-    number: row.number,
+    code: row.code,
     status: row.status,
     receiptSnapshotAt: row.receiptSnapshotAt,
     design: version.design,
     data: {
       values: row.values,
-      order: { number: row.number, date: row.date, phone: row.phone, amount: row.amount, paid: row.paid, customerName: row.customerName, dueDate: row.dueDate, qrUrl: null },
+      order: { code: row.code, date: row.date, phone: row.phone, amount: row.amount, paid: row.paid, customerName: row.customerName, dueDate: row.dueDate, qrUrl: null },
       shop: row.shop,
     } satisfies SlipData,
   }

@@ -37,20 +37,21 @@ describe('shop profile', () => {
       asked.push(dialog.message())
       void dialog.dismiss()
     })
-    await admin.getByLabel('Shops', { exact: true }).click()
+    await admin.getByRole('button', { name: 'Back', exact: true }).click()
     await expect.poll(() => asked).toEqual(['Leave without saving? Your changes will be lost.'])
-    expect(admin.url()).toBe(shopUrl)
+    // Back goes through history: the router restores the URL once the leave is refused.
+    await expect.poll(() => admin.url()).toBe(shopUrl)
     expect(await details.getByLabel('Phone', { exact: true }).inputValue()).toBe('012345678')
 
-    // Orders keep a copy of the shop's details (D33): the currency changes freely.
-    await details.getByRole('combobox', { name: 'Currency' }).click()
-    await admin.getByRole('option', { name: 'US dollar ($)' }).click()
+    // Money is the platform's (D59): Shop details has no currency or rate.
+    expect(await details.getByRole('combobox', { name: 'Currency' }).count()).toBe(0)
+    expect(await details.getByLabel('Exchange rate').count()).toBe(0)
     await details.getByRole('button', { name: 'Save changes' }).click()
     await expect.poll(() => admin.getByText('Shop details saved.').count()).toBeGreaterThan(0)
 
     // Saved: leaving asks nothing.
     admin.once('dialog', dialog => asked.push(dialog.message()))
-    await admin.getByLabel('Shops', { exact: true }).click()
+    await admin.getByRole('button', { name: 'Back', exact: true }).click()
     await admin.waitForURL(`${host}/platform/shops`)
     expect(asked).toHaveLength(1)
 
@@ -70,10 +71,10 @@ describe('shop profile', () => {
     await save.click()
     await expect.poll(() => owner.getByText('Shop profile saved.').count()).toBeGreaterThan(0)
     const read = await owner.request.get(`${host}/api/shop/settings`)
-    expect(await read.json()).toMatchObject({ phone: '012345678', note: 'We keep clothes for 30 days.', currency: 'USD', version: 3 })
+    expect(await read.json()).toMatchObject({ phone: '012345678', note: 'We keep clothes for 30 days.', version: 3 })
 
     // A save on the version before is stale: nothing changes.
-    const stale = await owner.request.patch(`${host}/api/shop/settings`, { data: { version: 2, name: 'Mine now', phone: '', phone2: '', address: '', contact: '', note: '', currency: 'KHR', exchangeRate: null }, headers: { origin: host } })
+    const stale = await owner.request.patch(`${host}/api/shop/settings`, { data: { version: 2, name: 'Mine now', phone: '', phone2: '', address: '', contact: '', note: '' }, headers: { origin: host } })
     expect(stale.status()).toBe(409)
     expect((await stale.json()).code).toBe('VERSION_CONFLICT')
   })
@@ -86,7 +87,7 @@ describe('shop profile', () => {
     const response = await page.request.get(`${host}/api/shop/settings`)
     expect(response.status()).toBe(403)
     expect((await response.json()).code).toBe('NO_SHOP')
-    const write = await page.request.patch(`${host}/api/shop/settings`, { data: { version: 1, name: 'X', phone: '', phone2: '', address: '', contact: '', note: '', currency: 'KHR', exchangeRate: null }, headers: { origin: host } })
+    const write = await page.request.patch(`${host}/api/shop/settings`, { data: { version: 1, name: 'X', phone: '', phone2: '', address: '', contact: '', note: '' }, headers: { origin: host } })
     expect(write.status()).toBe(403)
     // Nor do the shop's pages open for the platform.
     await page.goto(`${host}/more`)
