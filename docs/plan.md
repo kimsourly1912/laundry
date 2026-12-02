@@ -30,14 +30,14 @@ Provision the private receipt bucket before deployment. See the [SVG template co
 
 ## 5. Implementation and verification
 
-**Next: shop profile, prices and the calculated total (D56).** One PR, one commit per step, in this order:
+**Shop profile, prices and the calculated total (D56): built and merged** (one PR, one commit per step, plus Today's first-use checklist and the "No price" marks). The steps and what each verified:
 
 1. **Shop profile.** New `shop_settings` columns and the owner's `shop:update`; `PATCH /api/shop/settings`; More → Shop profile; the profile placeholders in the SVG check, renderer, slip copy and Copy AI prompt; the platform's Shop details card with the new fields. Verify: two-shop isolation, a stale `version` answers `409`, staff can't save, an old slip still draws its own copy.
 2. **Prices.** The `shop_prices` table and `price:*` statements; `GET /api/shop/prices` and `PUT /api/shop/prices` (the changed rows in one write); More → Prices built from the active version; the platform's "n of m set". Verify: two-shop isolation, a key off the active version answers `404`, another template keeps catalog prices, the platform never receives amounts.
 3. **Calculated total.** Calculated / Manual on Total, "No price" marks, server recalculation with `PRICES_CHANGED`, `orders.pricing`. Verify: removing the recalculation or the `PRICES_CHANGED` check fails a test; a manual total saves as typed; an idempotent retry doesn't recalculate twice.
 4. **Currency.** The slip's currency in its shop copy, the ៛ / $ switch, the exchange rate, `total_khr` and `total_usd`, riel rounding, prices in an old currency shown as unpriced, Today by the slip's currency. Verify: a dollar slip on a riel shop, with and without a rate.
 
-Then, on a real shop phone: set a profile and prices, save a calculated slip and a manual one, and check both images in Telegram.
+**Next, on a real shop phone (not done yet):** set a profile and prices, save a calculated slip and a manual one, and check both images in Telegram.
 
 **Done before D56:**
 
