@@ -36,7 +36,7 @@ async function setUp() {
 beforeEach(setUp)
 
 function input(extra: Partial<CreateOrderInput> = {}): CreateOrderInput {
-  return { templateVersionId: template.versionId, values: { name: 'Dara', shirt: 2, pants: 1, wash: true }, phone: '012345678', amount: 7000, ...extra }
+  return { templateVersionId: template.versionId, values: { name: 'Dara', shirt: 2, pants: 1, wash: true }, phone: '012345678', amount: 7000, totalSource: 'manual', ...extra }
 }
 
 function refusal(promise: Promise<unknown>) {

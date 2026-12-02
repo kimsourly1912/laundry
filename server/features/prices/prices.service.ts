@@ -79,6 +79,15 @@ export async function savePrices(db: Db, actor: ShopActor, input: SavePricesInpu
   return getPriceList(db, actor)
 }
 
+/**
+ * The shop's prices in `currency` by item key (D56): what a slip's total is worked out from. A price
+ * in another currency, or cleared, is left out.
+ */
+export async function shopPriceMap(db: Db, shopId: string, currency: Currency): Promise<Map<string, number>> {
+  const rows = await repo.listPrices(db, shopId)
+  return new Map(rows.flatMap(row => row.amount !== null && row.currency === currency ? [[row.key, row.amount] as const] : []))
+}
+
 /** The platform's view of a shop's prices (D56): how many of the active slip's items have one, never amounts. */
 export async function priceProgress(db: Db, shopId: string): Promise<PriceProgress> {
   const { items } = toPriceList(await loadPricing(db, shopId))

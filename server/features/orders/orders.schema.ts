@@ -4,6 +4,7 @@ import { createdBy, inList, nowMs, shopId, timestamp } from '#server/db/columns'
 import { templateVersions } from '#server/features/templates/templates.schema'
 import { customers } from '#server/features/customers/customers.schema'
 import { ORDER_STAGES, ORDER_STATUSES } from '#shared/contracts/orders'
+import type { OrderPricing } from '#shared/contracts/orders'
 import type { SlipShop, SlipValues } from '#shared/contracts/slip-design'
 
 /**
@@ -46,6 +47,8 @@ export const orders = sqliteTable('orders', {
   phone: text(),
   /** Minor units of the shop copy's currency, as the owner typed it; `null` when the slip has no Amount. */
   amount: integer(),
+  /** How the total was made (D56): the priced lines and whether it was calculated or typed. */
+  pricing: text({ mode: 'json' }).$type<OrderPricing>(),
   paid: integer({ mode: 'boolean' }).notNull().default(false),
   status: text({ enum: ORDER_STATUSES }).notNull().default('open'),
   /** The work's stage while open (D39): received → in_progress → ready; rework goes back. */
@@ -83,6 +86,7 @@ export const orders = sqliteTable('orders', {
   check('orders_amount_check', sql`${table.amount} is null or ${table.amount} >= 0`),
   check('orders_values_check', sql`json_valid(${table.values})`),
   check('orders_shop_check', sql`json_valid(${table.shop})`),
+  check('orders_pricing_check', sql`${table.pricing} is null or json_valid(${table.pricing})`),
   // Each time is there exactly when its state is.
   check('orders_paid_at_check', sql`${table.paid} = (${table.paidAt} is not null)`),
   check('orders_picked_up_at_check', sql`(${table.status} = 'picked_up') = (${table.pickedUpAt} is not null)`),

@@ -20,8 +20,8 @@ describe('carryFill', () => {
 describe('toCreateRequest', () => {
   it('sends the version filled and the values, trimmed and without empty ones', () => {
     const filled = { ...template('a'), design: design([createElement('number', { id: 'shirt' }, { label }), createElement('textField', { id: 'name' }, { label })]) }
-    expect(toCreateRequest({ values: { shirt: 2, name: '' }, phone: ' 012345678 ', amount: 7000, paid: false }, filled))
-      .toEqual({ templateVersionId: 'a-v1', values: { shirt: 2 }, phone: '012345678', amount: 7000 })
+    expect(toCreateRequest({ fill: { values: { shirt: 2, name: '' }, phone: ' 012345678 ', amount: 7000, paid: false }, template: filled, totalSource: 'calculated' }))
+      .toEqual({ templateVersionId: 'a-v1', values: { shirt: 2 }, phone: '012345678', amount: 7000, totalSource: 'calculated' })
   })
 })
 

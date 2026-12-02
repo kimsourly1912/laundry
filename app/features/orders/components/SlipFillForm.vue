@@ -3,9 +3,13 @@
  * The owner's slip form (D53), shared by New slip and the template editor's Try it: the fields in
  * counter order by section (customer, laundry by catalog group, services, notes, total), counts as
  * tiles with a running total per section, services as chips. Each field keeps \`data-field\` so a
- * page can find and focus the first problem in page order.
+ * page can find and focus the first problem in page order. With the shop's prices, Total adds itself
+ * up (D56) until the owner types over it.
  */
+import type { TotalSource } from '#shared/contracts/orders'
 import type { SlipDesign, SlipShop } from '#shared/contracts/slip-design'
+import { svgTemplateFields } from '#shared/slip/svg-template-design'
+import { slipTotal } from '#shared/slip/total'
 import type { FillProblems, SlipFill } from '#shared/slip/values'
 import { fillSections, fillTotals, isCountStep, problemKey } from '~/features/slip-fill'
 import type { FillSection } from '~/features/slip-fill'
@@ -17,10 +21,23 @@ const props = defineProps<{
   /** Problems to show (empty until the owner tries to save). */
   problems: FillProblems
   serverErrors: Record<string, string>
+  /** The shop's prices by item key, in `currency` (D56). Without them, Total is typed only. */
+  prices?: ReadonlyMap<string, number>
 }>()
 const fill = defineModel<SlipFill>({ required: true })
+/** `calculated` while Total follows the prices; `manual` once the owner types over it. */
+const totalSource = defineModel<TotalSource>('totalSource', { default: 'manual' })
 const { t } = useI18n()
 const sections = computed(() => fillSections(props.design))
+
+const total = computed(() => props.prices ? slipTotal({ fields: svgTemplateFields(props.design), prices: props.prices, values: fill.value.values, currency: props.currency }) : null)
+// A calculated Total follows every change to the counts and the prices.
+watch([() => total.value?.amount, totalSource], ([amount, source]) => {
+  if (source === 'calculated' && amount !== undefined && fill.value.amount !== amount) fill.value = { ...fill.value, amount }
+}, { immediate: true })
+function useCalculated() {
+  totalSource.value = 'calculated'
+}
 
 /** Laundry sections show what's entered so far: "4 pcs", "3.5 kg". */
 const ITEM_SECTIONS = new Set(['weight', 'tops', 'bottoms', 'formal', 'small', 'bedding', 'home', 'other', 'otherItems'])
@@ -87,8 +104,12 @@ function layoutOf(section: FillSection) {
           :currency="currency"
           :problems="problems"
           :server-errors="serverErrors"
+          :total="total"
+          :total-source="totalSource"
           layout="tile"
           plain
+          @typed-amount="totalSource = 'manual'"
+          @use-calculated="useCalculated"
         />
       </div>
       <div
@@ -104,8 +125,12 @@ function layoutOf(section: FillSection) {
           :currency="currency"
           :problems="problems"
           :server-errors="serverErrors"
+          :total="total"
+          :total-source="totalSource"
           :layout="step.kind === 'checkbox' ? 'chip' : 'row'"
           plain
+          @typed-amount="totalSource = 'manual'"
+          @use-calculated="useCalculated"
         />
       </div>
       <div
@@ -121,8 +146,12 @@ function layoutOf(section: FillSection) {
           :currency="currency"
           :problems="problems"
           :server-errors="serverErrors"
+          :total="total"
+          :total-source="totalSource"
           layout="row"
           plain
+          @typed-amount="totalSource = 'manual'"
+          @use-calculated="useCalculated"
         />
       </div>
     </section>

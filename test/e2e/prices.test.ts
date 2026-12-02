@@ -69,4 +69,27 @@ it('the owner prices the slip\'s items; blank is no price; the platform sees the
   const shopId = admin.url().split('/').at(-1)
   expect(await (await admin.request.get(`${host}/api/platform/shops/${shopId}/prices`)).json()).toEqual({ needed: 3, set: 2 })
   expect((await admin.request.get(`${host}/api/shop/prices`)).status()).toBe(403)
+
+  // The counter: Total adds itself up, riel to the nearest 100; typing over it is the owner's.
+  await owner.goto(`${host}/`)
+  const total = owner.getByTestId('total-field')
+  const amount = owner.getByTestId('field-amount')
+  await owner.getByTestId('field-wash_kg').fill('2.5')
+  await owner.getByTestId('field-shirt_count').fill('3')
+  await expect.poll(() => amount.inputValue()).toBe('9800') // 3,750 + 6,000 = 9,750
+  expect(await total.getByText('Calculated').count()).toBe(1)
+  await owner.getByRole('button', { name: 'Express' }).click()
+  await expect.poll(() => total.getByText('Not counted, no price: Express').count()).toBe(1)
+  await amount.fill('9000')
+  await expect.poll(() => total.getByText('Typed by you').count()).toBe(1)
+  await owner.getByTestId('use-calculated').click()
+  await expect.poll(() => amount.inputValue()).toBe('9800')
+  expect(await total.getByText('Calculated').count()).toBe(1)
+
+  await owner.getByTestId('preview-slip').click()
+  await owner.getByTestId('save-slip').click()
+  await owner.waitForURL(/\/orders\/[\da-f-]{36}$/)
+  const id = owner.url().split('/').at(-1)
+  const saved = await (await owner.request.get(`${host}/api/shop/orders/${id}`)).json()
+  expect(saved).toMatchObject({ amount: 9800, currency: 'KHR', pricing: { source: 'calculated', calculated: 9800, unpriced: [{ key: 'express', label: 'Express' }] } })
 })

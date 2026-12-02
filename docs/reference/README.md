@@ -20,5 +20,5 @@ One page per shared helper: what it does, its API, and examples that compile. A 
 | [password-input.md](./password-input.md) | `PasswordInput` | `app/components/PasswordInput.vue` |
 | [search-input.md](./search-input.md) | `SearchInput` | `app/components/SearchInput.vue` |
 | [svg-slip-template.md](./svg-slip-template.md) | The SVG slip template contract: field types, stored values, SVG rules, versions and activation | `shared/contracts/svg-slip-template.ts`, `shared/slip/native-svg.ts`, `server/features/templates/svg-templates.service.ts` |
-| [slip.md](./slip.md) | `svgTemplateDesign`, `inspectNativeSvg`, `drawNativeSvg`, `createSlipText`, `useSlipText`, `checkFill`, `cleanValues`, `renderSlipPng`, the laundry item list | `shared/slip/*`, `server/features/templates/templates.render.ts`, `app/features/slip-fill` |
+| [slip.md](./slip.md) | `svgTemplateDesign`, `inspectNativeSvg`, `drawNativeSvg`, `createSlipText`, `useSlipText`, `checkFill`, `cleanValues`, `pricedItems`, `slipTotal`, `renderSlipPng`, the laundry item list | `shared/slip/*`, `server/features/templates/templates.render.ts`, `app/features/slip-fill` |
 | [test-harness.md](./test-harness.md) | `createTestDb` and the server test project | `server/tests/support/*` |

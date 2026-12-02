@@ -127,7 +127,8 @@ These tables store saved slips. The owner creates, reads and shares them. Retire
 | `values` | JSON | The owner's values by element id, checked by the server against the template version |
 | `shop` | JSON | **A copy of the shop's details when the order was saved**: name, phone, second phone, contact, note (the last three from D56, missing on older slips), address, logo image id, currency ([D33](../decisions.md#d33-studio-scope-photo-first-english-only-shop-details-copied-to-the-order)). The slip is drawn from it, so it never changes |
 | `phone` | text null | Text as entered in the slip’s Phone field |
-| `amount` | integer null | Minor units of the copy's currency, as the owner typed it; `null` when the slip has no Amount |
+| `amount` | integer null | Minor units of the copy's currency: the slip's total, calculated from the shop's prices or typed by the owner (D56); `null` when the slip has no total |
+| `pricing` | JSON null | How the total was made (D56, migration `0012`, added in place with its `json_valid` check): `source` (`calculated` | `manual`), the `calculated` amount, the priced `lines` (key, label, unit, quantity, unit price) and the `unpriced` items. Worked out by the server from its own prices at save; `null` without a total and on older slips |
 | `paid` | bool | Default false |
 | `status` | text | `open` \| `picked_up` \| `cancelled` |
 | `stage` | text | `received` \| `in_progress` \| `ready` (D39): legacy work stage, retained for historical rows. Default `received` |

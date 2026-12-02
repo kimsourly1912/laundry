@@ -1,5 +1,5 @@
 import { and, asc, count, desc, eq, isNull, lte, ne, or, sql } from 'drizzle-orm'
-import type { OrderListQuery, OrderStage, OrderStatus, TodaySlips } from '#shared/contracts/orders'
+import type { OrderListQuery, OrderPricing, OrderStage, OrderStatus, TodaySlips } from '#shared/contracts/orders'
 import type { SlipValues } from '#shared/contracts/slip-design'
 import type { Db, Statement } from '#server/utils/batch'
 import { updateAtVersion } from '#server/utils/batch'
@@ -26,6 +26,7 @@ const orderColumns = {
   dueDate: orders.dueDate,
   phone: orders.phone,
   amount: orders.amount,
+  pricing: orders.pricing,
   paid: orders.paid,
   status: orders.status,
   stage: orders.stage,
@@ -50,6 +51,7 @@ export interface OrderRow {
   dueDate: string | null
   phone: string | null
   amount: number | null
+  pricing: OrderPricing | null
   paid: boolean
   status: OrderStatus
   stage: OrderStage
@@ -145,6 +147,7 @@ interface NewOrder {
   shop: OrderShopCopy
   phone: string | null
   amount: number | null
+  pricing: OrderPricing | null
   userId: string
   now: Date
 }
@@ -154,7 +157,7 @@ interface NewOrder {
  * in the same batch: two orders at once never share a number (architecture → Atomic writes).
  */
 export function insertOrderStatement(db: Db, order: NewOrder): Statement {
-  const { id, shopId, date, templateVersionId, values, shop, phone, amount, userId, now } = order
+  const { id, shopId, date, templateVersionId, values, shop, phone, amount, pricing, userId, now } = order
   return db.insert(orders).values({
     id,
     shopId,
@@ -169,6 +172,7 @@ export function insertOrderStatement(db: Db, order: NewOrder): Statement {
     dueDate: null,
     phone,
     amount,
+    pricing,
     paid: false,
     paidAt: null,
     status: 'open',

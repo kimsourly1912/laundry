@@ -279,6 +279,13 @@
     }
   },
   "orders": {
+    "total": {
+      "calculated": "Calculated",
+      "manual": "Typed by you",
+      "useCalculated": "Use calculated: {amount}",
+      "unpriced": "Not counted, no price: {items}",
+      "pricesUpdated": "Prices changed. Check the new total and preview again."
+    },
     "new": {
       "title": "New slip",
       "slip": "Paper slip",

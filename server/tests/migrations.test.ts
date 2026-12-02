@@ -40,7 +40,9 @@ describe('0003_order_stages and later', () => {
     const count = async (table: string) => Number((await client.execute(`SELECT count(*) AS n FROM ${table}`)).rows[0]!.n)
     expect([await count('orders'), await count('telegram_links'), await count('notifications'), await count('shop_settings')]).toEqual([1, 1, 1, 1])
     expect((await client.execute('SELECT phone_2, contact, note FROM shop_settings')).rows[0]).toMatchObject({ phone_2: null, contact: null, note: null })
-    expect((await client.execute('SELECT stage, ready_at, due_date, customer_id FROM orders')).rows[0]).toMatchObject({ stage: 'received', ready_at: null, due_date: null, customer_id: null })
+    expect((await client.execute('SELECT stage, ready_at, due_date, customer_id, pricing FROM orders')).rows[0]).toMatchObject({ stage: 'received', ready_at: null, due_date: null, customer_id: null, pricing: null })
+    // 0012 adds pricing in place, with its JSON check.
+    await expect(client.execute(`UPDATE orders SET pricing = 'not json'`)).rejects.toThrow()
     await expect(client.execute(`UPDATE orders SET due_date = 'soon'`)).rejects.toThrow()
     await expect(client.execute(`UPDATE orders SET stage = 'washing'`)).rejects.toThrow()
     await expect(client.execute(`UPDATE notifications SET kind = 'ready'`)).resolves.toBeDefined()

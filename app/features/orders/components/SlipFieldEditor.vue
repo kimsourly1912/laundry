@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { digitsOnly } from '#shared/contracts/phone'
+import type { TotalSource } from '#shared/contracts/orders'
 import type { SlipDesign, SlipElement, SlipShop } from '#shared/contracts/slip-design'
+import type { SlipTotal } from '#shared/slip/total'
 import type { FillProblems, SlipFill } from '#shared/slip/values'
 import { fillSteps, problemKey, problemMessage, SlipCountInput } from '~/features/slip-fill'
 import type { FillStep } from '~/features/slip-fill'
 
 const props = defineProps<{
+  /** The total the shop's prices make (D56); none where there are no prices (Try it). */
+  total?: SlipTotal | null
+  totalSource?: TotalSource
   design: SlipDesign
   selectedKey: string
   plain?: boolean
@@ -21,6 +26,12 @@ const props = defineProps<{
   serverErrors: Record<string, string>
 }>()
 const fill = defineModel<SlipFill>({ required: true })
+const emit = defineEmits<{
+  /** The owner typed in Total: it is theirs now ("Manual"). */
+  typedAmount: []
+  /** Use calculated: back to the total the prices make. */
+  useCalculated: []
+}>()
 
 const { t } = useI18n()
 const steps = computed(() => fillSteps(props.design))
@@ -78,7 +89,20 @@ watch(() => fill.value.amount, (amount) => {
 function setAmount(text: string) {
   amountText.value = text
   fill.value = { ...fill.value, amount: text.trim() ? parseMoney(text, props.currency) ?? -1 : null }
+  emit('typedAmount')
 }
+
+/** Total's state beside its label (D56): calculated from the prices, or typed by the owner. */
+const totalHint = computed(() => {
+  if (!props.total || props.total.amount === null) return undefined
+  return t(props.totalSource === 'calculated' ? 'orders.total.calculated' : 'orders.total.manual')
+})
+/** Typed over: offer the calculated total back, when it's a different amount. */
+const calculatedOffer = computed(() => {
+  const amount = props.total?.amount
+  return props.totalSource === 'manual' && amount != null && amount !== fill.value.amount ? formatMoney(amount, props.currency) : undefined
+})
+const unpricedText = computed(() => props.total?.unpriced.length ? t('orders.total.unpriced', { items: props.total.unpriced.map(item => item.label).join(', ') }) : undefined)
 
 async function focusField() {
   await nextTick()
@@ -239,8 +263,11 @@ defineExpose({ focusField })
       <UFormField
         v-else-if="step.kind === 'amount'"
         :label="labelOf(step)"
+        :hint="totalHint"
         :required="isRequired(step)"
         :error="errorOf(step)"
+        :help="unpricedText"
+        data-testid="total-field"
       >
         <UInput
           :model-value="amountText"
@@ -255,6 +282,17 @@ defineExpose({ focusField })
             <span class="text-muted">{{ currency === 'KHR' ? '៛' : '$' }}</span>
           </template>
         </UInput>
+        <UButton
+          v-if="calculatedOffer"
+          :label="t('orders.total.useCalculated', { amount: calculatedOffer })"
+          icon="i-lucide-calculator"
+          color="neutral"
+          variant="link"
+          size="sm"
+          class="mt-1 px-0"
+          data-testid="use-calculated"
+          @click="emit('useCalculated')"
+        />
       </UFormField>
 
       <URadioGroup

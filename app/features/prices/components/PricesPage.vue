@@ -6,11 +6,12 @@
  */
 import type { FormSubmitEvent } from '@nuxt/ui'
 import type { PriceList, PriceUnit } from '#shared/contracts/prices'
+import { usePriceList } from '../composables/usePriceList'
 import type { PricesForm } from '../schemas/prices-form'
 import { pricesFormSchema, toPricesForm, toSavePricesRequest } from '../schemas/prices-form'
 
 const { t } = useI18n()
-const prices = useApiQuery('prices:list', () => apiFetch<PriceList>('/shop/prices'))
+const prices = usePriceList()
 const current = computed(() => prices.data.value)
 
 const schema = computed(() => pricesFormSchema(t, current.value?.currency ?? 'KHR'))
