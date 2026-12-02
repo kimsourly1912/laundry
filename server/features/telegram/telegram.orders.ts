@@ -72,7 +72,7 @@ export const BOT_TEXT = {
 /**
  * One update from the webhook: `/start <token>` in a private chat links that chat to the token's
  * order and queues its slip, in one batch. Telegram sends an update again until it gets a 200, so
- * this is safe to repeat: the link and the message are each once per order and chat. Returns the
+ * this is safe to repeat: the link is once per order and chat, and the message once per scan (the update's id), so scanning again sends the slip again. Returns the
  * order whose slip is now queued, for the caller to deliver at once.
  */
 export async function handleUpdate(db: Db, update: TelegramUpdate, options: { bot: TelegramBot, now?: Date }): Promise<{ orderId: string } | undefined> {
@@ -99,7 +99,7 @@ export async function handleUpdate(db: Db, update: TelegramUpdate, options: { bo
   }
   await db.batch([
     linkStatement(db, { shopId, orderId, telegramUserId: String(message.from.id), chatId }, now),
-    queueChatMessageStatement(db, { shopId, orderId, chatId, kind: 'slip' }, now),
+    queueChatMessageStatement(db, { shopId, orderId, chatId, kind: 'slip', scan: update.update_id }, now),
   ])
   await reply(BOT_TEXT.sending)
   return { orderId }

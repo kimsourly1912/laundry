@@ -142,13 +142,13 @@ These tables store saved slips. The owner creates, reads and shares them. Retire
 
 ## `telegram_links`, `notifications` (owner: `notifications`)
 
-**Status:** built. A scan links the chat and queues `slip:<order>:<chat>` in one batch (D38); the webhook delivers it at once and `notifications:deliver` sends what's left.
+**Status:** built. A scan links the chat and queues `slip:<order>:<update>:<chat>` in one batch (D38); the webhook delivers it at once and `notifications:deliver` sends what's left.
 
 `telegram_links`: `id`, `shop_id`, `order_id` (composite FK `(shop_id, order_id)` → the shop's order, **cascade**), `telegram_user_id`, `chat_id` (Telegram's ids as text: up to 52 bits, only compared), `linked_at`, `revoked_at`.
 - **One saved slip per link**. Partial UNIQUE `(shop_id, order_id, telegram_user_id)` where live: a second scan keeps the one link (insert or nothing). Index `(chat_id)`.
 - **Revoked, never deleted,** when Telegram says the person blocked the bot (every link to that chat, in every shop).
 
-`notifications` (the outbox, spec §8.3): `id` (**the dedupe key**: `slip:<order>:<chat>`), `shop_id`, `order_id` (composite FK, **cascade**), `chat_id`, `kind` (`slip` is active, `ready` is historical), `status` (`pending` \| `sent` \| `skipped` \| `failed`), `attempts`, `last_error`, `next_attempt_at`, `created_at`, `sent_at`.
+`notifications` (the outbox, spec §8.3): `id` (**the dedupe key**: `slip:<order>:<update>:<chat>`, one per scan), `shop_id`, `order_id` (composite FK, **cascade**), `chat_id`, `kind` (`slip` is active, `ready` is historical), `status` (`pending` \| `sent` \| `skipped` \| `failed`), `attempts`, `last_error`, `next_attempt_at`, `created_at`, `sent_at`.
 - The Telegram webhook queues the slip in the same batch as the chat link.
 - A sender **claims** a row before sending (`attempts` + 1, hidden for a 5-minute lease), so overlapping runs never send the same row at once. At least once: a sender that dies mid-send leaves it to be sent again. Backoff 1, 5, 15, 60 minutes, or the channel's own wait; failed after 5 attempts.
 - Index `(status, next_attempt_at)` for the delivery job's scan across shops; `(shop_id, order_id)` for an order's messages.

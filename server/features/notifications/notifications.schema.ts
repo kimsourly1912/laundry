@@ -30,8 +30,8 @@ export const telegramLinks = sqliteTable('telegram_links', {
 
 /**
  * The outbox (spec §8.3): one row per message and chat, written in the batch of the change it
- * tells about, sent by the delivery job (step 4). The id is the dedupe key (`slip:<order>:<chat>`),
- * so a person linked twice gets one message. Sent, skipped and failed rows are purged after 90 days.
+ * tells about, sent by the delivery job (step 4). The id is the dedupe key (`slip:<order>:<update>:<chat>`),
+ * so Telegram's retry of one scan sends once and a new scan sends again. Sent, skipped and failed rows are purged after 90 days.
  */
 export const notifications = sqliteTable('notifications', {
   id: text().primaryKey(),

@@ -57,7 +57,7 @@ function refusal(promise: Promise<unknown>) {
   return promise.then(() => 'allowed', (error: { statusCode?: number, data?: { code?: string } }) => `${error.statusCode} ${error.data?.code}`)
 }
 
-const start = (text: string, chat = 501, from = 701) => ({ update_id: 1, message: { chat: { id: chat, type: 'private' }, from: { id: from }, text } })
+const start = (text: string, chat = 501, from = 701, updateId = 1) => ({ update_id: updateId, message: { chat: { id: chat, type: 'private' }, from: { id: from }, text } })
 const tokenOf = (url: string) => new URL(url).searchParams.get('start')!
 
 describe('createOrderInvite', () => {
@@ -88,8 +88,17 @@ describe('handleUpdate', () => {
     expect(await handleUpdate(db, start(`/start ${token}`), { bot, now: NOW })).toEqual({ orderId })
     expect(await handleUpdate(db, start(`/start ${token}`), { bot, now: NOW })).toEqual({ orderId })
     expect(await db.select({ shopId: telegramLinks.shopId, orderId: telegramLinks.orderId, chatId: telegramLinks.chatId }).from(telegramLinks)).toEqual([{ shopId: a.shopId, orderId, chatId: '501' }])
-    expect(await db.select({ id: notifications.id, status: notifications.status }).from(notifications)).toEqual([{ id: `slip:${orderId}:501`, status: 'pending' }])
+    expect(await db.select({ id: notifications.id, status: notifications.status }).from(notifications)).toEqual([{ id: `slip:${orderId}:1:501`, status: 'pending' }])
     expect(replies.map(reply => reply.text)).toEqual(['Thank you. Your slip is on its way.', 'Thank you. Your slip is on its way.'])
+  })
+
+  it('queues the slip again for a new scan of the same QR in the same chat, but links once', async () => {
+    const token = tokenOf((await createOrderInvite(db, a, { orderId, botUsername: 'bot', now: NOW })).url)
+    await handleUpdate(db, start(`/start ${token}`, 501, 701, 10), { bot, now: NOW })
+    await handleUpdate(db, start(`/start ${token}`, 501, 701, 11), { bot, now: NOW })
+    await handleUpdate(db, start(`/start ${token}`, 501, 701, 11), { bot, now: NOW })
+    expect(await db.select({ id: telegramLinks.id }).from(telegramLinks)).toHaveLength(1)
+    expect((await db.select({ id: notifications.id }).from(notifications)).map(row => row.id).sort()).toEqual([`slip:${orderId}:10:501`, `slip:${orderId}:11:501`])
   })
 
   it('answers an expired or unknown token and a bare message with a hint, and links nothing', async () => {
