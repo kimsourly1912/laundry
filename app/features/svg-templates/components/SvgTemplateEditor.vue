@@ -224,13 +224,7 @@ async function reload() {
         :title="t(id ? 'svgTemplates.edit' : 'svgTemplates.create')"
       >
         <template #leading>
-          <UButton
-            icon="i-lucide-arrow-left"
-            color="neutral"
-            variant="ghost"
-            to="/platform/slip-template"
-            :aria-label="t('common.actions.back')"
-          />
+          <BackButton fallback="/platform/slip-template" />
         </template>
         <template #right>
           <UBadge

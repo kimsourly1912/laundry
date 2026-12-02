@@ -90,13 +90,7 @@ const conflict = computed(() => [saveDetails.error.value, setStatus.error.value]
         :title="current?.name ?? t('platform.shop.title')"
       >
         <template #leading>
-          <UButton
-            icon="i-lucide-arrow-left"
-            color="neutral"
-            variant="ghost"
-            :aria-label="t('platform.shop.back')"
-            to="/platform/shops"
-          />
+          <BackButton fallback="/platform/shops" />
         </template>
       </UDashboardNavbar>
     </template>
