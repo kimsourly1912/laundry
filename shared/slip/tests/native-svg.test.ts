@@ -50,6 +50,30 @@ describe('the pasted SVG contract', () => {
     expect(output).toContain('<path/>')
     expect(output).not.toContain('data-field')
   })
+
+  it('draws the shop\'s profile placeholders (D56) from the slip\'s copy; empty or missing draws nothing', () => {
+    const keys = ['shop_name', 'shop_phone', 'shop_phone_2', 'shop_address', 'shop_contact', 'shop_note']
+    const parsed = inspectNativeSvg(svg(binding + keys.map((key, i) => `<text x="40" y="${100 + i * 30}" data-field="${key}"></text>`).join('')), fields)
+    expect(parsed.issues).toEqual([])
+    const calls: string[] = []
+    const text: SlipText = { advance: () => 1, centreToBaseline: () => 0, paths: (value) => {
+      calls.push(value)
+      return '<path/>'
+    } }
+    const order = { number: null, date: null, amount: null, paid: null, phone: null }
+    const shop = { name: 'City Laundry', phone: '012345678', phone2: null, address: 'St 271', contact: '@citylaundry', note: 'We keep clothes for 30 days.', logoImageId: null, currency: 'KHR' as const }
+    drawNativeSvg({ drawing: parsed.drawing!, fields, data: { order, shop, values: {} }, text })
+    expect(calls).toEqual(['City Laundry', '012345678', 'St 271', '@citylaundry', 'We keep clothes for 30 days.'])
+    // A slip saved before the profile's newer fields keeps drawing.
+    calls.length = 0
+    drawNativeSvg({ drawing: parsed.drawing!, fields, data: { order, shop: { name: 'Old', phone: null, address: null, logoImageId: null, currency: 'KHR' }, values: {} }, text })
+    expect(calls).toEqual(['Old'])
+  })
+
+  it('reserves the profile placeholders: a template field can\'t take their keys', () => {
+    const draft = { name: 'T', svg: svg(binding), fields: [...fields, { key: 'shop_phone', label: 'Phone', type: 'text' as const, required: false }] }
+    expect(v.safeParse(createSvgTemplateSchema, draft).success).toBe(false)
+  })
 })
 
 describe('the SVG\'s size, in UTF-8 bytes', () => {

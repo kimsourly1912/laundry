@@ -2,9 +2,9 @@ import { afterAll, beforeAll, describe, expect, inject, it, onTestFailed } from 
 import type { Browser } from 'playwright-core'
 import { launchBrowser, newDevice, screenshotOnFailure, signIn } from './support/browser'
 
-// The shop's details (what its slips print) are the platform's to keep (D44); the owner reads them
-// only (docs/standards/forms.md → Unsaved changes). The platform admin can't read a shop's data
-// through the shop's API (spec §5).
+// The shop's profile (what its slips print, D56): the platform fills it during setup, the owner keeps
+// it afterwards (docs/standards/forms.md → Unsaved changes). The platform admin can't read or change
+// a shop's data through the shop's API (spec §5).
 
 const host = inject('e2eHost')
 const accounts = inject('e2eAccounts')
@@ -18,8 +18,8 @@ afterAll(async () => {
   await browser?.close()
 })
 
-describe('shop details', () => {
-  it('the platform keeps them: unsaved changes ask before leaving, a save moves the baseline, the owner reads them', async () => {
+describe('shop profile', () => {
+  it('the platform fills it: unsaved changes ask before leaving, a save moves the baseline; the owner keeps it', async () => {
     const admin = await newDevice(browser, { width: 1280, height: 800 })
     onTestFailed(screenshotOnFailure('shop-details', [admin]))
     await admin.goto(`${host}/sign-in`)
@@ -31,7 +31,7 @@ describe('shop details', () => {
     const details = admin.getByTestId('shop-details')
 
     // The phone keeps digits only: spaces typed are dropped.
-    await details.getByLabel('Phone').fill('012 345 678')
+    await details.getByLabel('Phone', { exact: true }).fill('012 345 678')
     const asked: string[] = []
     admin.once('dialog', (dialog) => {
       asked.push(dialog.message())
@@ -40,7 +40,7 @@ describe('shop details', () => {
     await admin.getByLabel('Shops', { exact: true }).click()
     await expect.poll(() => asked).toEqual(['Leave without saving? Your changes will be lost.'])
     expect(admin.url()).toBe(shopUrl)
-    expect(await details.getByLabel('Phone').inputValue()).toBe('012345678')
+    expect(await details.getByLabel('Phone', { exact: true }).inputValue()).toBe('012345678')
 
     // Orders keep a copy of the shop's details (D33): the currency changes freely.
     await details.getByRole('combobox', { name: 'Currency' }).click()
@@ -54,17 +54,28 @@ describe('shop details', () => {
     await admin.waitForURL(`${host}/platform/shops`)
     expect(asked).toHaveLength(1)
 
-    // The owner's app reads the new details, and has no way to change them.
+    // The owner reads what the platform filled, and keeps it from More → Shop profile.
     const owner = await newDevice(browser)
     await owner.goto(`${host}/sign-in`)
     await signIn(owner, accounts.settingsOwner.username, accounts.settingsOwner.password)
     await owner.waitForURL(`${host}/`)
-    const read = await owner.request.get(`${host}/api/shop/settings`)
-    expect(await read.json()).toMatchObject({ phone: '012345678', currency: 'USD' })
-    const write = await owner.request.patch(`${host}/api/shop/settings`, { data: { version: 2, name: 'Mine now', phone: null, address: null, currency: 'KHR' }, headers: { origin: host } })
-    expect(write.status()).toBe(404)
     await owner.goto(`${host}/more`)
-    await expect.poll(() => owner.getByRole('link', { name: 'Shop settings' }).count()).toBe(0)
+    await owner.getByRole('link', { name: 'Shop profile' }).click()
+    await owner.waitForURL(`${host}/shop-profile`)
+    const profile = owner.getByTestId('shop-profile')
+    expect(await profile.getByLabel('Phone', { exact: true }).inputValue()).toBe('012345678')
+    const save = owner.getByRole('button', { name: 'Save changes' })
+    expect(await save.isDisabled()).toBe(true)
+    await profile.getByLabel('Note at the bottom of the slip').fill('We keep clothes for 30 days.')
+    await save.click()
+    await expect.poll(() => owner.getByText('Shop profile saved.').count()).toBeGreaterThan(0)
+    const read = await owner.request.get(`${host}/api/shop/settings`)
+    expect(await read.json()).toMatchObject({ phone: '012345678', note: 'We keep clothes for 30 days.', currency: 'USD', version: 3 })
+
+    // A save on the version before is stale: nothing changes.
+    const stale = await owner.request.patch(`${host}/api/shop/settings`, { data: { version: 2, name: 'Mine now', phone: '', phone2: '', address: '', contact: '', note: '', currency: 'KHR' }, headers: { origin: host } })
+    expect(stale.status()).toBe(409)
+    expect((await stale.json()).code).toBe('VERSION_CONFLICT')
   })
 
   it('the platform admin gets 403 from a shop\'s API, over HTTP (spec §5)', async () => {
@@ -75,6 +86,8 @@ describe('shop details', () => {
     const response = await page.request.get(`${host}/api/shop/settings`)
     expect(response.status()).toBe(403)
     expect((await response.json()).code).toBe('NO_SHOP')
+    const write = await page.request.patch(`${host}/api/shop/settings`, { data: { version: 1, name: 'X', phone: '', phone2: '', address: '', contact: '', note: '', currency: 'KHR' }, headers: { origin: host } })
+    expect(write.status()).toBe(403)
     // Nor do the shop's pages open for the platform.
     await page.goto(`${host}/more`)
     await page.waitForURL(`${host}/platform/shops`)

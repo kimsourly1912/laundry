@@ -1,17 +1,19 @@
 <script setup lang="ts">
 /**
- * The shop's More (D27, D50): the account, appearance and contact support. The platform makes
- * every change to the slip and the shop's details (D44).
+ * The shop's More (D27, D50): the owner's Shop profile (D56), the account, appearance and contact
+ * support. The platform makes every change to the slip's design (D44).
  */
 
 definePageMeta({ layout: 'shop', area: 'shop', title: 'more.title' })
 
 const { t } = useI18n()
+const { can } = useSession()
 const { supportUrl } = useRuntimeConfig().public
+const links = computed(() => (can('shop:update') ? [{ label: 'shopProfile.title', icon: 'i-lucide-store', to: '/shop-profile' }] : []))
 </script>
 
 <template>
-  <MorePage>
+  <MorePage :links="links">
     <UPageCard
       v-if="supportUrl"
       :title="t('more.support')"

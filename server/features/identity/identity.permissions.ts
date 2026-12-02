@@ -19,8 +19,8 @@ export const shopStatements = {
   // Better Auth's own organization endpoints (members, invitations, teams, access control): never
   // used, and closed over HTTP (auth-endpoints.ts). Listed so no role gets them by accident.
   ...organizationPluginStatements,
-  // The shop's details: read only. The platform keeps them (D44).
-  shop: ['read'],
+  // The shop's profile: everyone reads it for the slip; only the owner changes it (D56).
+  shop: ['read', 'update'],
   // The owner portal (plan step 3): the attached templates an order is filled on, and the orders.
   template: ['read', 'set-default'],
   order: ['create', 'read', 'share'],
@@ -30,11 +30,11 @@ export const shopAc = createAccessControl(shopStatements)
 
 export const shopRoles = {
   owner: shopAc.newRole({
-    shop: ['read'],
+    shop: ['read', 'update'],
     template: ['read', 'set-default'],
     order: ['create', 'read', 'share'],
   }),
-  // Staff can fill and share slips, but only the owner sets the default template.
+  // Staff can fill and share slips; only the owner changes the profile and the default template.
   staff: shopAc.newRole({
     shop: ['read'],
     template: ['read'],

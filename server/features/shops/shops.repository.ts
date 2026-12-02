@@ -1,6 +1,6 @@
 import { and, count, desc, eq, or, sql } from 'drizzle-orm'
 import type { ShopListQuery, ShopStatus } from '#shared/contracts/platform-shops'
-import type { Currency } from '#shared/contracts/shop-settings'
+import type { ShopProfile } from '#shared/contracts/shop-settings'
 import type { Db, Statement } from '#server/utils/batch'
 import { containsText, firstRow } from '#server/utils/query'
 import { organization } from '#server/db/tables'
@@ -17,27 +17,31 @@ export function findShopStatus(db: Db, shopId: string): Promise<ShopStatusRow | 
   return firstRow(db.select({ status: shopSettings.status }).from(shopSettings).where(eq(shopSettings.shopId, shopId)))
 }
 
-/** A shop as the platform sees it: the organization's name and short name, its details and status. */
+/** The shop's profile (D56): the organization's name and the settings row's details. */
+const profileColumns = {
+  name: organization.name,
+  phone: shopSettings.phone,
+  phone2: shopSettings.phone2,
+  address: shopSettings.address,
+  contact: shopSettings.contact,
+  note: shopSettings.note,
+  currency: shopSettings.currency,
+}
+
+/** A shop as the platform sees it: its profile, short name and status. */
 const shopColumns = {
   id: shopSettings.shopId,
-  name: organization.name,
+  ...profileColumns,
   slug: organization.slug,
   status: shopSettings.status,
-  currency: shopSettings.currency,
-  phone: shopSettings.phone,
-  address: shopSettings.address,
   version: shopSettings.version,
   createdAt: organization.createdAt,
 }
 
-export interface ShopRow {
+export interface ShopRow extends ShopProfile {
   id: string
-  name: string
   slug: string
   status: ShopStatus
-  currency: Currency
-  phone: string | null
-  address: string | null
   version: number
   createdAt: Date
 }
@@ -46,9 +50,9 @@ export function findShop(db: Db, shopId: string): Promise<ShopRow | undefined> {
   return firstRow(db.select(shopColumns).from(shopSettings).innerJoin(organization, eq(organization.id, shopSettings.shopId)).where(eq(shopSettings.shopId, shopId)))
 }
 
-/** The shop's details an order keeps a copy of (D33): name, phone, address, logo, currency. */
+/** The shop's details an order keeps a copy of (D33): its profile and logo. */
 export function findShopCopy(db: Db, shopId: string) {
-  return firstRow(db.select({ name: organization.name, phone: shopSettings.phone, address: shopSettings.address, logoImageId: shopSettings.logoImageId, currency: shopSettings.currency })
+  return firstRow(db.select({ ...profileColumns, logoImageId: shopSettings.logoImageId })
     .from(shopSettings).innerJoin(organization, eq(organization.id, shopSettings.shopId)).where(eq(shopSettings.shopId, shopId)))
 }
 
@@ -80,12 +84,8 @@ export function insertSettingsStatement(db: Db, settings: NewSettings): Statemen
   return db.insert(shopSettings).values({ shopId, status: 'active', version: 1, createdAt: now, updatedAt: now })
 }
 
-/** The shop's details besides its name (the organization's), kept by the platform (D44). */
-export interface SettingsFields {
-  phone: string | null
-  address: string | null
-  currency: Currency
-}
+/** The shop's profile besides its name (the organization's): the settings row's columns (D56). */
+export type SettingsFields = Omit<ShopProfile, 'name'>
 
 interface SettingsChange {
   shopId: string
@@ -107,17 +107,9 @@ export function updateSettingsAtVersion(db: Db, change: SettingsChange): Stateme
     .where(and(eq(shopSettings.shopId, shopId), eq(shopSettings.version, version)))
 }
 
-const settingsColumns = {
-  name: organization.name,
-  phone: shopSettings.phone,
-  address: shopSettings.address,
-  currency: shopSettings.currency,
-  version: shopSettings.version,
-}
+export type SettingsRow = ShopProfile & { version: number }
 
-export type SettingsRow = SettingsFields & { name: string, version: number }
-
-/** The shop's settings, with its name. */
+/** The shop's profile, with its version. */
 export function findSettings(db: Db, shopId: string): Promise<SettingsRow | undefined> {
-  return firstRow(db.select(settingsColumns).from(shopSettings).innerJoin(organization, eq(organization.id, shopSettings.shopId)).where(eq(shopSettings.shopId, shopId)))
+  return firstRow(db.select({ ...profileColumns, version: shopSettings.version }).from(shopSettings).innerJoin(organization, eq(organization.id, shopSettings.shopId)).where(eq(shopSettings.shopId, shopId)))
 }

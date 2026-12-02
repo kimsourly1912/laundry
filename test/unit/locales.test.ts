@@ -49,6 +49,12 @@ describe('locales', () => {
     expect([...en].filter(([, text]) => /[<>]/.test(text)).map(([key]) => key)).toEqual([])
   })
 
+  // vue-i18n reads `@` as a linked message: a bare one fails to compile, and the component using
+  // it renders nothing. Write it as a literal, `{'@'}`.
+  it('no bare @', () => {
+    expect([...en].filter(([, text]) => text.replaceAll('{\'@\'}', '').includes('@')).map(([key]) => key)).toEqual([])
+  })
+
   it('every key the code names exists', () => {
     expect([...usedKeys()].filter(key => !en.has(key))).toEqual([])
   })

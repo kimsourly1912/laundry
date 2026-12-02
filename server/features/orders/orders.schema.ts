@@ -4,7 +4,7 @@ import { createdBy, inList, nowMs, shopId, timestamp } from '#server/db/columns'
 import { templateVersions } from '#server/features/templates/templates.schema'
 import { customers } from '#server/features/customers/customers.schema'
 import { ORDER_STAGES, ORDER_STATUSES } from '#shared/contracts/orders'
-import type { SlipValues } from '#shared/contracts/slip-design'
+import type { SlipShop, SlipValues } from '#shared/contracts/slip-design'
 
 /**
  * A shop's orders (D31, plan §4, §7; docs/server/data-model.md → orders): a filled slip. Never
@@ -12,14 +12,11 @@ import type { SlipValues } from '#shared/contracts/slip-design'
  * details (D33), so its slip never changes.
  */
 
-/** The shop's details as they were when the order was saved (D33): what the slip draws. */
-export interface OrderShopCopy {
-  name: string
-  phone: string | null
-  address: string | null
-  logoImageId: string | null
-  currency: 'KHR' | 'USD'
-}
+/**
+ * The shop's details as they were when the order was saved (D33): what the slip draws. The
+ * profile's newer fields (D56) are missing on slips saved before them.
+ */
+export type OrderShopCopy = SlipShop
 
 /** The last order number each shop gave out: raised and used in the order's own batch. */
 export const orderCounters = sqliteTable('order_counters', {

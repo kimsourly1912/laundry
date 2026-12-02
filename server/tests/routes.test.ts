@@ -80,6 +80,7 @@ const PLATFORM_STATEMENTS: Record<string, string> = {
  */
 const SHOP_STATEMENTS: Record<string, string> = {
   'shop/settings.get.ts': `{ shop: ['read'] }`,
+  'shop/settings.patch.ts': `{ shop: ['update'] }`,
   // The owner's app (plan §3): the activated slip template to fill, and saved slips.
   'shop/slip-template.get.ts': `{ template: ['read'] }`,
   'shop/orders/index.post.ts': `{ order: ['create'] }`,

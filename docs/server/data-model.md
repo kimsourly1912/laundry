@@ -54,13 +54,16 @@ erDiagram
 
 ## `shop_settings` (owner: `shops`)
 
-**Status:** built and used. Created with the shop by the platform (version 1, `active`); suspend, resume, the platform's rename and the owner's settings save all move `version`.
+**Status:** built and used. Created with the shop by the platform (version 1, `active`); suspend, resume, the platform's Shop details save and the owner's Shop profile save ([D56](../decisions.md#d56-the-owner-keeps-the-shop-profile-and-prices-the-total-is-calculated)) all move `version`. The shop's name is `organization.name`, renamed in the same batch.
 
 | Column | Type | Notes |
 |---|---|---|
 | `shop_id` | text PK | FK → `organization.id`, restrict |
-| `phone` | text null | As the shop writes it |
-| `address` | text null | |
+| `phone` | text null | Digits, as the shop writes it. The slip's `shop_phone` |
+| `phone_2` | text null | A second number, digits. `shop_phone_2` (migration `0010`) |
+| `address` | text null | `shop_address` |
+| `contact` | text null | A Telegram or Facebook line. `shop_contact` (migration `0010`) |
+| `note` | text null | The slip's footer. `shop_note` (migration `0010`) |
 | `logo_image_id` | text null | FK → `images.id`, restrict. Unused since D35 (the artwork carries the shop's look); kept for the order's copy of the shop's details |
 | `currency` | text | `KHR` (default) \| `USD`. May change at any time: each order keeps a copy ([D33](../decisions.md#d33-studio-scope-photo-first-english-only-shop-details-copied-to-the-order)) |
 | `language` | text, default `en` | **Unused since D36** (English only); dropped by a later migration |
@@ -107,7 +110,7 @@ These tables store saved slips. The owner creates, reads and shares them. Retire
 | `date` | text | The shop's day the order was made (`YYYY-MM-DD`), set by the server. CHECK on the format |
 | `template_version_id` | text | FK → `template_versions.id`, restrict. The version the owner filled, accepted only while it is the latest of a template attached to the shop (guarded in the order's batch); the order keeps it forever, so preview and Telegram use the original artwork |
 | `values` | JSON | The owner's values by element id, checked by the server against the template version |
-| `shop` | JSON | **A copy of the shop's details when the order was saved**: name, phone, address, logo image id, currency, language ([D33](../decisions.md#d33-studio-scope-photo-first-english-only-shop-details-copied-to-the-order)). The slip is drawn from it, so it never changes |
+| `shop` | JSON | **A copy of the shop's details when the order was saved**: name, phone, second phone, contact, note (the last three from D56, missing on older slips), address, logo image id, currency ([D33](../decisions.md#d33-studio-scope-photo-first-english-only-shop-details-copied-to-the-order)). The slip is drawn from it, so it never changes |
 | `phone` | text null | Text as entered in the slip’s Phone field |
 | `amount` | integer null | Minor units of the copy's currency, as the owner typed it; `null` when the slip has no Amount |
 | `paid` | bool | Default false |

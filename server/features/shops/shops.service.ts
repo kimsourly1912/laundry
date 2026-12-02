@@ -6,11 +6,12 @@ import { isUniqueViolation, requireOneChange, runBatch } from '#server/utils/bat
 import { newId } from '#server/utils/ids'
 import { auditStatement } from '#server/features/platform'
 import type { AuditEntry } from '#server/features/platform'
-import { newShopStatements, ownerPasswordResetStatements, renameShopStatement, requireShopNamesAvailable, revokeSessionsStatements, shopOwner, shopOwners } from '#server/features/identity'
+import { newShopStatements, ownerPasswordResetStatements, requireShopNamesAvailable, revokeSessionsStatements, shopOwner, shopOwners } from '#server/features/identity'
 import type { PlatformActor } from '#server/features/identity'
 import { alreadySuspended, notSuspended, ownerNotFound, shopChanged, shopNotFound } from './shops.errors'
 import * as repo from './shops.repository'
-import type { SettingsFields, ShopRow } from './shops.repository'
+import type { ShopRow } from './shops.repository'
+import { profileSaveStatements } from './shops.settings.service'
 
 /**
  * The platform's shops (spec §9 → Platform, step M1.5). A super admin creates a shop with its
@@ -69,20 +70,15 @@ export async function createShop(db: Db, actor: PlatformActor, input: CreateShop
   return getShop(db, shopId)
 }
 
-const DETAILS = ['name', 'phone', 'address', 'currency'] as const
-
 /**
- * Saves the shop's details (what its slips print, D44) at the version the admin saw (409 when stale:
- * the batch's guard decides). The currency may change at any time: each order keeps a copy (D33).
+ * Fills the shop's profile during setup (D56: afterwards the owner keeps it) at the version the
+ * admin saw (409 when stale: the batch's guard decides). Audited as a platform action.
  */
 export async function updateShop(db: Db, actor: PlatformActor, shopId: string, input: UpdateShopInput, now = new Date()): Promise<PlatformShopDetail> {
-  const { version, name, ...fields } = input
   const before = await loadShop(db, shopId)
-  const changed = DETAILS.filter(field => before[field] !== input[field])
+  const { statements, changed } = profileSaveStatements(db, { shopId, before, input, now })
   await runBatch(db, [
-    repo.updateSettingsAtVersion(db, { shopId, version, now, fields: fields satisfies SettingsFields }),
-    requireOneChange(db),
-    renameShopStatement(db, shopId, name),
+    ...statements,
     audit(db, actor, shopId, { action: 'shop.update', data: { fields: changed } }, now),
   ], shopChanged)
   return getShop(db, shopId)

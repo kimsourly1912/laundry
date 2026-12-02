@@ -37,9 +37,10 @@ Defined **once** in `server/features/identity/identity.permissions.ts` with `cre
 
 | Resource | Actions | Owner | Staff |
 | --- | --- | :-: | :-: |
-| shop | read shop details for the slip | ✓ | ✓ |
+| shop | read the shop's profile for the slip | ✓ | ✓ |
+| shop | update: the owner keeps the profile (`PATCH /api/shop/settings`, D56) | ✓ | |
 | template | read the shop's slip template (its activated version, D52) | ✓ | ✓ |
-| template | set-default: no route checks it since cutover; kept as the one statement staff lacks (open question) | ✓ | |
+| template | set-default: no route checks it since cutover (open question) | ✓ | |
 | order | create, read and share saved slips | ✓ | ✓ |
 
 Shop records are always scoped to the active session. Staff remains a reserved role.
@@ -53,7 +54,7 @@ Shop records are always scoped to the active session. Staff remains a reserved r
 | template | read, write: slip templates and their versions, activating a version for a shop ([D49](../decisions.md#d49-a-standalone-svg-slip-template), [D52](../decisions.md#d52-versions-and-the-shops-on-them)) |
 
 Rules:
-- **Platform statements never grant shop statements.** A super admin calling `/api/shop/**` gets `403 NO_SHOP`. The platform touches a shop's settings, owner and slip template through `/api/platform/shops/:shopId/…` (the shop from the path, 404 when missing, audited); **never its orders** (plan §4). The template editor's preview and Try it draw made-up values.
+- **Platform statements never grant shop statements.** A super admin calling `/api/shop/**` gets `403 NO_SHOP`. The platform touches a shop's profile (during setup, D56), owner and slip template through `/api/platform/shops/:shopId/…` (the shop from the path, 404 when missing, audited); **never its orders** (plan §4). The template editor's preview and Try it draw made-up values.
 - **A suspended shop:** its owner can sign in and sees a "shop suspended" page; every `/api/shop/**` call returns `403 SHOP_SUSPENDED`; no messages are sent.
 - **Better Auth's `organization`, `member`, `invitation` and `ac` endpoints are blocked** for everyone (`403`). Shops and owners are created only through `/api/platform/**`. Server code calls `auth.api.*` directly and is unaffected.
 - The app reads granted statements from `/api/me` to show or hide actions. **The server always checks again.**

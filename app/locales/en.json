@@ -165,16 +165,8 @@
       "notFound": "This shop doesn't exist.",
       "details": {
         "title": "Shop details",
-        "description": "Printed on this shop's slips. Only you can change them.",
-        "saved": "Shop details saved.",
-        "phone": "Phone",
-        "address": "Address",
-        "currency": "Currency",
-        "currencyHelp": "Used for amounts on new slips.",
-        "currencies": {
-          "KHR": "Riel (៛)",
-          "USD": "US dollar ($)"
-        }
+        "description": "Printed on this shop's slips. Fill them in during setup; the owner can change them afterwards.",
+        "saved": "Shop details saved."
       }
     },
     "clothingCatalog": {
@@ -210,6 +202,25 @@
     "support": "Need a change or help?",
     "supportDescription": "A change to your slip, a problem: message us and we'll set it up for you.",
     "contactSupport": "Contact support"
+  },
+  "shopProfile": {
+    "title": "Shop profile",
+    "description": "Printed on every slip. A change shows on new slips; saved slips keep what they had.",
+    "saved": "Shop profile saved.",
+    "name": "Shop name",
+    "phone": "Phone",
+    "phone2": "Second phone",
+    "address": "Address",
+    "contact": "Telegram or Facebook",
+    "contactHelp": "For example {'@'}citylaundry or facebook.com/citylaundry",
+    "note": "Note at the bottom of the slip",
+    "noteHelp": "For example: We keep clothes for 30 days.",
+    "currency": "Currency",
+    "currencyHelp": "Used for amounts on new slips.",
+    "currencies": {
+      "KHR": "Riel (៛)",
+      "USD": "US dollar ($)"
+    }
   },
   "slipFill": {
     "untitled": "(no label)",

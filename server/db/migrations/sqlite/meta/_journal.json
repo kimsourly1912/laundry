@@ -71,6 +71,13 @@
       "when": 1796035268207,
       "tag": "0009_receipt_snapshot_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796178103530,
+      "tag": "0010_shop_profile",
+      "breakpoints": true
     }
   ]
 }

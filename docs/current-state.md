@@ -8,6 +8,7 @@ The [paper slip plan](plan.md) defines the standalone SVG template editor, one a
 
 - The overlay rules (Back closes an overlay, a short form's `UModal` full screen below `sm` through one shared composable) are not built yet. The slip template editor's field sheets (D51) are the first overlays with input and use `UDrawer` directly; build the shared wrappers next and move them over. Archiving a slip template has no UI yet.
 - Staging has a private receipt bucket. Verify a real City Laundry QR scan with the configured bot.
-- `template:set-default` guards no route since D54 but is the one shop statement staff lacks. Remove it, or give staff a real difference, when staff becomes assignable.
+- `template:set-default` guards no route since D54. Remove it when staff becomes assignable (staff already lacks `shop:update`, D56).
+- D56 reserves `shop_phone`, `shop_phone_2`, `shop_address`, `shop_contact` and `shop_note`. Check staging before deploy: no template version has a field with one of those keys (a published one would draw the shop's value there).
 - The SVG limit is 256 KiB (D55). Bound values in D1 are assumed not to count toward its 100 KB statement limit (the old image upload stored about 1.3 MB rows that way). Check on staging: save a template with a 200 KB SVG and publish it.
 - Production: create it with SVG templates only; a pre-cutover receipt without a stored image can't be drawn (D54).

@@ -164,6 +164,12 @@ export function inspectNativeSvg(source: string, fields: readonly SvgSlipField[]
 function fieldText(key: string, fields: readonly SvgSlipField[], data: SlipData): string {
   switch (key) {
     case 'shop_name': return data.shop.name
+    // The profile (D56): empty, and missing on slips saved before it, draw nothing.
+    case 'shop_phone': return data.shop.phone ?? ''
+    case 'shop_phone_2': return data.shop.phone2 ?? ''
+    case 'shop_address': return data.shop.address ?? ''
+    case 'shop_contact': return data.shop.contact ?? ''
+    case 'shop_note': return data.shop.note ?? ''
     case 'slip_number': return data.order.number === null ? '' : String(data.order.number)
     case 'slip_date': return data.order.date ? formatSlipDate(data.order.date) : ''
   }
